@@ -517,7 +517,7 @@ func _swing() -> void:
 		change.tween_property(hero.blade,"rotation:y",0.0,0.13)
 	else:
 		change.tween_interval(0.25)
-	get_node("/root/Audio").sfx("click")
+	Art.cue(self,"cut")
 	if hit:
 		_save()
 	if voyage.step != before:
@@ -676,6 +676,7 @@ func _sail() -> void:
 	leaving_for_sea=true
 	_save()
 	get_tree().root.set_meta("nearwater_role",voyage.class_choice)
+	get_tree().root.set_meta("nearwater_origin",voyage.origins_choice)
 	get_node("/root/Loader").go("res://scenes/pirate/nearwater.tscn")
 
 

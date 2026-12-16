@@ -60,8 +60,10 @@ func _ready() -> void:
 	shelf.free()
 	if not logbook.restore(raw):
 		var role:=int(get_tree().root.get_meta("nearwater_role",0))
-		logbook.open(role)
+		logbook.open(role,int(get_tree().root.get_meta("nearwater_origin",0)))
 		logbook.arrive(0)
+	elif not raw.has("origin"):
+		logbook.origin_choice=clampi(int(get_tree().root.get_meta("nearwater_origin",0)),0,4)
 	realm=Node3D.new()
 	add_child(realm)
 	camera=Camera3D.new()
@@ -224,9 +226,11 @@ func _hud() -> void:
 		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
 		button("SHIPYARD",Vector2(1050,101),Vector2(200,62),_shipyard)
 		job_button=button("SEA JOBS",Vector2(1050,172),Vector2(200,62),_jobs)
-		button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
+		var chart_control:=button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
+		chart_control.icon=Art.asset("icons","deck_chart_icon") as Texture2D
+		chart_control.expand_icon=true
 		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_book)
-		if logbook.port>=4: shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
+		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
 		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,454),Vector2(204,60),_show_signature)
 	else:
 		return_button=null
@@ -447,7 +451,7 @@ func _fire(side:String) -> void:
 	var origin:=driver.global_position+Vector3(0,0.78,0)
 	var finish:=at(logbook.target)+Vector3(0,0.46,0)
 	if logbook.fire(side):
-		get_node("/root/Audio").sfx("click")
+		Art.cue(self,"broadside")
 		get_node("/root/Subs").cue("[Broadside]")
 		_shot_line(origin,finish)
 	_save()
@@ -598,6 +602,7 @@ func _room_leave() -> void:
 
 func _room_fit() -> void:
 	if logbook.room_foot.distance_to(Vector2(0,-1.4))<=1.75 and logbook.fit_room(logbook.room):
+		Art.cue(self,"fit")
 		get_node("/root/Subs").cue("[Fitting slots home]")
 		_save()
 		_scene()
@@ -790,7 +795,7 @@ func _board_cut() -> void:
 		var stroke:=create_tween()
 		stroke.tween_property(blade,"rotation:y",1.15,0.12)
 		stroke.tween_property(blade,"rotation:y",0.0,0.15)
-	get_node("/root/Audio").sfx("click")
+	Art.cue(self,"cut")
 	board.swing(direction.length())
 	_save()
 	_board_done()
@@ -911,6 +916,7 @@ func _sync_coasts() -> void:
 func _world_chart() -> void:
 	if logbook.battle!="" or logbook.capture!="": return
 	var note:=_wide("THE THREE WATERS","Follow actual harbor lights. Fast travel only from one visited mooring to another.")
+	note.add_child(Art.picture("textures","deck_chart_paper",Vector2(805,108)))
 	var shown: int=-1
 	for i in logbook.harbours.size():
 		var p:Dictionary=logbook.port_data(i)
@@ -944,6 +950,7 @@ func _crew_book() -> void:
 func _mate_details(who:String) -> void:
 	var f:Dictionary=logbook.mate_profile(who)
 	var sheet:=_modal(who,str(f["fate_aboard"]))
+	sheet.add_child(Art.picture("portraits",who,Vector2(80,80)))
 	sheet.add_child(label("Shore check: +%d to %s · values %s" % [f["bonus"],f["skill"],"firm control" if int(f["lean"])<0 else "keeping the crew's promises"],21,"#edc589"))
 	sheet.add_child(UI.button("ASK THEM TO COME ASHORE",func():
 		logbook.choose_mate(who)
@@ -979,6 +986,7 @@ func _show_shore_check() -> void:
 	var names:Array=Art.catalog()["voyage"]["stats"]
 	var facts_text:="%s · 2d6 + %d %s + %d from your mate ≥ %d · %d / 36" % [str(facts["kind"]).capitalize(),facts["bonus"],names[facts["stat"]],facts["crew"],facts["target"],facts["pairs"]]
 	sheet.add_child(label(facts_text,23,"#edc589"))
+	if not str(facts["faction"]).is_empty(): sheet.add_child(label(str(facts["faction"]),20))
 	sheet.add_child(UI.button("ROLL BOTH DICE",func():
 		var result:Dictionary=logbook.roll_shore(captain_sheet)
 		if not result.is_empty(): _save(); _shore_result(result),64))

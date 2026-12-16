@@ -89,6 +89,7 @@ func _play(resume: bool) -> void:
 			return
 		if state.get("active_scene","spine") == "nearwater":
 			get_tree().root.set_meta("nearwater_role",int(state.get("class",0)))
+			get_tree().root.set_meta("nearwater_origin",int(state.get("origin",0)))
 			get_node("/root/Loader").go("res://scenes/pirate/nearwater.tscn")
 			return
 	get_tree().root.set_meta("pirate_fresh_creator",not resume)

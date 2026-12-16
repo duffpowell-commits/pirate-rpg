@@ -24,3 +24,27 @@ static func color(id: String) -> Color:
 static func preview() -> Control:
 	var scene := asset("models","title_diorama") as PackedScene
 	return scene.instantiate() as Control if scene != null else null
+
+
+
+static func picture(group: String, id: String, size: Vector2) -> TextureRect:
+	var frame:=TextureRect.new()
+	frame.texture=asset(group,id) as Texture2D
+	frame.custom_minimum_size=size
+	frame.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return frame
+
+
+static func cue(parent: Node, id: String) -> AudioStreamPlayer:
+	var clip:=asset("sounds",id) as AudioStream
+	if clip==null: return null
+	var speaker:=AudioStreamPlayer.new()
+	speaker.stream=clip
+	speaker.volume_db=-10.0
+	if AudioServer.get_bus_index("SFX")>=0: speaker.bus="SFX"
+	parent.add_child(speaker)
+	speaker.finished.connect(speaker.queue_free)
+	speaker.play()
+	return speaker

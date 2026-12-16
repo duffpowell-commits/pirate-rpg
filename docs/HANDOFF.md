@@ -21,3 +21,6 @@ See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editab
 
 ### M6 follow-up
 [The Last Watch](M6-LAST-WATCH.md) is the actual Navy ending path off finished Skelffin. There are three mechanical war resolutions, six distinct final stories derived from the real reputation, eight saved mate fates, and 35 original class opportunities with shown honest checks. Main gameplay no longer reaches the M1 demonstration credits; that remains explicitly labeled test evidence only. M7 still needs true creator-to-credits proof on 20 seeds plus each class, validated data swapping, and one same-head private Android/Web delivery. Never claim phone hardware results or a 20-hour human runtime from local software.
+
+### M7 candidate
+[Candidate and review guide](M7-CANDIDATE.md). The true route now has 20 fresh cases and an additional run from the normal creator for each class. Five origins alter spoken treatment and real shore odds. Model, texture, icon, portrait, sound, and text swaps are tested through game slots. Verify and use only the exact Android/Web artifacts and recorded timings in the existing private draft's pin. Do not call this an independently tested phone build or report 20 hours. Do not open or judge the other entry until both exact labels are eligible.

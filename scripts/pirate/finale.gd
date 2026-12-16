@@ -308,7 +308,7 @@ func _strike() -> void:
 		var swipe:=create_tween()
 		swipe.tween_property(hero.blade,"rotation:y",1.12,0.09)
 		swipe.tween_property(hero.blade,"rotation:y",0.0,0.15)
-	get_node("/root/Audio").sfx("click")
+	Art.cue(self,"cut")
 	story.strike(facing.length())
 	_save()
 	if story.stage!="duel": _draw()
@@ -337,7 +337,7 @@ func _ending(credits:bool) -> void:
 	var sheet:=_paper(Vector2(163,75),Vector2(954,553))
 	sheet.add_child(_copy("FINAL CREDITS" if credits else str(words["title"]).to_upper(),38,Color("#dfad71")))
 	sheet.add_child(_copy(str(words["title"]) if credits else str(words["lines"][0]),26))
-	sheet.add_child(_copy(str(story.storybook["last_line"]) if credits else str(words["lines"][1]),23))
+	sheet.add_child(_copy(Art.line("pirate_last_word") if credits else str(words["lines"][1]),23))
 	if not credits:
 		var played:Array=story.storybook["routes"][story.route]["lines"]
 		sheet.add_child(_copy(str(played[-1]),19,Color("#dfad71")))

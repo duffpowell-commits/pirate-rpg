@@ -2,7 +2,7 @@ extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
 const Voyage = preload("res://scripts/pirate/voyage.gd")
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const PORTS := 12
 const FIRST_REGION_END := 4
 const DOCK_DISTANCE := 4.0
@@ -36,6 +36,7 @@ var silver := 0
 var transferred := 0
 var paid := 0
 var class_choice := 0
+var origin_choice := 0
 var hull := 8
 var max_hull := 8
 var guns_wait := 0.0
@@ -80,7 +81,8 @@ static func point(entry: Array) -> Vector2:
 	return Vector2(float(entry[0]),float(entry[1]))
 
 
-func open(role: int) -> void:
+func open(role: int, origin: int = 0) -> void:
+	origin_choice=clampi(origin,0,4)
 	class_choice = clampi(role,0,6)
 	boat = harbours[0]+Vector2(0,-1.4)
 	yaw = PI
@@ -575,15 +577,26 @@ static func winning_pairs(need:int, bonus:int) -> int:
 	return count
 
 
+func faction_reaction() -> Dictionary:
+	if port<1: return {}
+	for row in data.get("factions",[]):
+		if int(row["origin"])!=origin_choice: continue
+		for candidate in row["ports"]:
+			if int(candidate)==port: return row
+	return {}
+
+
 func shore_facts(stats:Array) -> Dictionary:
-	if port<4 or room>=0 or not in_reach(Vector2.ZERO) or stats.size()<6 or shore_rolls.has(str(port)): return {}
+	var reaction:=faction_reaction()
+	if (port<4 and reaction.is_empty()) or room>=0 or not in_reach(Vector2.ZERO) or stats.size()<6 or shore_rolls.has(str(port)): return {}
 	var kind:=str(mate_profile(str(port_data(port).get("guest",""))).get("skill","talk"))
 	var stat:=int({"climb":1,"talk":3,"sneak":1,"fight":0}.get(kind,3))
-	var target:=9+(port%3)
+	var delta:=int(reaction.get("delta",0))
+	var target:=9+(port%3)+delta
 	var own:=int(stats[stat])
 	var help:=mate_bonus(kind)
 	var price:=mini(2,ship_purse())
-	return {"kind":kind,"stat":stat,"bonus":own,"crew":help,"target":target,"pairs":winning_pairs(target,own+help),"cost":price}
+	return {"kind":kind,"stat":stat,"bonus":own,"crew":help,"target":target,"pairs":winning_pairs(target,own+help),"cost":price,"origin_effect":delta,"faction":reaction.get("line","")}
 
 
 func roll_shore(stats:Array) -> Dictionary:
@@ -681,7 +694,7 @@ func notice(words: String) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"nearwater":SAVE_VERSION,"role":class_choice,"boat":[boat.x,boat.y],"foot":[foot.x,foot.y],
+	return {"nearwater":SAVE_VERSION,"role":class_choice,"origin":origin_choice,"boat":[boat.x,boat.y],"foot":[foot.x,foot.y],
 		"yaw":yaw,"speed":speed,"last_port":last_port,"port":port,"stories":stories.duplicate(),"visited":visited.duplicate(),
 		"signature_rolls":signature_rolls.duplicate(true),"chart_aids":chart_aids.duplicate(true),"fitting_guard":fitting_guard,"bounty":bounty,"shore_rolls":shore_rolls.duplicate(true),"shore_rng":str(salt.state),"island_steps":island_steps.duplicate(true),"shore_digs":shore_digs.duplicate(),"past_mates":past_mates.duplicate(true),"crew_trust":crew_trust.duplicate(true),"active_mate":mate,"favours":favours.duplicate(true),
 		"rep":reputation,"silver":silver,"transferred":transferred,"paid":paid,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
@@ -693,13 +706,14 @@ func snapshot() -> Dictionary:
 
 
 func restore(raw: Variant) -> bool:
-	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,3,SAVE_VERSION]:
+	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,3,4,SAVE_VERSION]:
 		return false
 	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size() not in [FIRST_REGION_END,PORTS] or raw.get("target",[]).size()!=2:
 		return false
 	port=clampi(int(raw.get("port",-1)),-1,PORTS-1)
 	last_port=clampi(int(raw.get("last_port",0)),0,PORTS-1)
 	class_choice=clampi(int(raw.get("role",0)),0,6)
+	origin_choice=clampi(int(raw.get("origin",0)),0,4)
 	boat=point(raw["boat"])
 	foot=point(raw["foot"])
 	yaw=float(raw.get("yaw",PI))

@@ -63,16 +63,30 @@
     "voyage_finale": "res://scenes/pirate/finale_set.tscn"
   },
   "textures": {
-    "paper": ""
+    "paper": "",
+    "deck_chart_paper": "res://assets/pirate/chart_paper.svg"
   },
   "icons": {
-    "app": "res://icon.svg"
+    "app": "res://icon.svg",
+    "deck_chart_icon": "res://assets/pirate/chart_compass.svg"
   },
   "portraits": {
-    "crew": ""
+    "crew": "",
+    "Tern Low": "res://assets/pirate/tern_low.svg",
+    "Sada Lean": "res://assets/pirate/sada_lean.svg",
+    "Iven Chalk": "res://assets/pirate/iven_chalk.svg",
+    "Eda Sill": "res://assets/pirate/eda_sill.svg",
+    "Pip Salter": "res://assets/pirate/pip_salter.svg",
+    "Hali Reed": "res://assets/pirate/hali_reed.svg",
+    "Lav Wint": "res://assets/pirate/lav_wint.svg",
+    "Moss Cress": "res://assets/pirate/moss_cress.svg"
   },
   "sounds": {
-    "click": "res://assets/audio/click.wav"
+    "click": "res://assets/audio/click.wav",
+    "cut": "res://assets/audio/whoosh.wav",
+    "broadside": "res://assets/audio/hit_heavy.wav",
+    "fit": "res://assets/audio/good.wav",
+    "read": "res://assets/audio/click.wav"
   },
   "dialogue": {
     "title_subhead": "A good name is hard to hold on to.",
@@ -98,7 +112,8 @@
     "sneak_pass": "You slide through between bell strikes. The clerk makes room on the bench.",
     "sneak_fail": "The gate chain sings. The keeper charges three coin to leave it unlocked.",
     "climb_pass": "You land on the clerk’s walk. The beam only complained once.",
-    "climb_fail": "A rung gives. The clerk throws down a rope and charges two coin for the work."
+    "climb_fail": "A rung gives. The clerk throws down a rope and charges two coin for the work.",
+    "pirate_last_word": "Every berth has a name, even the ones they leave empty."
   },
   "cameo": {
     "three_eyed_fox": {
@@ -2122,7 +2137,55 @@
         "fear": "The port tips one step toward feared.",
         "bounty": "The deed adds 25 to the public bounty.",
         "crew": "A held berth gets one extra mark of trust; if no mate is selected, note one silver."
-      }
+      },
+      "factions": [
+        {
+          "origin": 0,
+          "ports": [
+            2
+          ],
+          "group": "Caulk Key Yard Hands",
+          "delta": -1,
+          "line": "Sada recognises the Chain Yard grip on the brace; a yard witness will hear you out."
+        },
+        {
+          "origin": 1,
+          "ports": [
+            3,
+            4
+          ],
+          "group": "Breakwater Pilots",
+          "delta": -1,
+          "line": "The pilots know which two bells you listened for growing up. Their steward steps forward."
+        },
+        {
+          "origin": 2,
+          "ports": [
+            8
+          ],
+          "group": "Ravel Register Keepers",
+          "delta": 1,
+          "line": "The register keeper knows the Scrap Ledger trained you. They check your figures before agreeing."
+        },
+        {
+          "origin": 3,
+          "ports": [
+            5
+          ],
+          "group": "Lamp Fold Pulleymen",
+          "delta": -1,
+          "line": "The Spare Lantern workers remember who climbed the Limebank rigging. The rope keeper hands you the copy."
+        },
+        {
+          "origin": 4,
+          "ports": [
+            11
+          ],
+          "group": "Skelffin Lamp Tenders",
+          "delta": -1,
+          "line": "The lamp tenders recognise Candle Ferry in how you lay out the names. One offers to stand close."
+        }
+      ]
     },
     "finale": {
       "place": "The Last Watch",

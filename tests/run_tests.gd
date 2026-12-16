@@ -860,3 +860,85 @@ func test_pirate_m6_class_moments_are_exclusive_real_choices() -> void:
 		var cold=Sea.new()
 		check(cold.restore(JSON.parse_string(JSON.stringify(voyage.snapshot()))) and cold.signature_rolls.size()==events.size(),"class outcomes survive restore")
 	check(names.size()==35,"7 x 5 originally written exclusive class opportunities")
+
+
+func test_pirate_m7_real_campaign_twenty_seeds_plus_classes() -> void:
+	if not ResourceLoader.exists("res://scripts/pirate/campaign_runner.gd"):
+		check(false,"missing no-fixture creator to actual Navy and final-credits runner")
+		return
+	var Bot=load("res://scripts/pirate/campaign_runner.gd")
+	var p=Bot.new()
+	var results:Array=p.verify_full_campaign()
+	check(results.size()==27,"exact twenty-seed set plus seven individual class routes")
+	var outcomes:Array[String]=[]
+	var roles:Array[int]=[]
+	var starts:Array[int]=[]
+	for row:Dictionary in results:
+		check(row.get("ok",false),"real campaign did not finish: "+str(row))
+		check(row.get("ports",[]).size()==12 and row.get("trace",[]).has("charter_earned") and row.get("trace",[]).has("last_watch"),"creator, prior swordfight, sea gates, twelve ports and Last Watch all played")
+		check(row.get("marker","")=="three_waters_actual_navy_credits" and not row.get("navy","").is_empty() and not row.get("ending","").is_empty(),"reject thin credits, require actual Navy result and ending")
+		var role:=int(row.get("class",-1))
+		if not roles.has(role): roles.append(role)
+		var origin:=int(row.get("origin",-1))
+		if not starts.has(origin): starts.append(origin)
+		var ending:=str(row.get("ending",""))
+		if not outcomes.has(ending): outcomes.append(ending)
+	check(roles.size()==7 and starts.size()==5 and outcomes.size()==6,"all seven classes, five origins and six endings covered across full campaigns")
+
+
+func test_pirate_m7_origin_traits_change_actual_route_odds() -> void:
+	var Sea=load("res://scripts/pirate/nearwater_rules.gd")
+	var draft=Sea.new()
+	if not draft.has_method("faction_reaction"):
+		check(false,"origins must influence an actual group reaction, not just initial stats")
+		return
+	var observed:Array[String]=[]
+	for role in 5:
+		var voyage=Sea.new()
+		voyage.open(0,role)
+		var r:Dictionary=voyage.faction_reaction()
+		for port in range(1,12):
+			voyage.port=port
+			r=voyage.faction_reaction()
+			if not r.is_empty(): break
+		check(not r.is_empty() and not observed.has(str(r.get("group",""))),"each of five unique origin histories changes a named group's treatment")
+		if r.is_empty(): continue
+		observed.append(str(r["group"]))
+		voyage.foot=Vector2.ZERO
+		var f:Dictionary=voyage.shore_facts([1,1,1,1,1,1])
+		check(not f.is_empty() and f["origin_effect"]==int(r["delta"]) and f["pairs"]==Sea.winning_pairs(int(f["target"]),int(f["bonus"])+int(f["crew"])),"origin effect shown in the same true odds")
+		var cold=Sea.new()
+		check(cold.restore(JSON.parse_string(JSON.stringify(voyage.snapshot()))) and cold.origin_choice==role,"group identity survives cold restore")
+
+
+func test_pirate_m7_active_data_slots_can_swap_each_type() -> void:
+	var Art=load("res://scripts/pirate_assets.gd")
+	var ready:=false
+	for method in Art.get_script_method_list():
+		if method["name"]=="picture": ready=true
+	if not ready:
+		check(false,"missing production swappable art and sound slots")
+		return
+	var c:Dictionary=Art.catalog()
+	var original:=c.duplicate(true)
+	var before=Art.asset("models","voyage_hero")
+	c["models"]["voyage_hero"]="res://scenes/pirate/finale_set.tscn"
+	check(Art.asset("models","voyage_hero")!=before,"a model can be loaded from alternate data")
+	for pair in [["textures","deck_chart_paper"],["icons","deck_chart_icon"],["portraits","Tern Low"]]:
+		var card:TextureRect=Art.picture(pair[0],pair[1],Vector2(88,88))
+		check(card.texture!=null,"active "+pair[0]+" draws with default source")
+		var saved_path: String=card.texture.resource_path if card.texture!=null else ""
+		c[pair[0]][pair[1]]="res://icon.svg"
+		var next:TextureRect=Art.picture(pair[0],pair[1],Vector2(88,88))
+		check(next.texture!=null and next.texture.resource_path!=saved_path,"real picture changes on data swap: "+pair[0])
+		card.free(); next.free()
+	var one:AudioStreamPlayer=Art.cue(root,"broadside")
+	c["sounds"]["broadside"]="res://assets/audio/good.wav"
+	var two:AudioStreamPlayer=Art.cue(root,"broadside")
+	check(one!=null and two!=null and one.stream.resource_path!=two.stream.resource_path,"true audio playback slot has a different stream")
+	if one!=null: one.free()
+	if two!=null: two.free()
+	c["dialogue"]["pirate_last_word"]="Local presentation swap proof."
+	check(Art.line("pirate_last_word")=="Local presentation swap proof.","published line read through its data slot")
+	c.clear()
+	c.merge(original,true)
