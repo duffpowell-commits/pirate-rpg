@@ -130,14 +130,10 @@ jobs:
           mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
       - name: Signing key (the keystone)
         # Android only installs an update over an app signed with the SAME key. The keystone signs
-        # every Duff game except Lethemoor (own key). signing/unlock.sh picks the key; docs/SIGNING.md.
+        # every Duff game except Lethemoor (own key). Pirate RPG has no throwaway fallback.
         env:
           KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
         run: |
-          if [ -z "${KEYSTONE_PASS:-}" ]; then
-            echo "::error::KEYSTONE_PASS is missing. Pirate RPG does not generate a replacement signing key."
-            exit 1
-          fi
           bash signing/unlock.sh
           mkdir -p ~/.config/godot
           MM=$(echo "$GODOT_VERSION" | cut -d- -f1 | cut -d. -f1,2)
@@ -172,10 +168,12 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
+          set -o pipefail
           mkdir -p build/android
           godot --headless --path . --export-debug "Android" build/android/$APK 2>&1 | tee export.log
           grep -A8 "configuration errors" export.log || true
           test -f build/android/$APK
+          bash signing/unlock.sh --verify-apk "build/android/$APK"
           ls -la build/android
       - name: Check the APK can update itself
         run: |
