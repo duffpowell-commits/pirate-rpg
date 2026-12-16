@@ -1,10 +1,279 @@
 {
-  "palette":{"menu_paper":"e4c99b","menu_ink":"292128","sea":"216267","hull":"a55041","sail":"f7dfad","outline":"201d27","islet":"385a58"},
-  "models":{"title_diorama":"res://scenes/pirate/title_diorama.tscn"},
-  "textures":{"paper":""},
-  "icons":{"app":"res://icon.svg"},
-  "portraits":{"crew":""},
-  "sounds":{"click":"res://assets/audio/click.wav"},
-  "dialogue":{"title_subhead":"A good name is hard to hold on to."},
-  "cameo":{"three_eyed_fox":{"enabled":false,"site":"unassigned"}}
+  "palette": {
+    "menu_paper": "e4c99b",
+    "menu_ink": "292128",
+    "sea": "216267",
+    "hull": "a55041",
+    "sail": "f7dfad",
+    "outline": "201d27",
+    "islet": "385a58",
+    "sand": "b38967",
+    "water": "376d70",
+    "rail": "753a3d",
+    "rock": "51596b",
+    "region0": "6f8c6b",
+    "region1": "438287",
+    "region2": "a57a50",
+    "hair": "40242c",
+    "face": "deb48f",
+    "coat": "315868",
+    "rival": "933f44",
+    "npc": "407f63",
+    "gold": "f5cb79"
+  },
+  "models": {
+    "title_diorama": "res://scenes/pirate/title_diorama.tscn",
+    "voyage_hero": "res://scenes/pirate/spine_sailor.tscn",
+    "voyage_port": "res://scenes/pirate/spine_port.tscn",
+    "voyage_deck": "res://scenes/pirate/spine_deck.tscn",
+    "voyage_marker": "res://scenes/pirate/spine_marker.tscn"
+  },
+  "textures": {
+    "paper": ""
+  },
+  "icons": {
+    "app": "res://icon.svg"
+  },
+  "portraits": {
+    "crew": ""
+  },
+  "sounds": {
+    "click": "res://assets/audio/click.wav"
+  },
+  "dialogue": {
+    "title_subhead": "A good name is hard to hold on to.",
+    "place_port": "Tinwake Cut",
+    "place_deck": "Deck of the Oar Tax",
+    "navy": "The Measured Fleet",
+    "harbour_keeper": "Iven Chalk",
+    "challenge_person": "Berrit Rook",
+    "captain": "Sada Lean",
+    "sea": "The Salt Lattice",
+    "brief": "A tide put your name on their manifest. I can get it off, but the clerk charges for every letter.",
+    "check": "Tell the clerk which end of a chain the sea gets first.",
+    "pass": "The clerk turns the page. “Hinged end. Somebody taught you.”",
+    "fail": "The clerk keeps the coin. “That was a good answer. It just wasn’t the answer.”",
+    "challenge": "The quay has one other witness: Berrit. Give them the public duel they asked for. Winning takes the seal, not their life.",
+    "fight": "Close in to sword reach, tap Swing, and step clear when their coat flashes.",
+    "charter": "Berrit hands you the seal with two fingers. “Don’t mistake a sealed paper for a dry boat.”",
+    "cast_off": "Sada has the gangway down. Three towns saw you sign your own name today. Two have sent invoices.",
+    "answer": "The Measured Fleet wants the old name back. Answer on your own deck, where their clerk can hear you before dusk.",
+    "ending": "They mail the wanted poster to the ship. The tide tears the last corner away, but your name holds.",
+    "credits": "End of the first voyage. These waters chart the road ahead."
+  },
+  "cameo": {
+    "three_eyed_fox": {
+      "enabled": false,
+      "site": "unassigned"
+    }
+  },
+  "voyage": {
+    "stats": [
+      "Brawn",
+      "Deft",
+      "Wits",
+      "Charm",
+      "Nerve",
+      "Sea Sense"
+    ],
+    "origins": [
+      {
+        "name": "Chain Yard",
+        "stats": [
+          2,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "opening": "You learned the weight of a chain from the end nobody wanted."
+      },
+      {
+        "name": "Breakwater Ward",
+        "stats": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          2
+        ],
+        "opening": "You grew up listening for two bells: the gate, and the sea coming over it."
+      },
+      {
+        "name": "Scrap Ledger",
+        "stats": [
+          0,
+          0,
+          2,
+          1,
+          0,
+          0
+        ],
+        "opening": "Your first honest job was counting how many boats the navy pretended it owned."
+      },
+      {
+        "name": "Limebank Loft",
+        "stats": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        "opening": "Pulley work gives you good hands and a lasting grudge against stairs."
+      },
+      {
+        "name": "Candle Ferry",
+        "stats": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          1
+        ],
+        "opening": "Passengers taught you to keep a light on and an opinion to yourself."
+      }
+    ],
+    "classes": [
+      "Duelist",
+      "Gunner",
+      "Navigator",
+      "Tide witch",
+      "Surgeon",
+      "Silver tongue",
+      "Rigger"
+    ],
+    "regions": [
+      "Nearwater",
+      "The Lye Gates",
+      "Blue Remainder"
+    ],
+    "islands": [
+      [
+        "Tinwake Cut",
+        0,
+        0.11,
+        0.72
+      ],
+      [
+        "Knucklemere",
+        0,
+        0.17,
+        0.44
+      ],
+      [
+        "Caulk Key",
+        0,
+        0.27,
+        0.66
+      ],
+      [
+        "Three Pennies",
+        0,
+        0.31,
+        0.35
+      ],
+      [
+        "Moorglass",
+        1,
+        0.39,
+        0.56
+      ],
+      [
+        "Spare Lantern",
+        1,
+        0.48,
+        0.38
+      ],
+      [
+        "Ashbell Reach",
+        1,
+        0.52,
+        0.78
+      ],
+      [
+        "Hushcairn",
+        1,
+        0.62,
+        0.53
+      ],
+      [
+        "Pigeon Ravel",
+        2,
+        0.69,
+        0.24
+      ],
+      [
+        "Silk Mud",
+        2,
+        0.73,
+        0.68
+      ],
+      [
+        "Black Salt Stair",
+        2,
+        0.82,
+        0.43
+      ],
+      [
+        "Skelffin",
+        2,
+        0.87,
+        0.72
+      ]
+    ],
+    "ranks": [
+      [
+        0,
+        "Deckhand"
+      ],
+      [
+        130,
+        "Quay Name"
+      ],
+      [
+        330,
+        "Free Captain"
+      ],
+      [
+        660,
+        "Fleet Trouble"
+      ],
+      [
+        1000,
+        "Legend"
+      ]
+    ],
+    "check": {
+      "target": 10,
+      "stat": 3,
+      "cost": 2
+    },
+    "world": {
+      "port_span": [
+        11,
+        13
+      ],
+      "deck_span": [
+        4.1,
+        10
+      ],
+      "port_landmark": [
+        0,
+        -3.8
+      ],
+      "deck_landmark": [
+        0,
+        -5.6
+      ],
+      "duel_spawn": [
+        1.2,
+        -1.0
+      ]
+    }
+  }
 }

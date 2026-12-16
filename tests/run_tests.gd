@@ -358,3 +358,45 @@ func test_audio_prefers_real_clips() -> void:
 	a.step("lava")
 	check(not a.missing.has("step_lava"), "an unknown footstep surface falls back to stone, not missing")
 	a.missing.clear()
+
+
+func test_pirate_spine_twenty_seeds() -> void:
+	var model = load("res://scripts/pirate/voyage.gd")
+	if model == null:
+		check(false, "the voyage rules must be available")
+		return
+	for seed_number in range(1, 21):
+		var game = model.new()
+		check(game.create((seed_number - 1) % 5, (seed_number - 1) % 7, [1, 0, 1, 0, 1, 0], seed_number), "valid creator")
+		check(game.act("brief"), "speak to the harbour keeper")
+		check(game.preview().get("target", 0) == 10, "displayed target before roll")
+		var saved := JSON.stringify(game.snapshot())
+		var echo = model.new()
+		check(echo.restore(JSON.parse_string(saved)), "resume before dice")
+		var a: Dictionary = game.roll()
+		var b: Dictionary = echo.roll()
+		check(a == b and a.get("dice", []).size() == 2, "same dice after reload")
+		check(game.roll().is_empty(), "no reroll")
+		check(game.act("challenge"), "negotiate or pay stated cost, then choose to fight")
+		for tick in 150:
+			if game.step != "fight":
+				break
+			game.fight_tick(1.0 / 60.0, 1.1)
+			game.swing(1.1)
+		check(game.step == "charter", "win via the real-time sword rules")
+		for action in ["charter", "cast_off", "answer", "credits"]:
+			check(game.act(action), "reachable campaign step: " + action)
+		check(game.step == "credits", "reach credits on seed %d" % seed_number)
+		check(game.bounty == 1000, "whole reputation arc")
+	print("PIRATE SPINE: tried 20 creator-to-credits seeds")
+
+
+func test_pirate_dice_target_is_inclusive() -> void:
+	var model = load("res://scripts/pirate/voyage.gd")
+	if model == null:
+		check(false, "the voyage rules must be available")
+		return
+	check(model.winning_pairs(7, 0) == 21, "2d6 >= 7: 21 of 36 ordered pairs")
+	check(model.winning_pairs(12, 0) == 1, "exact target counts")
+	check(model.winning_pairs(13, 0) == 0, "over the maximum never passes")
+	check(model.winning_pairs(2, 0) == 36, "minimum always passes")

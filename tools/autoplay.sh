@@ -16,3 +16,6 @@ if command -v ffmpeg >/dev/null && [ -f "$CLIP/fps.txt" ]; then
 fi
 rm -rf "$CLIP"
 grep -q "^AUTOPLAY PASS" autoplay.log && ! grep -qE "^FAIL|^AUTOPLAY FAIL|SCRIPT ERROR" autoplay.log || { echo "autoplay failed"; exit 1; }
+
+# Keep the starter's engine fixtures, then drive the real campaign as a new player.
+tools/pirate_autoplay.sh "$SHOTS/pirate-m1"

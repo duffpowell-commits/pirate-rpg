@@ -1,0 +1,530 @@
+extends Node3D
+## M1: a walkable port/deck around the deterministic voyage spine.
+const Art = preload("res://scripts/pirate_assets.gd")
+const UI = preload("res://scripts/ui.gd")
+const Rules = preload("res://scripts/pirate/voyage.gd")
+const SaveFile = preload("res://scripts/save_game.gd")
+const Stick = preload("res://scripts/pirate/spine_stick.gd")
+const SAVE_PATH := "user://pirate_voyage_v1.json"
+const PHASE_BUTTON := {"brief":"Speak to the keeper","challenge":"Accept the quay duel","charter":"Claim the charter","cast_off":"Board your ship","answer":"Answer the Fleet","ending":"Read the credits"}
+const PHASE_ACTION := {"brief":"brief","challenge":"challenge","charter":"charter","cast_off":"cast_off","answer":"answer","ending":"credits"}
+var voyage = Rules.new()
+var map_data: Dictionary
+var dialogue: Dictionary
+var overlay: Control
+var realm: Node3D
+var scene_kind := ""
+var hero: Node3D
+var actor: Node3D
+var camera: Camera3D
+var stick: Control
+var action: Button
+var body: Label
+var clue: Label
+var purse: Label
+var clock: Label
+var scroll_menu: Control
+var world_limit := Vector2.ONE
+var mark_position := Vector3.ZERO
+var mark: Node3D
+var allocation: Array[int] = [0,0,0,0,0,0]
+var origin := 0
+var role := 0
+var showing_dice := false
+
+
+static func read_save() -> Dictionary:
+	var f := SaveFile.new()
+	f.path = SAVE_PATH
+	var result := f.read()
+	f.free()
+	return result
+
+
+static func clear_save() -> void:
+	var f := SaveFile.new()
+	f.path = SAVE_PATH
+	f.clear()
+	f.free()
+
+
+func _ready() -> void:
+	map_data = voyage.data["world"]
+	dialogue = Art.catalog().get("dialogue", {})
+	realm = Node3D.new()
+	add_child(realm)
+	camera = Camera3D.new()
+	camera.fov = 54
+	camera.current = true
+	add_child(camera)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-49.0,-27.0,0.0)
+	sun.light_color = Color("#fff0cb")
+	sun.light_energy = 0.82
+	sun.shadow_enabled = not get_node("/root/Settings").get_value("low_graphics")
+	add_child(sun)
+	var backdrop := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#446675")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#bad0bf")
+	env.ambient_light_energy = 0.54
+	backdrop.environment = env
+	add_child(backdrop)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	overlay = Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.theme = UI.theme()
+	canvas.add_child(overlay)
+	var raw := read_save()
+	if voyage.restore(raw):
+		_load_map(_realm_for_phase(), true)
+		var p: Array = raw.get("world_position",[])
+		if p.size() == 2:
+			hero.position = _limit(Vector3(float(p[0]),0,float(p[1])))
+		var opponent: Array = raw.get("opponent_position",[])
+		if actor != null and opponent.size() == 2:
+			actor.position = _limit(Vector3(float(opponent[0]),0,float(opponent[1])))
+		_camera(1.0)
+		_hud()
+	else:
+		_load_map("port", true)
+		_creator()
+
+
+func _line(id: String) -> String:
+	return str(dialogue.get(id,""))
+
+
+func _realm_for_phase() -> String:
+	return "deck" if voyage.step in ["answer","ending","credits"] else "port"
+
+
+func _place_model(part: String, at: Vector3) -> Node3D:
+	var packed := Art.asset("models",part) as PackedScene
+	var result: Node3D = packed.instantiate() if packed != null else Node3D.new()
+	realm.add_child(result)
+	result.position = at
+	return result
+
+
+func _load_map(kind: String, reset: bool = false) -> void:
+	if kind == scene_kind and not reset:
+		return
+	for child in realm.get_children():
+		realm.remove_child(child)
+		child.queue_free()
+	actor = null
+	scene_kind = kind
+	var limit: Array = map_data[kind+"_span"]
+	world_limit = Vector2(float(limit[0]),float(limit[1]))
+	var landmark: Array = map_data[kind+"_landmark"]
+	mark_position = Vector3(float(landmark[0]),0,float(landmark[1]))
+	_place_model("voyage_"+kind,Vector3.ZERO)
+	mark = _place_model("voyage_marker",mark_position)
+	hero = _place_model("voyage_hero",Vector3(0,0,2.6))
+	hero.rotation.y = PI
+	_recast()
+	_camera(1.0)
+
+
+func _recast() -> void:
+	if is_instance_valid(actor):
+		realm.remove_child(actor)
+		actor.queue_free()
+	actor = _place_model("voyage_hero",mark_position)
+	mark.visible = voyage.step != "fight"
+	var paint := "npc"
+	if voyage.step == "fight":
+		var at: Array = map_data["duel_spawn"]
+		actor.position = Vector3(float(at[0]),0,float(at[1]))
+		paint = "rival"
+	for part in actor.get_children():
+		if part is MeshInstance3D and part.get_meta("tone","") == "coat":
+			var mat: StandardMaterial3D = part.material_override.duplicate()
+			mat.albedo_color = Art.color(paint)
+			part.material_override = mat
+
+
+func _limit(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x,-world_limit.x,world_limit.x),0,clampf(p.z,-world_limit.y,world_limit.y))
+
+
+func _camera(t: float) -> void:
+	var look := hero.position + Vector3(0,1.12,-1.45)
+	camera.position = camera.position.lerp(hero.position + Vector3(0,4.25,6.4),t)
+	camera.look_at(look)
+
+
+func _glass(name: String, at: Vector2, extent: Vector2, opacity: float = 0.9) -> PanelContainer:
+	var pane := PanelContainer.new()
+	pane.name = name
+	pane.position = at
+	pane.size = extent
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.11,0.10,0.16,opacity)
+	style.border_color = Color("#b78d61")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	pane.add_theme_stylebox_override("panel",style)
+	overlay.add_child(pane)
+	return pane
+
+
+func _wrap(t: String, font: int, tone: String = "#fff0ce") -> Label:
+	var result := UI.label(t,font,Color(tone))
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return result
+
+
+func _layout_clear() -> void:
+	for child in overlay.get_children():
+		overlay.remove_child(child)
+		child.queue_free()
+	stick = null
+	action = null
+	scroll_menu = null
+
+
+func _creator() -> void:
+	_layout_clear()
+	var pane := _glass("Creator",Vector2(110,42),Vector2(1060,630),0.98)
+	var screen := VBoxContainer.new()
+	screen.add_theme_constant_override("separation",9)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 560
+	pane.add_child(scroll)
+	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(screen)
+	screen.add_child(_wrap("SIGN THE HARBOUR BOOK",38))
+	screen.add_child(_wrap("Choose an origin and class. Spend three stat points.",22))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",24)
+	screen.add_child(row)
+	var past := VBoxContainer.new()
+	past.custom_minimum_size.x = 323
+	var career := VBoxContainer.new()
+	career.custom_minimum_size.x = 300
+	var points := VBoxContainer.new()
+	points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for col in [past,career,points]:
+		row.add_child(col)
+		col.add_theme_constant_override("separation",6)
+	past.add_child(_wrap("Origin",24,"#edc589"))
+	for i in voyage.data["origins"].size():
+		var pick := UI.button(("%s" % ("◆  " if i == origin else ""))+str(voyage.data["origins"][i]["name"]),func(): origin = i; _creator(),49)
+		past.add_child(pick)
+	var opener := _wrap(str(voyage.data["origins"][origin]["opening"]),20)
+	opener.custom_minimum_size.x = 310
+	past.add_child(opener)
+	career.add_child(_wrap("Class",24,"#edc589"))
+	for i in voyage.data["classes"].size():
+		career.add_child(UI.button(("%s" % ("◆  " if i == role else ""))+str(voyage.data["classes"][i]),func(): role=i; _creator(),48))
+	var left := Rules.ALLOCATION - _allocated()
+	points.add_child(_wrap("Stats · %d left" % left,24,"#edc589"))
+	for i in Rules.ORIGIN_STATS:
+		var stat := HBoxContainer.new()
+		var value := _wrap("%s  %d" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i]],19)
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stat.add_child(value)
+		var minus := UI.button("−",func(): allocation[i] -= 1; _creator(),45)
+		minus.disabled = allocation[i] <= 0
+		minus.custom_minimum_size.x = 54
+		stat.add_child(minus)
+		var plus := UI.button("+",func(): allocation[i] += 1; _creator(),45)
+		plus.disabled = left <= 0
+		plus.custom_minimum_size.x = 54
+		stat.add_child(plus)
+		points.add_child(stat)
+	var leave := UI.button("BACK TO TITLE",_leave,49)
+	past.add_child(leave)
+	var launch := UI.button("SIGN AND WALK",_launch,56)
+	launch.disabled = left != 0
+	points.add_child(launch)
+
+
+func _allocated() -> int:
+	var sum := 0
+	for point in allocation:
+		sum += point
+	return sum
+
+
+func _launch() -> void:
+	if voyage.create(origin,role,allocation,randi()):
+		_save()
+		_hud()
+
+
+func _hud() -> void:
+	_layout_clear()
+	if voyage.step in ["ending","credits"]:
+		_ending_panel()
+		return
+	var pane := _glass("Ledger",Vector2(24,18),Vector2(735,148))
+	var words := VBoxContainer.new()
+	pane.add_child(words)
+	purse = _wrap("",22,"#edc589")
+	words.add_child(purse)
+	body = _wrap(_line(voyage.step),24)
+	words.add_child(body)
+	clue = _wrap("",18)
+	words.add_child(clue)
+	var chart := UI.button("CHART",_chart,60)
+	chart.position = Vector2(779,22)
+	chart.size = Vector2(140,60)
+	overlay.add_child(chart)
+	var poster := UI.button("WANTED",_poster,60)
+	poster.position = Vector2(934,22)
+	poster.size = Vector2(158,60)
+	overlay.add_child(poster)
+	var leave := UI.button("TITLE",_leave,60)
+	leave.position = Vector2(1106,22)
+	leave.size = Vector2(142,60)
+	overlay.add_child(leave)
+	stick = Stick.new()
+	stick.position = Vector2(25,510)
+	stick.size = Vector2(175,175)
+	overlay.add_child(stick)
+	if voyage.step == "fight":
+		action = UI.button("SWING",_swing,80)
+	elif voyage.step == "check":
+		action = UI.button("VIEW THE CHECK",_dice,70)
+	else:
+		action = UI.button(str(PHASE_BUTTON.get(voyage.step,"Continue")),_interact,70)
+	action.position = Vector2(971,609)
+	action.size = Vector2(275,75)
+	overlay.add_child(action)
+	_sync_hud()
+
+
+func _rank() -> String:
+	var title := ""
+	for r in voyage.data["ranks"]:
+		if voyage.bounty >= int(r[0]):
+			title = str(r[1])
+	return title
+
+
+func _sync_hud() -> void:
+	var place := _line("place_"+scene_kind)
+	purse.text = "%s   ·   %s   ·   Wanted %d   /   Coin %d" % [place,_rank(),voyage.bounty,voyage.coin]
+	if voyage.step == "fight":
+		clue.text = "Your guard %d/6 · %s %d/3%s" % [voyage.vigour,_line("challenge_person"),voyage.rival_vigour,"  ·  STEP BACK: strike incoming" if voyage.sword_telegraph() else ""]
+		action.disabled = voyage.swing_wait > 0.0
+	else:
+		var near := hero.position.distance_to(mark_position) < 2.65
+		action.disabled = not near
+		clue.text = "You’re in reach." if near else "Drag the stick toward the gold marker."
+		if voyage.step == "challenge" and not voyage.last_roll.is_empty():
+			clue.text += "  Dice %d + %d · total %d vs %d · paid %d coin" % [voyage.last_roll["dice"][0],voyage.last_roll["dice"][1],voyage.last_roll["total"],voyage.last_roll["target"],voyage.last_roll["cost"]]
+
+
+func _physics_process(delta: float) -> void:
+	if stick == null or scroll_menu != null or voyage.step == "unstarted":
+		return
+	var movement: Vector2 = stick.axis
+	if movement.is_zero_approx():
+		movement = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	var drift := Vector3(movement.x,0,movement.y)
+	if drift.length() > 0.045:
+		hero.position = _limit(hero.position + drift*delta*4.1)
+		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(drift.x,drift.z),minf(delta*13.0,1.0))
+	_camera(minf(delta*8.0,1.0))
+	if voyage.step == "fight":
+		var to_hero := hero.position - actor.position
+		var dist := to_hero.length()
+		if dist > 1.05 and not voyage.sword_telegraph():
+			actor.position = _limit(actor.position + to_hero.normalized()*minf(dist-1.05,1.75*delta))
+		if dist > 0.1:
+			actor.rotation.y = atan2(to_hero.x,to_hero.z)
+		var previous_vigour: int = voyage.vigour
+		var old_step: String = voyage.step
+		voyage.fight_tick(delta,dist)
+		actor.scale = Vector3.ONE * (1.08 if voyage.sword_telegraph() else 1.0)
+		if voyage.step != old_step:
+			_recast()
+			_save()
+			_hud()
+			return
+		if voyage.vigour != previous_vigour:
+			_save()
+	elif actor != null:
+		var toward := hero.position - actor.position
+		actor.rotation.y = atan2(toward.x,toward.z)
+	_sync_hud()
+
+
+func _interact() -> void:
+	if hero.position.distance_to(mark_position) >= 2.65:
+		return
+	var before: String = voyage.step
+	if voyage.act(str(PHASE_ACTION.get(before,""))):
+		var next := _realm_for_phase()
+		if next != scene_kind:
+			_load_map(next)
+		elif before == "challenge":
+			_recast()
+		_save()
+		_hud()
+
+
+func _swing() -> void:
+	if voyage.swing_wait > 0.0:
+		return
+	var before: String = voyage.step
+	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
+	var change := create_tween()
+	if hero.get("blade") is Node3D:
+		change.tween_property(hero.blade,"rotation:y",1.25,0.10)
+		change.tween_property(hero.blade,"rotation:y",0.0,0.13)
+	else:
+		change.tween_interval(0.25)
+	get_node("/root/Audio").sfx("click")
+	if hit:
+		_save()
+	if voyage.step != before:
+		_recast()
+		_hud()
+
+
+func _dialog(name: String, size: Vector2) -> VBoxContainer:
+	if is_instance_valid(scroll_menu):
+		scroll_menu.queue_free()
+	if stick != null:
+		stick.cancel()
+	var pane := _glass(name,(Vector2(1280,720)-size)/2.0,size,0.99)
+	scroll_menu = pane
+	scroll_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",16)
+	pane.add_child(content)
+	return content
+
+
+func _close_panel() -> void:
+	if is_instance_valid(scroll_menu):
+		scroll_menu.queue_free()
+	scroll_menu=null
+
+
+func _dice() -> void:
+	if showing_dice or voyage.step != "check" or hero.position.distance_to(mark_position) >= 2.65:
+		return
+	var shown: Dictionary = voyage.preview()
+	var panel := _dialog("Dice",Vector2(630,396))
+	panel.add_child(_wrap("THE CLERK’S QUESTION",33))
+	panel.add_child(_wrap(_line("check"),24))
+	var odds := "%d of 36  ·  %.0f%%" % [shown["pairs"],shown["pairs"] * 100.0 / 36.0]
+	panel.add_child(_wrap("2d6 + %d %s  vs  %d  ·  %s" % [shown["bonus"],voyage.data["stats"][shown["stat"]],shown["target"],odds],26,"#edc589"))
+	panel.add_child(_wrap("If you miss: pay %d coin. No reroll." % shown["cost"],21))
+	var controls := HBoxContainer.new()
+	panel.add_child(controls)
+	controls.add_child(UI.button("CLOSE",_close_panel,56))
+	var commit := UI.button("ROLL BOTH DICE",func():
+		if showing_dice:
+			return
+		showing_dice = true
+		var result: Dictionary = voyage.roll()
+		_save()
+		_close_panel()
+		var resolved := _dialog("DiceResult",Vector2(625,370))
+		var face := _wrap("▧     ▧",61,"#edc589")
+		resolved.add_child(face)
+		var note := _wrap("Rolling…",23)
+		resolved.add_child(note)
+		await get_tree().create_timer(0.38).timeout
+		if not is_instance_valid(face):
+			showing_dice = false
+			return
+		face.text = "%d   ·   %d" % [result["dice"][0],result["dice"][1]]
+		note.text = "%d vs %d  ·  %s\n%s" % [result["total"],result["target"],"PASSED" if result["passed"] else "PAID %d COIN" % result["cost"],_line("pass" if result["passed"] else "fail")]
+		resolved.add_child(UI.button("BACK TO THE QUAY",func(): showing_dice=false; _close_panel(); _hud(),58)),
+		56)
+	controls.add_child(commit)
+
+
+func _chart() -> void:
+	if showing_dice: return
+	var chart := _dialog("Chart",Vector2(1000,620))
+	chart.add_child(_wrap("%s  ·  SEA CHART" % _line("sea"),34,"#edc589"))
+	chart.add_child(_wrap("◆ Landed   ○ Uncharted in this milestone",20))
+	var map := Control.new()
+	map.custom_minimum_size = Vector2(930,385)
+	chart.add_child(map)
+	for entry in voyage.data["islands"]:
+		var idx: int = int(entry[1])
+		var body_label := "%s  %s" % ["◆" if entry[0] == _line("place_port") else "○",entry[0]]
+		var nameplate := _wrap(body_label,18,["#eed39b","#a3d4cd","#e0a0a1"][idx])
+		map.add_child(nameplate)
+		nameplate.position = Vector2(float(entry[2])*790-45,float(entry[3])*360-35)
+		nameplate.size = Vector2(150,34)
+	var zones := []
+	for zone in voyage.data["regions"]:
+		zones.append(str(zone))
+	chart.add_child(_wrap("   /   ".join(zones),22,"#edc589"))
+	chart.add_child(UI.button("CLOSE CHART",_close_panel,57))
+
+
+func _poster() -> void:
+	if showing_dice: return
+	var board := _dialog("Wanted",Vector2(668,486))
+	board.add_child(_wrap("WANTED",61,"#edc589"))
+	board.add_child(_wrap("Posted by %s" % _line("navy"),22))
+	board.add_child(_wrap("%d coin" % voyage.bounty,58))
+	board.add_child(_wrap("%s  ·  %s" % [_rank(),voyage.data["classes"][voyage.class_choice]],24))
+	var ranks := PackedStringArray()
+	for r in voyage.data["ranks"]:
+		ranks.append("%d  %s" % [int(r[0]),r[1]])
+	board.add_child(_wrap("   /   ".join(ranks),19,"#edc589"))
+	board.add_child(UI.button("CLOSE POSTER",_close_panel,58))
+
+
+func _ending_panel() -> void:
+	var panel := _dialog("Ending",Vector2(710,436))
+	panel.add_child(_wrap("YOUR NAME ON THE POSTER" if voyage.step=="ending" else "CREDITS",43,"#edc589"))
+	panel.add_child(_wrap(_line(voyage.step),27))
+	panel.add_child(_wrap("%s   /   Bounty %d   /   %s" % [_rank(),voyage.bounty,voyage.data["classes"][voyage.class_choice]],23))
+	if voyage.step=="ending":
+		panel.add_child(UI.button("READ THE CREDITS",func(): voyage.act("credits"); _save(); _hud(),63))
+	else:
+		panel.add_child(_wrap("Pirate RPG  ·  3i’d Fox Studios",25))
+	panel.add_child(UI.button("RETURN TO TITLE",_leave,56))
+
+
+func _save() -> void:
+	if voyage.step == "unstarted":
+		return
+	var f := SaveFile.new()
+	f.path = SAVE_PATH
+	var snapshot: Dictionary = voyage.snapshot()
+	if is_instance_valid(hero):
+		snapshot["world_position"] = [hero.position.x,hero.position.z]
+	if is_instance_valid(actor):
+		snapshot["opponent_position"] = [actor.position.x,actor.position.z]
+	f.write(snapshot)
+	f.free()
+
+
+func _leave() -> void:
+	_save()
+	get_node("/root/Loader").go("res://scenes/title.tscn")
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and voyage != null:
+		_save()
+
+
+func bug_state() -> String:
+	return "pirate spine · %s · %s" % [voyage.step,scene_kind]

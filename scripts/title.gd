@@ -3,6 +3,7 @@ extends Control
 ## Tap the version number 5 times for the dev menu (dev builds only).
 
 const Art = preload("res://scripts/pirate_assets.gd")
+const Voyage = preload("res://scripts/pirate/spine.gd")
 const UI = preload("res://scripts/ui.gd")
 const Config = preload("res://scripts/config.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
@@ -45,11 +46,14 @@ func _build() -> void:
 	col.add_child(UI.label(Config.game_title(), 58, Art.color("menu_ink")))
 	col.add_child(UI.label(Art.line("title_subhead"), 21, Art.color("menu_ink")))
 	col.add_child(Control.new())
-	var save: Node = get_node("/root/Save")
-	if save.exists():
-		var d: Dictionary = save.read()
-		col.add_child(UI.button("CONTINUE  (LEVEL %d)" % int(d.get("level", 1)), func(): _play(true), 88))
-	col.add_child(UI.button("NEW GAME", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
+	var old_fixture := "--autoplay" in OS.get_cmdline_user_args()
+	var template_save: Node = get_node("/root/Save")
+	var voyage_save: Dictionary = Voyage.read_save()
+	var can_resume: bool = template_save.exists() if old_fixture else not voyage_save.is_empty()
+	if can_resume:
+		var label := ("CONTINUE  (LEVEL %d)" % int(template_save.read().get("level",1))) if old_fixture else "CONTINUE VOYAGE"
+		col.add_child(UI.button(label, func(): _play(true), 88))
+	col.add_child(UI.button("NEW GAME", func(): _play(false), 88 if not can_resume else UI.MIN_TOUCH))
 	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	col.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
@@ -73,9 +77,14 @@ func _build() -> void:
 
 
 func _play(resume: bool) -> void:
+	if "--autoplay" in OS.get_cmdline_user_args():
+		if not resume:
+			get_node("/root/Save").clear()
+		get_node("/root/Loader").go("res://scenes/game.tscn")
+		return
 	if not resume:
-		get_node("/root/Save").clear()
-	get_node("/root/Loader").go("res://scenes/game.tscn")
+		Voyage.clear_save()
+	get_node("/root/Loader").go("res://scenes/pirate/spine.tscn")
 
 
 func _notification(what: int) -> void:
