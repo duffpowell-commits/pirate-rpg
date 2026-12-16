@@ -12,3 +12,6 @@ See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editab
 
 ### M3 follow-up
 [Nearwater](M3-NEARWATER.md) is an optional chapter off the first ship deck. It adds four actually walkable harbours, real steering and direct broadsides, a cutter, surfaced wake monster, three recruit stories, feared/loved decisions, brace upgrade, and clue-led treasure. Scope is still shallow vs the full campaign. Next M4: distinct ship types and sizes, real crippling/sink/rob/board, boarding duel and room upgrades, authored storms, curses, other monsters and treasure. Do not treat M3 as a completed comparison or start reviewing the rival's entry just because this draft has a review label.
+
+### M4 follow-up
+[Open-sea fights and living ship](M4-SHIP-AND-SEA.md) includes owned hulls, six walkable upgraded interiors, real boarding on the opponent's deck, additional nautical enemies, distinct storms and cures, and charted caches. This is not the campaign finish. Keep both the title-resume path and currency on the ship separate from its once-only transfer to the deck ledger. M5 needs eight walkable islands plus the remaining five crew stories and loss routes, island/crew consequences, rival crossings and navy hunters. Update the existing private draft pin after checking that its branch still equals the previous approved head.

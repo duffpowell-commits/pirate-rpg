@@ -499,7 +499,9 @@ func test_pirate_m3_chapter_routes() -> void:
 			for tick in 2700:
 				var diff: Vector2 = point-trip.boat
 				if diff.length()<2.8 and trip.battle=="": break
-				if trip.battle != "":
+				if trip.capture != "":
+					trip.resolve_capture("rob")
+				elif trip.battle != "":
 					var bearing := atan2(trip.target.x-trip.boat.x,trip.target.y-trip.boat.y)
 					var aim := wrapf(bearing-PI/2-trip.yaw,-PI,PI)
 					trip.steer(1.0/60.0,clampf(aim*2.0,-1,1),0.0)
@@ -530,3 +532,125 @@ func test_pirate_m3_chapter_routes() -> void:
 		var other = script.new()
 		check(other.restore(JSON.parse_string(JSON.stringify(trip.snapshot()))),"region resume after kill")
 		check(other.complete() and other.reputation==trip.reputation,"choices and cargo persisted")
+
+
+func test_pirate_m4_ship_decisions_and_cures() -> void:
+	var seas = load("res://scripts/pirate/nearwater_rules.gd")
+	var s = seas.new()
+	if not s.has_method("resolve_capture"):
+		check(false,"M4 ship decisions missing")
+		return
+	for method in ["sink","rob","board"]:
+		var voyage=seas.new()
+		voyage.open(0)
+		voyage.begin("fleet")
+		voyage.boat=voyage.target+Vector2(12,0)
+		voyage.yaw=PI
+		check(voyage.aim_side()=="port","side-relative firing check")
+		for hit in 3:
+			check(voyage.fire("port"),"broadside aligns")
+			for tick in 90: voyage.steer(1.0/60.0,0,0)
+		check(voyage.capture=="fleet","crippled ship waits on a player choice")
+		check(not voyage.fleet_done,"no automatic capture reward before choice")
+		check(voyage.resolve_capture(method),"resolve crippled vessel via "+method)
+		if method=="board":
+			check(not voyage.fleet_done and voyage.boarding,"boarding cannot award a ship without the deck fight")
+			check(not voyage.end_boarding(false) and not voyage.fleet_done,"losing a boarding doesn't award loot")
+			check(voyage.resolve_capture("board"),"re-attempt damaged vessel")
+			check(voyage.end_boarding(true),"actual combat result can resolve")
+		check(voyage.fleet_done,"first route opens after valid disposition")
+	for curse in ["ebb_thread","glass_debt","wake_shadow"]:
+		var v=seas.new()
+		v.open(2)
+		check(v.accept_contract(curse),"accept curse challenge")
+		check(not v.cleanse(),"can't break a curse far from its mark")
+		v.boat=v.cleanse_point()
+		v.yaw=PI
+		check(v.cleanse() and v.curse.is_empty(),"break cursed state at actual mark")
+		var copy=seas.new()
+		check(copy.restore(JSON.parse_string(JSON.stringify(v.snapshot()))) and copy.cure_done.has(curse),"cure persists")
+	s.open(3)
+	s.silver=70
+	check(not s.buy_hull(1), "cannot buy a hull at sea")
+	check(s.arrive(0),"refit at a dock")
+	check(s.buy_hull(1) and s.buy_hull(2) and s.owns_hulls.size()==3,"three hulls purchasable and swappable with winnings")
+	for i in 6:
+		check(s.fit_room(i),"six legitimate room upgrades")
+	check(s.upgrades.size()==6,"all room upgrades recorded")
+
+
+func test_pirate_m4_weather_and_treasure() -> void:
+	var seas=load("res://scripts/pirate/nearwater_rules.gd")
+	var wave=seas.new()
+	wave.open(0)
+	wave.boat=Vector2(23,-73)
+	wave.speed=7
+	wave.wave_wait=3.98
+	wave.steer(0.04,0,1)
+	check(wave.hull==7,"high speed near swell splits a plank")
+	wave.silver=4
+	check(wave.fit_room(5),"pump fits")
+	wave.wave_wait=3.98
+	wave.steer(0.04,0,1)
+	check(wave.hull==7 and wave.ship_purse()==1,"bilge pump protects while preserving recorded earnings")
+	for pattern in ["bell_scrap","brine_packet","candle_deed"]:
+		var s=seas.new()
+		s.open(0)
+		check(s.accept_contract(pattern),"take original lead at port")
+		s.boat=s.hunt_point()
+		s.speed=2.0
+		check(not s.recover_hunt(),"moving ship can't pick up clue")
+		s.speed=0.0
+		match pattern:
+			"bell_scrap":
+				s.yaw=0
+				check(not s.recover_hunt(),"wrong heading must not claim cache")
+				s.yaw=PI
+			"brine_packet":
+				s.tide=12.0
+				check(not s.recover_hunt(),"high tide rejects")
+				s.tide=2.0
+			"candle_deed":
+				check(s.recover_hunt() and s.silver==0,"first mark reveals clue, not reward")
+				var cold=seas.new()
+				check(cold.restore(JSON.parse_string(JSON.stringify(s.snapshot()))) and cold.clue_rubbed,"rubbing survives cold resume")
+				s=cold
+				s.boat=s.hunt_point()
+		check(s.recover_hunt() and s.silver>=7 and not s.recover_hunt(),"solve distinct clue and receive reward only once")
+	var coil=seas.new()
+	coil.open(0)
+	coil.begin("coil")
+	coil.boat=coil.target+Vector2(8,0)
+	coil.yaw=PI
+	check(coil.fire("port"),"coil initial side takes damage")
+	coil.guns_wait=0.0
+	check(not coil.fire("port") and coil.battle_hp==3,"same side recoils after shell hardens")
+	coil.yaw=0
+	coil.guns_wait=0
+	check(coil.fire("starboard") and coil.battle_hp==2,"opposite side damages")
+	var migration: Dictionary=coil.snapshot()
+	migration["nearwater"]=1
+	for name in ["capture","board_state","room_foot","paid","wave_wait"]: migration.erase(name)
+	var legacy=seas.new()
+	check(legacy.restore(migration) and legacy.room==-1 and legacy.paid==0,"old Nearwater saves migrate with no fabricated purchasing")
+
+
+func test_pirate_tide_witch_storm_rite() -> void:
+	var seas=load("res://scripts/pirate/nearwater_rules.gd")
+	var who=seas.new()
+	who.open(3)
+	check(not who.knot_tide(),"a still harbour is not a storm")
+	who.boat=Vector2(-20,-31)
+	who.speed=6.0
+	check(not who.knot_tide(),"don't cast the rite full sail")
+	who.speed=0.0
+	check(who.knot_tide(),"tide witch can still the storm under the ship")
+	var before:Vector2=who.boat
+	who.steer(0.05,0,0)
+	check(who.boat.is_equal_approx(before) and not who.knot_tide(),"a finite rite stops wind drift and can't be recast in the same storm")
+	var cold=seas.new()
+	check(cold.restore(JSON.parse_string(JSON.stringify(who.snapshot()))) and cold.calm_debt,"resume can't refresh same storm rite")
+	var other=seas.new()
+	other.open(0)
+	other.boat=before
+	check(not other.knot_tide(),"only Tide witch changes the sea directly")

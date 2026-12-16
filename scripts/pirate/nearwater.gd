@@ -3,6 +3,7 @@ const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/pirate/nearwater_rules.gd")
 const StateFile = preload("res://scripts/save_game.gd")
+const Voyage = preload("res://scripts/pirate/voyage.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
@@ -27,6 +28,15 @@ var dim: ColorRect
 var panel: Control
 var save_left := 1.0
 var last_battle := ""
+var side_job: Node3D
+var job_button: Button
+var board := Voyage.new()
+var board_enemy: Node3D
+var board_dodge := Vector3.ZERO
+var board_swing: Button
+var board_guard: Button
+var board_dash: Button
+var pause := false
 
 
 static func wipe_new_voyage() -> void:
@@ -80,9 +90,11 @@ func at(p: Vector2) -> Vector3:
 	return Vector3(p.x,0,p.y)
 
 
-func instantiate(key: String,p: Vector3) -> Node3D:
+func instantiate(key: String,p: Vector3, extras: Dictionary={}) -> Node3D:
 	var packed:=Art.asset("models",key) as PackedScene
 	var a: Node3D=packed.instantiate() if packed!=null else Node3D.new()
+	for key_name in extras:
+		if key_name in a: a.set(key_name,extras[key_name])
 	realm.add_child(a)
 	a.position=p
 	return a
@@ -93,8 +105,17 @@ func _scene() -> void:
 		realm.remove_child(child)
 		child.queue_free()
 	target_model=null
+	side_job=null
+	board_enemy=null
 	last_battle=""
-	if logbook.port<0:
+	if logbook.boarding:
+		_board_intro()
+	elif logbook.room>=0:
+		instantiate("nearwater_room",Vector3.ZERO,{"room_index":logbook.room,"furnished":logbook.upgrades.has(logbook.room)})
+		driver=instantiate("voyage_hero",at(logbook.room_foot))
+		driver.rotation.y=PI
+		marker=instantiate("voyage_marker",Vector3(0,0,-1.40))
+	elif logbook.port<0:
 		var water:=MeshInstance3D.new()
 		var plane:=PlaneMesh.new()
 		plane.size=Vector2(170,195)
@@ -111,7 +132,14 @@ func _scene() -> void:
 			land.scale=Vector3(0.44,0.74,0.44)
 			var beacon := instantiate("voyage_marker",at(strip))
 			beacon.scale=Vector3(1.75,1.0,1.75)
-		driver=instantiate("nearwater_ship",at(logbook.boat))
+		for storm: Dictionary in logbook.data["storms"]:
+			for i in 4:
+				var a:=i*TAU/4.0+0.38
+				var crest:=instantiate("voyage_marker",at(Rules.point(storm["at"])+Vector2(sin(a),cos(a))*float(storm["radius"])))
+				crest.scale=Vector3(1.26,0.44,1.26)
+		var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
+		driver=instantiate(body["art"],at(logbook.boat))
+		driver.scale=Vector3.ONE*float(body["silhouette"])
 		driver.rotation.y=logbook.yaw
 		marker=null
 		guest=null
@@ -126,6 +154,7 @@ func _scene() -> void:
 		guest=instantiate("voyage_hero",Vector3(0,0,-0.85)) if logbook.port>0 else null
 	_camera(1.0)
 	_hud()
+	if not logbook.capture.is_empty() and not logbook.boarding: _capture_card()
 
 
 func label(value: String, h: int, c: String="#fff0d0") -> Label:
@@ -177,13 +206,28 @@ func _hud() -> void:
 	words.add_child(place)
 	words.add_child(task)
 	words.add_child(aside)
-	button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
-	return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
+	var in_action: bool=logbook.boarding or logbook.room>=0
+	if not in_action:
+		button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
+		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
+		button("SHIPYARD",Vector2(1050,101),Vector2(200,62),_shipyard)
+		job_button=button("SEA JOBS",Vector2(1050,172),Vector2(200,62),_jobs)
+	else:
+		return_button=null
+		job_button=null
 	stick=Stick.new()
 	stick.position=Vector2(24,508)
 	stick.size=Vector2(178,178)
 	canvas.add_child(stick)
-	if logbook.port<0:
+	if logbook.boarding:
+		board_guard=button("PARRY",Vector2(645,607),Vector2(181,73),_board_parry)
+		board_dash=button("DODGE",Vector2(839,607),Vector2(185,73),_board_evade)
+		board_swing=button("CUT",Vector2(1040,607),Vector2(207,73),_board_cut)
+		button("CLASS TRICKS",Vector2(1000,521),Vector2(247,63),_board_tricks)
+	elif logbook.room>=0:
+		action=button("FIT",Vector2(904,607),Vector2(343,74),_room_fit)
+		button("BACK ON DECK",Vector2(986,22),Vector2(264,62),_room_leave)
+	elif logbook.port<0:
 		port_fire=button("PORT GUNS",Vector2(657,607),Vector2(181,73),func():_fire("port"))
 		starboard_fire=button("STARBOARD",Vector2(853,607),Vector2(183,73),func():_fire("starboard"))
 		dock=button("DOCK",Vector2(1051,607),Vector2(196,73),_dock)
@@ -210,6 +254,23 @@ func _sea_destination() -> int:
 
 
 func _update() -> void:
+	if logbook.boarding:
+		place.text="%s · %s" % [logbook.data["boarding"]["title"],logbook.opponent(logbook.capture).get("name","Drifting ship")]
+		task.text="YOUR GUARD %d   ·   CAPTAIN %d" % [board.vigour,board.rival_vigour]
+		aside.text="PARRY NOW · watch the gold ring" if board.sword_telegraph() else (board.exchange if not board.exchange.is_empty() else "Close on the captain. Dodge the charge; cut in reach.")
+		board_guard.disabled=not board.sword_telegraph() or board.parry_wait>0
+		board_dash.disabled=board.evade_wait>0
+		board_swing.disabled=board.swing_wait>0
+		return
+	if logbook.room>=0:
+		var r: Dictionary=logbook.data["rooms"][logbook.room]
+		var fitted: bool=logbook.upgrades.has(logbook.room)
+		place.text="%s · SHIP PURSE %d" % [r["name"],logbook.ship_purse()]
+		task.text=r["hint"]
+		aside.text="Fitting installed." if fitted else "Walk to the ring to fit %s." % r["fitting"]
+		action.text="INSTALLED" if fitted else "FIT · %d SILVER" % r["cost"]
+		action.disabled=fitted or logbook.room_foot.distance_to(Vector2(0,-1.40))>1.75 or logbook.ship_purse()<int(r["cost"])
+		return
 	if logbook.port<0:
 		var next:int=logbook.desired_port()
 		var aim:Vector2=logbook.harbours[next]-logbook.boat
@@ -221,20 +282,37 @@ func _update() -> void:
 		starboard_fire.disabled = side!="starboard" or logbook.guns_wait>0 or not logbook.surfaced()
 		var close_int:=_sea_destination()
 		var distance:float=logbook.boat.distance_to(logbook.harbours[close_int])
-		dock.disabled=distance>Rules.DOCK_DISTANCE or not logbook.route_lock(close_int).is_empty() or logbook.battle!=""
+		dock.disabled=distance>Rules.DOCK_DISTANCE or not logbook.route_lock(close_int).is_empty() or logbook.battle!="" or not logbook.capture.is_empty()
 		dock.text="DOCK" if distance>Rules.DOCK_DISTANCE else "LAND "+str(logbook.port_data(close_int)["name"]).to_upper().split(" ")[0]
 		dock.add_theme_font_size_override("font_size",UI.font_size(19))
-		return_button.disabled=logbook.battle!=""
+		return_button.disabled=logbook.battle!="" or not logbook.capture.is_empty()
+		job_button.disabled=return_button.disabled
 		if logbook.battle!="":
-			var foe: Dictionary=logbook.data[logbook.battle]
-			task.text="%s · %d plates · %s" % [foe["name"],logbook.battle_hp,"LINE UP YOUR SIDE" if side=="" else side.to_upper()+" SIDE READY"]
+			var foe: Dictionary=logbook.opponent()
+			var warning: bool=logbook.enemy_wait<0.72 and logbook.boat.distance_to(logbook.target)<19 and not logbook.seabeast()
+			task.text="%s · %d plates · %s" % [foe["name"],logbook.battle_hp,"VOLLEY INCOMING" if warning else ("LINE UP YOUR SIDE" if side=="" else side.to_upper()+" SIDE READY")]
 			var bearing: Vector2 = logbook.target - logbook.boat
 			var rel := wrapf(atan2(bearing.x,bearing.y)-logbook.yaw,-PI,PI)
 			var word := "right" if rel<0 else "left"
 			aside.text="Target %s %.0f° · %.0f m · %s" % [word,absf(rad_to_deg(rel)),bearing.length(),"SUBMERGED" if not logbook.surfaced() else str(foe["label"])]
+			if logbook.line_left>0 and logbook.line!=str(foe["label"]): aside.text+=" · "+logbook.line
 		else:
 			task.text="Bow toward %s  ·  %.0f m  ·  %s" % [logbook.port_data(next)["name"],aim.length(),bearings]
-			aside.text=logbook.line if logbook.line_left>0 else "Up sails, left/right steers. Dock within four metres."
+			var guidance:=_job_bearing()
+			if not guidance.is_empty(): task.text=guidance
+			var storm: Dictionary=logbook.storm()
+			if logbook.calm_left>0.0:
+				aside.text="STILL WATER UNDER THE KEEL · %.1f s" % logbook.calm_left
+			elif not storm.is_empty():
+				aside.text="%s · %s" % [storm["name"],storm["text"]]
+			else:
+				aside.text=logbook.line if logbook.line_left>0 else "Up sails, left/right steers. Dock within four metres."
+			var mark:=_job_point()
+			var ready: bool=not mark.is_empty() and logbook.boat.distance_to(mark["at"])<=Rules.DOCK_DISTANCE
+			job_button.text=str(mark.get("verb","SEA JOBS")) if ready else "SEA JOBS"
+			if not ready and not storm.is_empty() and logbook.class_choice==3 and not logbook.calm_debt:
+				job_button.text=str(logbook.data["rites"]["name"])
+				aside.text=str(logbook.data["rites"]["keel"])
 	else:
 		var id:int=logbook.port
 		var beat:int=logbook.stories[id]
@@ -266,26 +344,37 @@ func _update() -> void:
 
 
 func _physics_process(dt:float) -> void:
-	if stick==null or panel!=null:
+	if stick==null or panel!=null or pause:
 		return
 	var axis:Vector2=stick.axis
 	if axis.is_zero_approx(): axis=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	if logbook.port<0:
-		var was:String=logbook.battle
+	if logbook.boarding:
+		_board_tick(dt,axis)
+		_camera(minf(dt*9.0,1))
+	elif logbook.room>=0:
+		logbook.walk_room(dt,axis)
+		driver.position=at(logbook.room_foot)
+		if axis.length()>0.05: driver.rotation.y=lerp_angle(driver.rotation.y,atan2(axis.x,axis.y),minf(dt*12,1))
+		_camera(minf(dt*7.4,1))
+	elif logbook.port<0:
 		logbook.steer(dt,-axis.x,-axis.y)
 		driver.position=at(logbook.boat)
 		driver.rotation.y=logbook.yaw
-		if was!=logbook.battle or last_battle!=logbook.battle:
+		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
+		if last_battle!=active:
 			if is_instance_valid(target_model):
 				target_model.queue_free()
 				target_model=null
-			if logbook.battle!="":
-				target_model=instantiate("nearwater_enemy" if logbook.battle=="fleet" else "nearwater_monster",at(logbook.target))
-			last_battle=logbook.battle
+			if active!="":
+				var enemy_art: String=logbook.opponent(active).get("art","nearwater_monster" if logbook.seabeast() else "nearwater_enemy")
+				target_model=instantiate(enemy_art,at(logbook.target))
+			last_battle=active
 			_save()
 		if is_instance_valid(target_model):
-			target_model.position.y=0.0 if logbook.surfaced() else -0.75
+			target_model.position.y=-0.28 if not logbook.capture.is_empty() else (0.0 if logbook.surfaced() else -0.75)
 			target_model.rotation.y+=dt*0.17
+		_sync_job_mark()
+		if not logbook.capture.is_empty(): _capture_card()
 	else:
 		logbook.walk(dt,axis)
 		driver.position=at(logbook.foot)
@@ -301,8 +390,9 @@ func _physics_process(dt:float) -> void:
 
 func _camera(blend:float) -> void:
 	var pos:=driver.position
-	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if logbook.port<0 else Vector3(0,0,-1)
-	var eye:=pos-dir*(9.0 if logbook.port<0 else 6.4)+Vector3(0,6.5 if logbook.port<0 else 4.3,0)
+	var ocean: bool=logbook.port<0 and not logbook.boarding and logbook.room<0
+	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
+	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
 	camera.position=camera.position.lerp(eye,blend)
 	camera.look_at(pos+dir*2.1+Vector3(0,0.8,0))
 
@@ -320,10 +410,14 @@ func _cast() -> void:
 
 
 func _fire(side:String) -> void:
+	var origin:=driver.global_position+Vector3(0,0.78,0)
+	var finish:=at(logbook.target)+Vector3(0,0.46,0)
 	if logbook.fire(side):
 		get_node("/root/Audio").sfx("click")
-		_save()
-		_update()
+		get_node("/root/Subs").cue("[Broadside]")
+		_shot_line(origin,finish)
+	_save()
+	_update()
 
 
 func _land() -> void:
@@ -403,23 +497,27 @@ func _finish() -> void:
 
 
 func _deck() -> void:
+	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
 	var vessel_file:=StateFile.new()
 	vessel_file.path="user://pirate_voyage_v1.json"
 	var before:=vessel_file.read()
 	if not before.is_empty():
 		var old_total:=int(before.get("nearwater_silver",0))
-		var award:=maxi(0,logbook.silver-old_total)
-		before["nearwater_silver"]=logbook.silver
+		var net:int=logbook.silver-logbook.paid
+		var award:=maxi(0,net-old_total)
+		before["nearwater_silver"]=maxi(net,old_total)
 		before["coin"]=int(before.get("coin",0))+award
 		before["active_scene"]="spine"
 		if vessel_file.write(before):
-			logbook.transferred=logbook.silver
+			logbook.transferred=maxi(net,old_total)
 	vessel_file.free()
 	_save()
 	get_node("/root/Loader").go("res://scenes/pirate/spine.tscn")
 
 
 func _save() -> void:
+	if logbook.boarding and is_instance_valid(board_enemy):
+		logbook.board_state={"state":board.snapshot(),"hero":[driver.position.x,driver.position.z],"foe":[board_enemy.position.x,board_enemy.position.z],"dash":[board_dodge.x,board_dodge.z]}
 	var file:=StateFile.new()
 	file.path=SAVE
 	file.write(logbook.snapshot())
@@ -427,5 +525,325 @@ func _save() -> void:
 
 
 func _notification(what:int) -> void:
-	if realm!=null and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+	if realm!=null and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_WM_GO_BACK_REQUEST]:
 		_save()
+		_pause_help.call_deferred()
+
+
+func _shipyard() -> void:
+	if logbook.battle!="" or not logbook.capture.is_empty(): return
+	var sheet:=_wide("ABOARD YOUR SHIP","Ship purse: %d silver. Spend winnings aboard before you return them to shore." % logbook.ship_purse())
+	sheet.add_child(label("HULLS · refit while moored",23,"#edc589"))
+	for i in logbook.data["hulls"].size():
+		var boat: Dictionary=logbook.data["hulls"][i]
+		var status: String="IN SERVICE" if logbook.hull_kind==i else ("OWNED" if logbook.owns_hulls.has(i) else "%d SILVER" % boat["cost"])
+		var item:=UI.button("%s · %d PLANKS · %s" % [boat["name"],boat["hp"],status],func():
+			if logbook.buy_hull(i): _save(); _scene(),58)
+		item.disabled=logbook.port<0 or logbook.hull_kind==i or (not logbook.owns_hulls.has(i) and logbook.ship_purse()<int(boat["cost"]))
+		sheet.add_child(item)
+	sheet.add_child(label("ROOMS · walk inside to fit them",23,"#edc589"))
+	for i in logbook.data["rooms"].size():
+		var r: Dictionary=logbook.data["rooms"][i]
+		sheet.add_child(UI.button("%s  ·  %s" % [r["name"],"FITTED" if logbook.upgrades.has(i) else r["fitting"]],func():
+			if logbook.take_room(i): _save(); _scene(),58))
+
+
+func _room_leave() -> void:
+	logbook.room=-1
+	_save()
+	_scene()
+
+
+func _room_fit() -> void:
+	if logbook.room_foot.distance_to(Vector2(0,-1.4))<=1.75 and logbook.fit_room(logbook.room):
+		get_node("/root/Subs").cue("[Fitting slots home]")
+		_save()
+		_scene()
+
+
+func _wide(title: String, description: String) -> VBoxContainer:
+	var root_controls:=_modal(title,description)
+	var scroll:=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(806,265)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	root_controls.add_child(scroll)
+	var items:=VBoxContainer.new()
+	items.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	items.add_theme_constant_override("separation",8)
+	scroll.add_child(items)
+	root_controls.add_child(UI.button("BACK",_close,54))
+	return items
+
+
+func _job_point() -> Dictionary:
+	if not logbook.curse.is_empty():
+		return {"at":logbook.cleanse_point(),"name":logbook.data["contracts"][logbook.curse]["name"],"verb":"BREAK CURSE","category":"curse"}
+	if logbook.contract.is_empty(): return {}
+	var d: Dictionary=logbook.data["contracts"][logbook.contract]
+	return {"at":logbook.hunt_point() if d["category"]=="hunt" else Rules.point(d["at"]),"name":d["name"],
+		"verb":"RECOVER" if d["category"]=="hunt" else "SEA JOBS","category":d["category"]}
+
+
+func _job_bearing() -> String:
+	var d:=_job_point()
+	if d.is_empty(): return ""
+	var pointer: Vector2=d["at"]-logbook.boat
+	var angle:=wrapf(atan2(pointer.x,pointer.y)-logbook.yaw,-PI,PI)
+	var tide: String=" · %s tide" % ("low" if logbook.tide<=5.0 else "high") if logbook.contract=="brine_packet" else ""
+	return "%s · %.0f m · %s%s" % [d["name"],pointer.length(),"ahead" if absf(angle)<0.24 else "%s %.0f°" % ["right" if angle<0 else "left",absf(rad_to_deg(angle))],tide]
+
+
+func _sync_job_mark() -> void:
+	var d:=_job_point()
+	if d.is_empty():
+		if is_instance_valid(side_job): side_job.queue_free()
+		side_job=null
+		return
+	if not is_instance_valid(side_job):
+		side_job=instantiate("voyage_marker",Vector3.ZERO)
+		side_job.scale=Vector3(2.05,2.45,2.05)
+	side_job.position=at(d["at"])
+
+
+func _jobs() -> void:
+	if logbook.battle!="" or not logbook.capture.is_empty(): return
+	if logbook.port<0 and job_button.text==str(logbook.data["rites"]["name"]):
+		if not logbook.knot_tide(): logbook.notice("Ease off the sail to knot the tide.")
+		_save()
+		return
+	if logbook.port<0 and job_button.text=="BREAK CURSE":
+		if not logbook.cleanse(): logbook.notice("Hold still inside the ring. The Wake Shadow also needs a north-facing bow.")
+		_save()
+		return
+	if logbook.port<0 and job_button.text=="RECOVER":
+		if not logbook.recover_hunt() and absf(logbook.speed)>1.4: logbook.notice("Let go of the sail and recover when stopped.")
+		_save()
+		return
+	var prompt: String="Pick one chart lead. The sea menu gives its bearing; the buoy is visible when you get close."
+	if not logbook.curse.is_empty(): prompt="Active curse: %s. The compass leads to the cure before other jobs." % logbook.data["contracts"][logbook.curse]["name"]
+	var sheet:=_wide("LEADS FROM THE WHARF",prompt)
+	if not logbook.curse.is_empty():
+		sheet.add_child(label(str(logbook.data["contracts"][logbook.curse]["label"]),23))
+		return
+	for id in logbook.data["contracts"]:
+		var d: Dictionary=logbook.data["contracts"][id]
+		var done: bool=logbook.cure_done.has(id) or logbook.contracts_done.has(id)
+		var flag:=str(d["category"]).to_upper()
+		if done: flag="IN THE LOG"
+		elif id==logbook.contract: flag="PLOTTED"
+		var item:=UI.button("%s · %s" % [d["name"],flag],func():_job_details(id),58)
+		item.disabled=done
+		sheet.add_child(item)
+
+
+func _job_details(id: String) -> void:
+	var d: Dictionary=logbook.data["contracts"][id]
+	var sheet:=_modal(str(d["name"]),str(d.get("note",d["label"])))
+	if d["category"]=="hunt":
+		sheet.add_child(label(str(logbook.data["chapters"]["chart_key"]),18,"#edc589"))
+		var sheet_art:=const_chart(d)
+		sheet.add_child(sheet_art)
+		sheet.add_child(label(str(d["label"]),20))
+	if d["category"]=="curse":
+		sheet.add_child(label("Accepting brings the curse aboard until you reach its cure.",22,"#edc589"))
+	sheet.add_child(UI.button("CHART THIS LEAD",func():
+		if (id==logbook.contract and d["category"]!="curse") or logbook.accept_contract(id):
+			_close()
+			_save()
+			_update(),62))
+	sheet.add_child(UI.button("BACK TO LEADS",_jobs,55))
+
+
+func _capture_card() -> void:
+	var vessel: Dictionary=logbook.opponent(logbook.capture)
+	var scene: Dictionary=logbook.data["boarding"]
+	var sheet:=_modal(str(vessel["name"]).to_upper()+" · CRIPPLED",str(scene["prompt"]))
+	for item in scene["choices"]:
+		var id: String=item["id"]
+		sheet.add_child(UI.button(str(item["label"]),func():
+			if logbook.resolve_capture(id): _save(); _scene(),65))
+
+
+func _board_intro() -> void:
+	instantiate("voyage_deck",Vector3.ZERO)
+	var state: Dictionary=logbook.board_state
+	board=Voyage.new()
+	if state.is_empty() or not board.restore(state.get("state",{})):
+		var store:=StateFile.new()
+		store.path="user://pirate_voyage_v1.json"
+		var character:=store.read()
+		store.free()
+		if not board.restore(character):
+			board.create(0,logbook.class_choice,[1,1,1,0,0,0],randi())
+		board.step="challenge" # Boarding initiates a real duel, not a free hidden skill check.
+		board.set_rival("breaker" if logbook.capture=="assay" else "watcher")
+		board.act("challenge")
+		if logbook.upgrades.has(0): board.vigour+=1
+	driver=instantiate("voyage_hero",at(Rules.point(state.get("hero",[0,3.4]))))
+	driver.rotation.y=PI
+	var weapon: String=board.role_profile().get("asset","")
+	if not weapon.is_empty():
+		var scene:=Art.asset("models",weapon) as PackedScene
+		if scene!=null and driver.get("blade") is Node3D:
+			driver.blade.hide()
+			var silhouette:=scene.instantiate() as Node3D
+			driver.add_child(silhouette)
+			silhouette.position=Vector3(0.51,0.86,0.09)
+			driver.blade=silhouette
+	board_enemy=instantiate("voyage_hero",at(Rules.point(state.get("foe",[0,-1.8]))))
+	for part in board_enemy.get_children():
+		if part is MeshInstance3D and part.get_meta("tone","")=="coat":
+			if part.material_override is StandardMaterial3D:
+				var mat:=part.material_override.duplicate() as StandardMaterial3D
+				mat.albedo_color=Art.color("rival")
+				part.material_override=mat
+	board_dodge=at(Rules.point(state.get("dash",[0,0])))
+	marker=instantiate("voyage_marker",board_enemy.position)
+	marker.visible=false
+
+
+func _board_bounds(at_feet: Vector3) -> Vector3:
+	return Vector3(clampf(at_feet.x,-3.2,3.2),0,clampf(at_feet.z,-5.3,5.0))
+
+
+func _board_tick(dt: float, axis: Vector2) -> void:
+	var axis3:=Vector3(axis.x,0,axis.y)
+	if board.evade>0: axis3=board_dodge
+	if axis3.length()>0.05:
+		driver.position=_board_bounds(driver.position+axis3*dt*(8.0 if board.evade>0 else 3.9*float(board.role_profile()["pace"])))
+		driver.rotation.y=lerp_angle(driver.rotation.y,atan2(axis3.x,axis3.z),minf(dt*13,1))
+	var reach:=driver.position-board_enemy.position
+	if reach.length()>1.1 and not board.sword_telegraph():
+		board_enemy.position=_board_bounds(board_enemy.position+reach.normalized()*minf(reach.length()-1.1,float(board.rival_profile()["pace"])*dt))
+	board_enemy.rotation.y=atan2(reach.x,reach.z)
+	var before: int=board.vigour
+	var warning: bool=board.sword_telegraph()
+	board.fight_tick(dt,board_enemy.position.distance_to(driver.position))
+	marker.visible=board.sword_telegraph()
+	marker.position=board_enemy.position
+	if marker.visible and not warning: get_node("/root/Subs").cue("[The captain readies a cut]")
+	if before!=board.vigour: _save()
+	_board_done()
+
+
+func _board_parry() -> void:
+	if board.parry():
+		board.exchange="Parry held · wait for contact"
+		_save()
+
+
+func _board_evade() -> void:
+	if board.dodge()>0:
+		var aim: Vector2=stick.axis
+		board_dodge=Vector3(aim.x,0,aim.y).normalized() if aim.length()>0.15 else (driver.position-board_enemy.position).normalized()
+		_save()
+
+
+func _board_cut() -> void:
+	if board.swing_wait>0.0: return
+	var direction:=board_enemy.position-driver.position
+	driver.rotation.y=atan2(direction.x,direction.z)
+	var blade: Node3D=driver.get("blade")
+	if is_instance_valid(blade):
+		var stroke:=create_tween()
+		stroke.tween_property(blade,"rotation:y",1.15,0.12)
+		stroke.tween_property(blade,"rotation:y",0.0,0.15)
+	get_node("/root/Audio").sfx("click")
+	board.swing(direction.length())
+	_save()
+	_board_done()
+
+
+func _board_tricks() -> void:
+	if board.step!="fight": return
+	var sheet:=_wide("DECK TRICKS","Two honest dice and the listed stat. A miss costs a guard point, never your last.")
+	for i in 4:
+		var facts: Dictionary=board.trick_preview(i)
+		if facts.is_empty(): continue
+		sheet.add_child(UI.button("%s · need %d · +%d %s · %d/36" % [facts["label"],facts["target"],facts["bonus"],board.data["stats"][facts["stat"]],facts["pairs"]],func():
+			board.use_trick(i)
+			_close()
+			_save()
+			_board_done(),57))
+
+
+func _board_done() -> void:
+	if board.step=="fight": return
+	var won:=board.step=="charter"
+	logbook.end_boarding(won)
+	_save()
+	_scene()
+
+
+func _pause_help() -> void:
+	if realm==null or stick==null: return
+	if pause: return
+	if not logbook.capture.is_empty() and not logbook.boarding:
+		_save()
+		return
+	pause=true
+	var sheet:=_modal("VOYAGE PAUSED","Your exact ship or room position is saved.")
+	sheet.add_child(UI.button("RESUME",func(): pause=false; _close(),61))
+	sheet.add_child(UI.button("SAVE AND TITLE",func():
+		_save()
+		get_node("/root/Loader").go("res://scenes/title.tscn"),59))
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and event.is_action("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_pause_help.call_deferred()
+
+
+func const_chart(lead: Dictionary) -> Control:
+	var paper:=ColorRect.new()
+	paper.color=Color("#dbbe92")
+	paper.custom_minimum_size=Vector2(820,134)
+	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var chart_rect:=Rect2(70,14,670,106)
+	for i in 8:
+		var waking:=ColorRect.new()
+		waking.color=Color("#b08f6a")
+		waking.size=Vector2(580,1)
+		waking.position=Vector2(126,18+i*14)
+		waking.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		paper.add_child(waking)
+	for mark in logbook.harbours:
+		var bay:=label("◇",19,"#4d4235")
+		bay.position=_chart_pos(chart_rect,mark)
+		paper.add_child(bay)
+	var ship:=label("●",18,"#203d47")
+	ship.position=_chart_pos(chart_rect,logbook.boat)
+	paper.add_child(ship)
+	var secret:=label("×",25,"#a73929")
+	secret.position=_chart_pos(chart_rect,Rules.point(lead.get("via",lead["at"])))
+	paper.add_child(secret)
+	for storm:Dictionary in logbook.data["storms"]:
+		var sail:=label("···",19,"#7a725b")
+		sail.position=_chart_pos(chart_rect,Rules.point(storm["at"]))
+		paper.add_child(sail)
+	return paper
+
+
+func _chart_pos(rect:Rect2, coord:Vector2) -> Vector2:
+	return rect.position+Vector2((coord.x+48.0)/96.0,(coord.y+106.0)/119.0)*rect.size
+
+
+func _shot_line(from: Vector3, toward: Vector3) -> void:
+	var flight:=MeshInstance3D.new()
+	var core:=SphereMesh.new()
+	core.height=0.36
+	core.radius=0.18
+	core.radial_segments=8
+	core.rings=3
+	flight.mesh=core
+	var glow:=StandardMaterial3D.new()
+	glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color=Art.color("gold")
+	flight.material_override=glow
+	realm.add_child(flight)
+	flight.global_position=from
+	var transit:=create_tween()
+	transit.tween_property(flight,"global_position",toward,0.23)
+	transit.tween_property(flight,"scale",Vector3(3.3,2.2,3.3),0.10)
+	transit.tween_callback(flight.queue_free)

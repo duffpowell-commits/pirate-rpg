@@ -459,15 +459,30 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	var last: Vector3 = ct.rig.cam.global_position
 	var last_delta := get_process_delta_time()
 	var fastest := 0.0
+	var elapsed := 0.0
+	var samples := 0
+	var start: Vector3 = hero.global_position
+	var on_runway := true
+	# The original 50 steps at nominal 60 Hz describe a horizontal runway.
+	# At low render FPS, counting 50 draws sends the hero off the floor.
+	var runway_time := 50.0 / 60.0
 	ct.bot_stick = Vector2(1, 0)
-	for i in 50:
+	while elapsed < runway_time and samples < 180:
 		await _frames(1)
 		# Smooth = the camera glides: never faster than twice the hero's top speed (no jump cuts).
 		fastest = maxf(fastest, ct.rig.cam.global_position.distance_to(last) / maxf(last_delta, 0.001))
 		last = ct.rig.cam.global_position
+		elapsed += last_delta
 		last_delta = get_process_delta_time()
+		samples += 1
+		var point: Vector3 = hero.global_position
+		on_runway = on_runway and point.y >= -0.05 and absf(point.z - start.z) < 0.25 and point.x - start.x < 7.3
 	ct.bot_stick = Vector2.ZERO
-	_check(fastest < hero.max_speed * 2.0, "CAMERA SMOOTH PASS (camera top speed %.1f m/s)" % fastest)
+	var walked: float = hero.global_position.x - start.x
+	var traversed := elapsed >= runway_time and samples >= 4 and walked >= 2.6 and on_runway
+	_check(traversed and fastest < hero.max_speed * 2.0,
+		"CAMERA SMOOTH PASS (camera top speed %.1f m/s; runway %.2f m in %.2f s with %d samples; on floor %s)" %
+		[fastest, walked, elapsed, samples, str(on_runway)])
 	_place(hero, Vector3(-12, 0.05, 2.2), 0.0)
 	await _physics(30)
 	var cam: Camera3D = ct.rig.cam

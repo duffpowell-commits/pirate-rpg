@@ -1,7 +1,7 @@
 extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const PORTS := 4
 const DOCK_DISTANCE := 4.0
 const WALK_REACH := 2.1
@@ -20,12 +20,31 @@ var crew: Array[String] = []
 var reputation := 0
 var silver := 0
 var transferred := 0
+var paid := 0
 var class_choice := 0
 var hull := 8
 var max_hull := 8
 var guns_wait := 0.0
 var enemy_wait := 0.0
 var battle := ""
+var capture := ""
+var boarding := false
+var board_state: Dictionary = {}
+var hull_kind := 0
+var owns_hulls: Array[int] = [0]
+var upgrades: Array[int] = []
+var contract := ""
+var curse := ""
+var cure_done: Array[String] = []
+var contracts_done: Array[String] = []
+var last_side := ""
+var tide := 0.0
+var clue_rubbed := false
+var room := -1
+var room_foot := Vector2(0,2.55)
+var wave_wait := 0.0
+var calm_left := 0.0
+var calm_debt := false
 var battle_hp := 0
 var fleet_done := false
 var monster_done := false
@@ -76,10 +95,11 @@ func route_lock(which: int) -> String:
 
 
 func arrive(which: int) -> bool:
-	if which<0 or which>=PORTS or port>=0 or battle!="" or boat.distance_to(harbours[which])>DOCK_DISTANCE or not route_lock(which).is_empty():
+	if which<0 or which>=PORTS or port>=0 or battle!="" or capture!="" or boat.distance_to(harbours[which])>DOCK_DISTANCE or not route_lock(which).is_empty():
 		return false
 	port=which
 	last_port=which
+	if upgrades.has(3): hull=mini(max_hull,hull+1)
 	foot=Vector2(0,2.4)
 	speed=0
 	if not visited.has(which):
@@ -104,27 +124,53 @@ func cast_off() -> bool:
 
 
 func steer(dt: float, turn: float, throttle: float) -> void:
-	if port>=0: return
+	if port>=0 or boarding or room>=0: return
 	var elapsed := clampf(dt,0,0.085)
 	line_left=maxf(0,line_left-elapsed)
 	guns_wait=maxf(0,guns_wait-elapsed)
-	yaw=wrapf(yaw+clampf(turn,-1,1)*elapsed*1.65,-PI,PI)
-	var top := 7.4 if battle!="" else 10.6
+	tide=fmod(tide+elapsed,14.0)
+	if capture!="":
+		speed=0
+		return
+	var body: Dictionary = data["hulls"][hull_kind]
+	var shore_weather := storm()
+	calm_left=maxf(0,calm_left-elapsed)
+	if shore_weather.is_empty(): calm_debt=false
+	var weather: Dictionary={} if calm_left>0 else shore_weather
+	var rocking := 0.79 if weather.get("kind","")=="gust" and not upgrades.has(1) else 1.0
+	var controls := float(body["turn"]) * (0.63 if curse=="ebb_thread" else 1.0)*rocking
+	yaw=wrapf(yaw+clampf(turn,-1,1)*elapsed*controls,-PI,PI)
+	var top := float(body["speed"]) * (0.70 if battle!="" else 1.0)
+	if curse=="wake_shadow": top=maxf(top-2.8,2.0)
 	speed=move_toward(speed,clampf(throttle,-0.35,1)*top,elapsed*8.0)
 	boat+=Vector2(sin(yaw),cos(yaw))*speed*elapsed
+	if not weather.is_empty():
+		boat+=point(weather["wind"])*elapsed*(0.48 if upgrades.has(1) else 1.0)
+		if weather["kind"]=="swell" and absf(speed)>6.5 and not upgrades.has(5):
+			wave_wait+=elapsed
+			if wave_wait>=4.0:
+				wave_wait=0
+				hull=maxi(1,hull-1)
+				notice("Hard swell · one plank split. Ease off the sail.")
+		else: wave_wait=0
+	else: wave_wait=0
 	boat=Vector2(clampf(boat.x,-48,48),clampf(boat.y,-106,13))
 	if battle=="":
 		if stories[1]>=3 and not fleet_done and boat.distance_to(point(data["fleet"]["at"]))<18:
 			begin("fleet")
 		elif stories[2]>=3 and not monster_done and boat.distance_to(point(data["monster"]["at"]))<18:
 			begin("monster")
+		elif not contract.is_empty():
+			var active: Dictionary = data["contracts"][contract]
+			if active["category"] in ["ship","monster"] and boat.distance_to(point(active["at"]))<18:
+				begin(contract)
 		return
 	enemy_wait-=elapsed
 	if enemy_wait<=0:
-		enemy_wait+=float(data[battle]["cadence"])
+		enemy_wait+=float(opponent()["cadence"])
 		if boat.distance_to(target)<19:
 			hull=maxi(0,hull-1)
-			notice("A wave struck the hull." if battle=="monster" else "The cutter tore a plank.")
+			notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
 		if hull==0:
 			battle=""
 			boat=harbours[last_port]+Vector2(0,-1.4)
@@ -134,12 +180,24 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 			notice("Towed back to the last harbour. The crew patched the hull.")
 
 
+func opponent(id: String = "") -> Dictionary:
+	var which := battle if id.is_empty() else id
+	if which in ["fleet","monster"]: return data[which]
+	return data["contracts"].get(which,{})
+
+
 func begin(kind: String) -> void:
+	var active := opponent(kind)
 	battle=kind
-	target=point(data[kind]["at"])
-	battle_hp=int(data[kind]["hp"])
-	enemy_wait=float(data[kind]["cadence"])
-	notice(str(data[kind]["label"]))
+	target=point(active["at"])
+	battle_hp=int(active["hp"])
+	enemy_wait=float(active["cadence"])
+	last_side=""
+	notice(str(active["label"]))
+
+
+func seabeast() -> bool:
+	return battle=="monster" or opponent().get("category","")=="monster"
 
 
 func aim_side() -> String:
@@ -157,26 +215,203 @@ func surfaced() -> bool:
 	return battle!="monster" or enemy_wait>1.34
 
 
+func vulnerability(side: String) -> String:
+	if not surfaced(): return "Wait for the wake to surface."
+	var pattern: String = opponent().get("pattern","any")
+	if pattern=="far" and boat.distance_to(target)<13.0: return "Back off beyond 13 m."
+	if pattern=="near" and boat.distance_to(target)>14.0: return "Close within 14 m."
+	if pattern=="alternate" and side==last_side: return "Use the other broadside."
+	return ""
+
+
 func fire(side: String) -> bool:
 	if battle=="" or guns_wait>0 or side=="" or aim_side()!=side:
 		return false
-	guns_wait=0.86 if class_choice==1 else 1.03
-	if not surfaced():
-		notice("The shot crossed empty foam. Wait for the wake.")
+	guns_wait=(0.86 if class_choice==1 else 1.03)*float(data["hulls"][hull_kind]["guns"])*(0.85 if upgrades.has(4) else 1.0)+(0.28 if curse=="glass_debt" else 0.0)
+	var block:=vulnerability(side)
+	if not block.is_empty():
+		notice(block)
 		return false
+	last_side=side
 	battle_hp-=1
-	notice("Broadside struck the hull." if battle=="fleet" else "Broadside scattered the wake.")
+	notice("Broadside scattered the wake." if seabeast() else "Broadside struck the hull.")
 	if battle_hp<=0:
-		if battle=="fleet":
-			fleet_done=true
-			brace=true
-			silver+=2
-			notice(str(data["notices"]["fleet_win"]))
-		else:
-			monster_done=true
-			notice(str(data["notices"]["wake_win"]))
+		var old:=battle
+		var beast:=seabeast()
 		battle=""
+		if beast:
+			if old=="monster":
+				monster_done=true
+				notice(str(data["notices"]["wake_win"]))
+			elif not contracts_done.has(old):
+				contracts_done.append(old)
+				silver+=3
+				contract=""
+				notice("The wake breaks. A useful token is left in the wash.")
+		else:
+			capture=old
+			notice("The other ship is crippled. Decide whether to sink, rob or board.")
 	return true
+
+
+func resolve_capture(method: String) -> bool:
+	if capture.is_empty() or boarding or method not in ["sink","rob","board"]:
+		return false
+	if method=="board":
+		boarding=true
+		return true
+	return finish_capture(method)
+
+
+func end_boarding(won: bool) -> bool:
+	if not boarding: return false
+	boarding=false
+	board_state.clear()
+	if not won:
+		notice("Shoved back to your deck. The damaged ship still rides the wash.")
+		return false
+	return finish_capture("board")
+
+
+func finish_capture(method: String) -> bool:
+	if capture.is_empty(): return false
+	var won:=capture
+	capture=""
+	if won=="fleet":
+		fleet_done=true
+		brace=true
+	else:
+		contracts_done.append(won)
+		contract=""
+	match method:
+		"sink":
+			reputation-=2
+			notice("The damaged vessel sinks. A tied brace floats clear.")
+		"rob":
+			silver+=2
+			notice("The spare goes in the hold. Two silver follow.")
+		"board":
+			silver+=4
+			reputation+=1
+			notice("Boarding won fair. Four silver and the crew's acknowledgement.")
+	return true
+
+
+func buy_hull(which: int) -> bool:
+	if which<0 or which>=data["hulls"].size() or port<0 or battle!="" or capture!="" or boarding:
+		return false
+	var body: Dictionary = data["hulls"][which]
+	if not owns_hulls.has(which):
+		var cost:=int(body["cost"])
+		if ship_purse()<cost: return false
+		paid+=cost
+		owns_hulls.append(which)
+	hull_kind=which
+	max_hull=int(body["hp"])+(2 if hold_upgraded else 0)+(2 if upgrades.has(2) else 0)
+	hull=max_hull
+	return true
+
+
+func fit_room(which: int) -> bool:
+	if which<0 or which>=data["rooms"].size() or capture!="" or battle!="" or upgrades.has(which):
+		return false
+	var cost := int(data["rooms"][which]["cost"])
+	if ship_purse()<cost: return false
+	paid+=cost
+	upgrades.append(which)
+	if which==2:
+		max_hull+=2
+		hull+=2
+	return true
+
+
+func accept_contract(id: String) -> bool:
+	if battle!="" or capture!="" or boarding or not data["contracts"].has(id) or contracts_done.has(id) or cure_done.has(id):
+		return false
+	if not curse.is_empty() and data["contracts"][id]["category"]=="curse": return false
+	contract=id
+	clue_rubbed=false
+	var kind: Dictionary = data["contracts"][id]
+	if kind["category"]=="curse": curse=id
+	notice(str(kind["label"]))
+	return true
+
+
+func cleanse_point() -> Vector2:
+	return Vector2.ZERO if curse.is_empty() else point(data["contracts"][curse]["at"])
+
+
+func cleanse() -> bool:
+	if curse.is_empty() or boat.distance_to(cleanse_point())>DOCK_DISTANCE or absf(speed)>1.2 or battle!="":
+		return false
+	if curse=="wake_shadow" and absf(wrapf(yaw-PI,-PI,PI))>0.60: return false
+	cure_done.append(curse)
+	if contract==curse: contract=""
+	curse=""
+	silver+=2
+	notice("The curse gives. The ship feels like yours again.")
+	return true
+
+
+func hunt_point() -> Vector2:
+	if contract.is_empty() or data["contracts"][contract]["category"]!="hunt": return Vector2.ZERO
+	var hunt: Dictionary = data["contracts"][contract]
+	return point(hunt["via"]) if hunt["pattern"]=="two" and not clue_rubbed else point(hunt["at"])
+
+
+func recover_hunt() -> bool:
+	if contract.is_empty() or data["contracts"][contract]["category"]!="hunt" or boat.distance_to(hunt_point())>DOCK_DISTANCE or absf(speed)>1.4:
+		return false
+	var hunt: Dictionary = data["contracts"][contract]
+	match hunt["pattern"]:
+		"north":
+			if absf(wrapf(yaw-PI,-PI,PI))>0.68:
+				notice("The bell ring needs a north-facing bow.")
+				return false
+		"tide":
+			if tide>5.0:
+				notice("Hold at the surface until the tide reads low.")
+				return false
+		"two":
+			if not clue_rubbed:
+				clue_rubbed=true
+				notice("The rubbing points to the second buoy.")
+				return true
+	silver+=int(hunt["reward"])
+	contracts_done.append(contract)
+	contract=""
+	notice("Found a tucked cache. Silver recorded in the ship log.")
+	return true
+
+
+func ship_purse() -> int:
+	return maxi(0,silver-transferred-paid)
+
+
+func knot_tide() -> bool:
+	if class_choice!=3 or port>=0 or calm_debt or boarding or battle!="" or not capture.is_empty() or absf(speed)>3.5 or storm().is_empty(): return false
+	calm_left=6.0
+	calm_debt=true
+	notice(str(data["rites"]["name"])+" · still water under your keel")
+	return true
+
+
+func storm() -> Dictionary:
+	for cell: Dictionary in data["storms"]:
+		if boat.distance_to(point(cell["at"]))<=float(cell["radius"]): return cell
+	return {}
+
+
+func take_room(index: int) -> bool:
+	if index<0 or index>=data["rooms"].size() or battle!="" or capture!="" or boarding: return false
+	room=index
+	room_foot=Vector2(0,2.55)
+	return true
+
+
+func walk_room(dt: float, direction: Vector2) -> void:
+	room_foot+=direction.limit_length()*clampf(dt,0.0,0.085)*3.6
+	room_foot=Vector2(clampf(room_foot.x,-2.15,2.15),clampf(room_foot.y,-2.4,3.0))
 
 
 func walk(dt: float, direction: Vector2) -> void:
@@ -217,7 +452,7 @@ func upgrade_hold() -> bool:
 	if port!=2 or stories[2]<3 or not brace or hold_upgraded:
 		return false
 	hold_upgraded=true
-	max_hull=10
+	max_hull=int(data["hulls"][hull_kind]["hp"])+2+(2 if upgrades.has(2) else 0)
 	hull=max_hull
 	notice("The brace is fitted. Your hold and hull take two more points of strain.")
 	return true
@@ -244,13 +479,16 @@ func notice(words: String) -> void:
 func snapshot() -> Dictionary:
 	return {"nearwater":SAVE_VERSION,"role":class_choice,"boat":[boat.x,boat.y],"foot":[foot.x,foot.y],
 		"yaw":yaw,"speed":speed,"last_port":last_port,"port":port,"stories":stories.duplicate(),"visited":visited.duplicate(),
-		"rep":reputation,"silver":silver,"transferred":transferred,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
+		"rep":reputation,"silver":silver,"transferred":transferred,"paid":paid,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
 		"battle":battle,"battle_hp":battle_hp,"target":[target.x,target.y],"fleet":fleet_done,"monster":monster_done,
+		"capture":capture,"boarding":boarding,"board_state":board_state.duplicate(true),"room":room,"room_foot":[room_foot.x,room_foot.y],"wave_wait":wave_wait,"calm_time":calm_left,"calm_debt":calm_debt,"hull_kind":hull_kind,
+		"hull_owned":owns_hulls.duplicate(),"upgrades":upgrades.duplicate(),"contract":contract,"curse":curse,"cured":cure_done.duplicate(),
+		"contracts_done":contracts_done.duplicate(),"last_side":last_side,"tide":tide,"rubbing":clue_rubbed,
 		"brace":brace,"hold":hold_upgraded,"prize":prize,"line":line,"line_left":line_left}
 
 
 func restore(raw: Variant) -> bool:
-	if not raw is Dictionary or int(raw.get("nearwater",0))!=SAVE_VERSION:
+	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,SAVE_VERSION]:
 		return false
 	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size()!=PORTS or raw.get("target",[]).size()!=2:
 		return false
@@ -271,6 +509,7 @@ func restore(raw: Variant) -> bool:
 	reputation=int(raw.get("rep",0))
 	silver=int(raw.get("silver",0))
 	transferred=int(raw.get("transferred",0))
+	paid=maxi(0,int(raw.get("paid",0)))
 	crew.clear()
 	for member in raw.get("crew",[]):
 		crew.append(str(member))
@@ -279,7 +518,31 @@ func restore(raw: Variant) -> bool:
 	guns_wait=float(raw.get("guns_wait",0))
 	enemy_wait=float(raw.get("enemy_wait",0))
 	battle=str(raw.get("battle",""))
-	if battle not in ["","fleet","monster"]: battle=""
+	if battle not in ["","fleet","monster"] and not data["contracts"].has(battle): battle=""
+	capture=str(raw.get("capture",""))
+	boarding=bool(raw.get("boarding",false))
+	board_state=raw.get("board_state",{})
+	room=clampi(int(raw.get("room",-1)),-1,5)
+	room_foot=point(raw.get("room_foot",[0,2.55]))
+	wave_wait=float(raw.get("wave_wait",0))
+	calm_left=float(raw.get("calm_time",0))
+	calm_debt=bool(raw.get("calm_debt",false))
+	hull_kind=clampi(int(raw.get("hull_kind",0)),0,2)
+	owns_hulls.clear()
+	for owned in raw.get("hull_owned",[0]): owns_hulls.append(int(owned))
+	upgrades.clear()
+	for fitting in raw.get("upgrades",[]): upgrades.append(int(fitting))
+	contract=str(raw.get("contract",""))
+	if not data["contracts"].has(contract): contract=""
+	curse=str(raw.get("curse",""))
+	if not data["contracts"].has(curse): curse=""
+	cure_done.clear()
+	for cleared in raw.get("cured",[]): cure_done.append(str(cleared))
+	contracts_done.clear()
+	for cleared in raw.get("contracts_done",[]): contracts_done.append(str(cleared))
+	last_side=str(raw.get("last_side",""))
+	tide=float(raw.get("tide",0))
+	clue_rubbed=bool(raw.get("rubbing",false))
 	battle_hp=int(raw.get("battle_hp",0))
 	target=point(raw["target"])
 	fleet_done=bool(raw.get("fleet",false))

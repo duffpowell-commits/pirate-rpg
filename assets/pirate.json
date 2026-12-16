@@ -45,7 +45,13 @@
     "nearwater_monster": "res://scenes/pirate/nearwater_wake.tscn",
     "nearwater_knucklemere": "res://scenes/pirate/nearwater_knucklemere.tscn",
     "nearwater_caulk": "res://scenes/pirate/nearwater_caulk.tscn",
-    "nearwater_pennies": "res://scenes/pirate/nearwater_pennies.tscn"
+    "nearwater_pennies": "res://scenes/pirate/nearwater_pennies.tscn",
+    "nearwater_room": "res://scenes/pirate/nearwater_room.tscn",
+    "nearwater_hull_ketch": "res://scenes/pirate/nearwater_ketch.tscn",
+    "nearwater_hull_packet": "res://scenes/pirate/nearwater_packet.tscn",
+    "nearwater_drake": "res://scenes/pirate/nearwater_drake.tscn",
+    "nearwater_lantern": "res://scenes/pirate/nearwater_lantern.tscn",
+    "nearwater_coil": "res://scenes/pirate/nearwater_coil.tscn"
   },
   "textures": {
     "paper": ""
@@ -759,6 +765,273 @@
         "wake_win": "Brine Ravel sinks beneath the wash. The Pennies are clear.",
         "treasure_found": "A copper purse and a salt-stained ledger. Iven reads the names aloud.",
         "return_deck": "Back to the Oar Tax"
+      },
+      "hulls": [
+        {
+          "name": "Oar Tax Cutter",
+          "cost": 0,
+          "hp": 8,
+          "speed": 10.6,
+          "turn": 1.65,
+          "guns": 1.0,
+          "silhouette": 1.0,
+          "art": "nearwater_ship"
+        },
+        {
+          "name": "Limebank Ketch",
+          "cost": 7,
+          "hp": 11,
+          "speed": 9.1,
+          "turn": 1.48,
+          "guns": 0.89,
+          "silhouette": 1.23,
+          "art": "nearwater_hull_ketch"
+        },
+        {
+          "name": "Copper Packet",
+          "cost": 12,
+          "hp": 14,
+          "speed": 8.0,
+          "turn": 1.2,
+          "guns": 0.79,
+          "silhouette": 1.47,
+          "art": "nearwater_hull_packet"
+        }
+      ],
+      "rooms": [
+        {
+          "name": "Captain’s cabin",
+          "fitting": "Brass wall lamp",
+          "cost": 2,
+          "hint": "A lantern steadies the watch: gain one boarding guard."
+        },
+        {
+          "name": "Chart room",
+          "fitting": "Weighted chart rail",
+          "cost": 2,
+          "hint": "A weighted rail keeps charts flat: less drift through rough water."
+        },
+        {
+          "name": "Cargo hold",
+          "fitting": "Cross braces",
+          "cost": 3,
+          "hint": "A second layer of timber gives the hull two more points."
+        },
+        {
+          "name": "Galley",
+          "fitting": "Locked stove rail",
+          "cost": 2,
+          "hint": "The galley feeds the watch: one plank patched when you take berth."
+        },
+        {
+          "name": "Crew quarters",
+          "fitting": "Rope bunks",
+          "cost": 2,
+          "hint": "An extra watch on the ropes makes your broadside reload quicker."
+        },
+        {
+          "name": "Bilge deck",
+          "fitting": "Hand pump and grate",
+          "cost": 3,
+          "hint": "A dry bilge keeps the ship from taking chop damage."
+        }
+      ],
+      "contracts": {
+        "drake": {
+          "category": "monster",
+          "name": "Chalkback Drake",
+          "label": "Its armored ridge sheds close shots. Keep the target more than 13 m away.",
+          "at": [
+            28,
+            -80
+          ],
+          "hp": 4,
+          "cadence": 4.5,
+          "pattern": "far",
+          "art": "nearwater_drake"
+        },
+        "lantern": {
+          "category": "monster",
+          "name": "The Wicker Beacon",
+          "label": "It floats on a wide beam; close to 14 m to put a side shot through it.",
+          "at": [
+            -30,
+            -59
+          ],
+          "hp": 4,
+          "cadence": 4.1,
+          "pattern": "near",
+          "art": "nearwater_lantern"
+        },
+        "coil": {
+          "category": "monster",
+          "name": "Hingewake Coil",
+          "label": "After a cut, the skin hardens on that side. Alternate port and starboard.",
+          "at": [
+            14,
+            -94
+          ],
+          "hp": 4,
+          "cadence": 4.8,
+          "pattern": "alternate",
+          "art": "nearwater_coil"
+        },
+        "courier": {
+          "category": "ship",
+          "name": "Threadpost Courier",
+          "label": "Light patrol cutter: turn quickly and protect your short side.",
+          "at": [
+            20,
+            -15
+          ],
+          "hp": 3,
+          "cadence": 2.75,
+          "pattern": "any",
+          "art": "nearwater_enemy"
+        },
+        "assay": {
+          "category": "ship",
+          "name": "Salt Assay Barge",
+          "label": "A heavy assay ship. It turns slowly, but bring more spare planks.",
+          "at": [
+            -29,
+            -74
+          ],
+          "hp": 5,
+          "cadence": 4.6,
+          "pattern": "any",
+          "art": "nearwater_hull_packet"
+        },
+        "ebb_thread": {
+          "category": "curse",
+          "name": "Ebb Thread",
+          "label": "The rudder drags. Sail to the split marker and cut the thread at rest.",
+          "at": [
+            28,
+            -34
+          ]
+        },
+        "glass_debt": {
+          "category": "curse",
+          "name": "Glass Debt",
+          "label": "Reload drags. Reach the glass buoy and pay with the marked slip, not silver.",
+          "at": [
+            -33,
+            -45
+          ]
+        },
+        "wake_shadow": {
+          "category": "curse",
+          "name": "Wake Shadow",
+          "label": "The hull pulls slowly. At the crossing beacon, turn to face the tide and break it.",
+          "at": [
+            9,
+            -89
+          ]
+        },
+        "bell_scrap": {
+          "category": "hunt",
+          "name": "The Bell Scrap",
+          "label": "A brass shard faces north. Reach its buoy then point your bow north for the dredge.",
+          "at": [
+            -12,
+            -48
+          ],
+          "reward": 7,
+          "pattern": "north",
+          "note": "Who borrows the evening bell? No gate, no lock. Lay the clapper where the north wind sleeps."
+        },
+        "brine_packet": {
+          "category": "hunt",
+          "name": "The Low Brine Packet",
+          "label": "The paper only reaches the surface in quiet water. Stop at the mark and wait for the low tide.",
+          "at": [
+            29,
+            -58
+          ],
+          "reward": 7,
+          "pattern": "tide",
+          "note": "Who keeps a letter dry in three days of rain? The bottom does, until the tide leaves it at the door."
+        },
+        "candle_deed": {
+          "category": "hunt",
+          "name": "The Candle Deed",
+          "label": "Take a rubbing at the north buoy first. Then use the south mark to find the deed.",
+          "at": [
+            4,
+            -93
+          ],
+          "via": [
+            9,
+            -64
+          ],
+          "reward": 8,
+          "pattern": "two",
+          "note": "Of the pair of tallow marks, the first knows the street; the second keeps the door."
+        }
+      },
+      "outcomes": {
+        "sink": "Sink · fear rises, basic salvage only",
+        "rob": "Rob · take a floating spare and two silver",
+        "board": "Board · earn more by winning a live deck duel"
+      },
+      "storms": [
+        {
+          "name": "The Tin Squall",
+          "at": [
+            -20,
+            -31
+          ],
+          "radius": 9.0,
+          "wind": [
+            -1.28,
+            0.28
+          ],
+          "kind": "gust",
+          "text": "Steer against the lee. The wheel pulls to port."
+        },
+        {
+          "name": "Glasswater Chop",
+          "at": [
+            23,
+            -73
+          ],
+          "radius": 10.0,
+          "wind": [
+            0.45,
+            0.86
+          ],
+          "kind": "swell",
+          "text": "The swell leans east. Slow down or lose planks."
+        }
+      ],
+      "boarding": {
+        "title": "THE OTHER DECK",
+        "choices": [
+          {
+            "id": "sink",
+            "label": "SINK · FEARED / NO SILVER"
+          },
+          {
+            "id": "rob",
+            "label": "ROB · 2 SILVER"
+          },
+          {
+            "id": "board",
+            "label": "BOARD · FIGHT FOR 4 SILVER"
+          }
+        ],
+        "prompt": "She can’t outrun you. Two silver is already on the rail. The captain behind it is still holding a blade."
+      },
+      "rites": {
+        "name": "KNOT THE TIDE",
+        "note": "Catch a single knot in one squall. It stills the ship for six seconds, not the whole sea; the knot needs quiet water before it works again.",
+        "keel": "A tide witch can knot the tide when moving slowly inside a storm. No dice or hidden odds."
+      },
+      "chapters": {
+        "treasure_title": "INKED CHART",
+        "chart_key": "● ship · ◇ harbour · × mark · dotted wakes are storms",
+        "untied": "The tide is untied. Your ship rolls again."
       }
     }
   }

@@ -43,6 +43,9 @@ func sail_for(land: String) -> bool:
 		var on_land := "LAND " + land.to_upper().split(" ")[0]
 		if not buttons(on_land).is_empty():
 			return await click(on_land)
+		if not buttons("ROB · 2 SILVER").is_empty():
+			if not await click("ROB · 2 SILVER"): return false
+			continue
 		var fight:=target.search(text_start("Target "))
 		if fight!=null:
 			if not battle_shot:
