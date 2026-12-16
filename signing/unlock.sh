@@ -10,8 +10,10 @@ CERT=f46723eedc1833de9f170584e254547ce15e37c171559317454d3b55d9497a27
 fail() { echo "::error::$1" >&2; exit 1; }
 
 if [[ $# == 2 && $1 == --verify-apk ]]; then
-  tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-  report=$("${tools}apksigner" verify --print-certs "$2") || fail "APK signature invalid."
+  # Match Godot 4.8's Android exporter. SDK 37 renamed the signer lines.
+  apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+  [[ -x $apksigner ]] || fail "Build Tools 36.0.0 apksigner is required."
+  report=$("$apksigner" verify --print-certs "$2") || fail "APK signature invalid."
   digests=$(printf '%s\n' "$report" | sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: (.*)$/\1/p')
   [[ ${digests,,} == "$CERT" ]] || fail "Expected exactly one studio APK signer."
   echo "APK certificate verified: $CERT"
