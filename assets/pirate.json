@@ -26,7 +26,14 @@
     "voyage_hero": "res://scenes/pirate/spine_sailor.tscn",
     "voyage_port": "res://scenes/pirate/spine_port.tscn",
     "voyage_deck": "res://scenes/pirate/spine_deck.tscn",
-    "voyage_marker": "res://scenes/pirate/spine_marker.tscn"
+    "voyage_marker": "res://scenes/pirate/spine_marker.tscn",
+    "weapon_duelist": "res://scenes/pirate/weapon_duelist.tscn",
+    "weapon_gunner": "res://scenes/pirate/weapon_gunner.tscn",
+    "weapon_navigator": "res://scenes/pirate/weapon_navigator.tscn",
+    "weapon_tide_witch": "res://scenes/pirate/weapon_tide_witch.tscn",
+    "weapon_surgeon": "res://scenes/pirate/weapon_surgeon.tscn",
+    "weapon_silver_tongue": "res://scenes/pirate/weapon_silver_tongue.tscn",
+    "weapon_rigger": "res://scenes/pirate/weapon_rigger.tscn"
   },
   "textures": {
     "paper": ""
@@ -50,16 +57,21 @@
     "captain": "Sada Lean",
     "sea": "The Salt Lattice",
     "brief": "A tide put your name on their manifest. I can get it off, but the clerk charges for every letter.",
-    "check": "Tell the clerk which end of a chain the sea gets first.",
+    "check": "Choose how to reach the clerk. Each approach shows its own odds and price.",
     "pass": "The clerk turns the page. “Hinged end. Somebody taught you.”",
     "fail": "The clerk keeps the coin. “That was a good answer. It just wasn’t the answer.”",
     "challenge": "The quay has one other witness: Berrit. Give them the public duel they asked for. Winning takes the seal, not their life.",
-    "fight": "Close in to sword reach, tap Swing, and step clear when their coat flashes.",
+    "fight": "Swing in reach. Parry on the warning, or dodge out of range. Read a class trick before committing.",
     "charter": "Berrit hands you the seal with two fingers. “Don’t mistake a sealed paper for a dry boat.”",
     "cast_off": "Sada has the gangway down. Three towns saw you sign your own name today. Two have sent invoices.",
     "answer": "The Measured Fleet wants the old name back. Answer on your own deck, where their clerk can hear you before dusk.",
     "ending": "They mail the wanted poster to the ship. The tide tears the last corner away, but your name holds.",
-    "credits": "End of the first voyage. These waters chart the road ahead."
+    "credits": "End of the first voyage. These waters chart the road ahead.",
+    "fight_focus": "Commit one measured feint. On a miss, lose 1 guard. No roll ends the fight by itself.",
+    "sneak_pass": "You slide through between bell strikes. The clerk makes room on the bench.",
+    "sneak_fail": "The gate chain sings. The keeper charges three coin to leave it unlocked.",
+    "climb_pass": "You land on the clerk’s walk. The beam only complained once.",
+    "climb_fail": "A rung gives. The clerk throws down a rope and charges two coin for the work."
   },
   "cameo": {
     "three_eyed_fox": {
@@ -274,6 +286,304 @@
         1.2,
         -1.0
       ]
-    }
+    },
+    "check_profiles": {
+      "talk": {
+        "target": 10,
+        "stat": 3,
+        "cost": 2,
+        "label": "Talk · the clerk’s question",
+        "prompt": "Tell the clerk which end of a chain the sea gets first."
+      },
+      "sneak": {
+        "target": 9,
+        "stat": 1,
+        "cost": 3,
+        "label": "Sneak · the tide gate",
+        "prompt": "Cross behind the weighhouse when the dock bell masks your steps."
+      },
+      "climb": {
+        "target": 10,
+        "stat": 0,
+        "cost": 2,
+        "label": "Climb · the hauling beam",
+        "prompt": "Pull up to the clerk’s walk on the salt-stiff mooring line."
+      },
+      "fight": {
+        "target": 9,
+        "stat": 4,
+        "cost": 1,
+        "label": "Feint · the opening move",
+        "prompt": "Sell the first step and leave the blade where they aren’t looking."
+      }
+    },
+    "guest": {
+      "name": "Tern Low",
+      "bonuses": {
+        "sneak": 1,
+        "climb": 2
+      },
+      "line": "I know the beams. Let me spot for you. I don’t join a duel."
+    },
+    "enemies": {
+      "watcher": {
+        "name": "Berrit Rook",
+        "vigour": 4,
+        "cadence": 1.62,
+        "telegraph": 0.37,
+        "reach": 1.95,
+        "pace": 1.4,
+        "label": "Measure guard · even, readable strikes"
+      },
+      "breaker": {
+        "name": "Pell Stave",
+        "vigour": 5,
+        "cadence": 2.05,
+        "telegraph": 0.5,
+        "reach": 2.5,
+        "pace": 1.12,
+        "label": "Long guard · slower blows, longer reach"
+      }
+    },
+    "combat_profiles": [
+      {
+        "weapon": "basket blade",
+        "reach": 1.9,
+        "cooldown": 0.42,
+        "damage": 1,
+        "pace": 1.0,
+        "tricks": [
+          {
+            "name": "Second intention",
+            "effect": "stagger",
+            "strength": 0.9,
+            "stat": 1,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Hand on the rail",
+            "effect": "brace",
+            "strength": 0.55,
+            "stat": 4,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Narrow cut",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 1,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_duelist"
+      },
+      {
+        "weapon": "ironwood cutter",
+        "reach": 1.56,
+        "cooldown": 0.54,
+        "damage": 2,
+        "pace": 0.91,
+        "tricks": [
+          {
+            "name": "Crowd the guard",
+            "effect": "cut",
+            "strength": 1,
+            "stat": 0,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Turn the barrel",
+            "effect": "stagger",
+            "strength": 0.75,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Brace the shoulder",
+            "effect": "brace",
+            "strength": 0.65,
+            "stat": 0,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_gunner"
+      },
+      {
+        "weapon": "marking sabre",
+        "reach": 2.08,
+        "cooldown": 0.53,
+        "damage": 1,
+        "pace": 1.19,
+        "tricks": [
+          {
+            "name": "Read the swing",
+            "effect": "stagger",
+            "strength": 1.1,
+            "stat": 2,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Find the gap",
+            "effect": "evasion",
+            "strength": 0.66,
+            "stat": 5,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Cut across",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 2,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_navigator"
+      },
+      {
+        "weapon": "tideglass blade",
+        "reach": 1.73,
+        "cooldown": 0.51,
+        "damage": 1,
+        "pace": 1.05,
+        "tricks": [
+          {
+            "name": "Silt cloud",
+            "effect": "stagger",
+            "strength": 1.2,
+            "stat": 5,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Brine stitch",
+            "effect": "mend",
+            "strength": 2,
+            "stat": 5,
+            "target": 11,
+            "cost": 1
+          },
+          {
+            "name": "Glass eddy",
+            "effect": "evasion",
+            "strength": 0.6,
+            "stat": 4,
+            "target": 9,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_tide_witch"
+      },
+      {
+        "weapon": "clean knife",
+        "reach": 1.44,
+        "cooldown": 0.36,
+        "damage": 1,
+        "pace": 1.02,
+        "tricks": [
+          {
+            "name": "Bind the scrape",
+            "effect": "mend",
+            "strength": 2,
+            "stat": 2,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Sleeve press",
+            "effect": "brace",
+            "strength": 0.78,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Split stitching",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 2,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_surgeon"
+      },
+      {
+        "weapon": "hollow floret",
+        "reach": 1.8,
+        "cooldown": 0.46,
+        "damage": 1,
+        "pace": 1.08,
+        "tricks": [
+          {
+            "name": "False surrender",
+            "effect": "stagger",
+            "strength": 1.18,
+            "stat": 3,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Borrow a breath",
+            "effect": "brace",
+            "strength": 0.72,
+            "stat": 3,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Last word",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 4,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_silver_tongue"
+      },
+      {
+        "weapon": "yard-cleaver",
+        "reach": 2.25,
+        "cooldown": 0.64,
+        "damage": 2,
+        "pace": 0.82,
+        "tricks": [
+          {
+            "name": "Throw a line",
+            "effect": "stagger",
+            "strength": 1.3,
+            "stat": 0,
+            "target": 11,
+            "cost": 1
+          },
+          {
+            "name": "Rigging leap",
+            "effect": "evasion",
+            "strength": 0.76,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Cleat split",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 0,
+            "target": 10,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_rigger"
+      }
+    ]
   }
 }

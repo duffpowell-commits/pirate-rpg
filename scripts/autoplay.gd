@@ -453,14 +453,19 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	ct.reset_dummy()
 	_place(hero, Vector3(0, 0.05, 0), 0.0)
 	await _physics(10)
+	# process_frame fires before _process. At this signal the camera still contains
+	# the previous frame's displacement; pair it with the delta that moved it.
+	await _frames(1)
 	var last: Vector3 = ct.rig.cam.global_position
+	var last_delta := get_process_delta_time()
 	var fastest := 0.0
 	ct.bot_stick = Vector2(1, 0)
 	for i in 50:
 		await _frames(1)
 		# Smooth = the camera glides: never faster than twice the hero's top speed (no jump cuts).
-		fastest = maxf(fastest, ct.rig.cam.global_position.distance_to(last) / maxf(get_process_delta_time(), 0.001))
+		fastest = maxf(fastest, ct.rig.cam.global_position.distance_to(last) / maxf(last_delta, 0.001))
 		last = ct.rig.cam.global_position
+		last_delta = get_process_delta_time()
 	ct.bot_stick = Vector2.ZERO
 	_check(fastest < hero.max_speed * 2.0, "CAMERA SMOOTH PASS (camera top speed %.1f m/s)" % fastest)
 	_place(hero, Vector3(-12, 0.05, 2.2), 0.0)

@@ -17,6 +17,17 @@ var rival_vigour := 0
 var swing_wait := 0.0
 var danger_clock := 0.0
 var last_roll: Dictionary = {}
+var check_kind := "talk"
+var guest := false
+var enemy := "watcher"
+var evade := 0.0
+var evade_wait := 0.0
+var guard_up := 0.0
+var parry_wait := 0.0
+var stagger := 0.0
+var riposte := false
+var tricks_spent: Array[int] = []
+var exchange := ""
 var rng := RandomNumberGenerator.new()
 
 
@@ -39,6 +50,10 @@ func create(origin: int, role: int, points: Array, voyage_seed: int) -> bool:
 	vigour = 6
 	rival_vigour = 0
 	last_roll.clear()
+	check_kind = "talk"
+	guest = false
+	enemy = "watcher"
+	exchange = ""
 	rng.seed = voyage_seed
 	step = "brief"
 	return true
@@ -52,27 +67,61 @@ static func winning_pairs(target: int, bonus: int) -> int:
 	return count
 
 
+func trial_preview(kind: String, bring_mate: bool) -> Dictionary:
+	var profile: Dictionary = data["check_profiles"].get(kind,{})
+	if profile.is_empty():
+		return {}
+	var stat := int(profile["stat"])
+	var target := int(profile["target"])
+	var side := int(data["guest"]["bonuses"].get(kind,0)) if bring_mate else 0
+	return {"kind":kind,"target":target,"stat":stat,"bonus":stats[stat],"crew":side,"cost":int(profile["cost"]),
+		"pairs":winning_pairs(target, stats[stat]+side), "label":profile["label"],"prompt":profile["prompt"]}
+
+
+static func sample_check(shown: Dictionary, random: RandomNumberGenerator) -> Dictionary:
+	var a := random.randi_range(1, 6)
+	var b := random.randi_range(1, 6)
+	var sum := a+b+int(shown["bonus"])+int(shown["crew"])
+	return {"dice":[a,b],"total":sum,"target":shown["target"],"passed":sum>=int(shown["target"])}
+
+
+func pick_check(kind: String, bring_mate: bool) -> bool:
+	if step != "check" or kind not in ["talk","sneak","climb"]:
+		return false
+	check_kind = kind
+	guest = bring_mate
+	return true
+
+
 func preview() -> Dictionary:
-	return {} if step != "check" else {
-		"target":int(data["check"]["target"]), "stat":int(data["check"]["stat"]),
-		"bonus":stats[int(data["check"]["stat"])], "crew":0, "cost":int(data["check"]["cost"]),
-		"pairs":winning_pairs(int(data["check"]["target"]), stats[int(data["check"]["stat"])])
-	}
+	return trial_preview(check_kind,guest) if step == "check" else {}
 
 
 func roll() -> Dictionary:
 	var shown := preview()
 	if shown.is_empty():
 		return {}
-	var a := rng.randi_range(1, 6)
-	var b := rng.randi_range(1, 6)
-	var sum := a + b + int(shown["bonus"]) + int(shown["crew"])
-	var pass_roll := sum >= int(shown["target"])
-	var paid := 0 if pass_roll else mini(coin, int(shown["cost"]))
+	last_roll = sample_check(shown,rng)
+	var paid := 0 if last_roll["passed"] else mini(coin,int(shown["cost"]))
 	coin -= paid
-	last_roll = {"dice":[a,b], "total":sum, "target":shown["target"], "passed":pass_roll, "cost":paid}
+	last_roll["cost"] = paid
 	step = "challenge"
 	return last_roll.duplicate(true)
+
+
+func set_rival(style: String) -> bool:
+	if step != "challenge" or not data["enemies"].has(style):
+		return false
+	enemy = style
+	return true
+
+
+func rival_profile() -> Dictionary:
+	return data["enemies"][enemy]
+
+
+func role_profile() -> Dictionary:
+	return data["combat_profiles"][class_choice]
 
 
 func act(action: String) -> bool:
@@ -83,10 +132,18 @@ func act(action: String) -> bool:
 		"challenge":
 			if action != "challenge": return false
 			# Choosing the public duel is a separate decision, not an automatic consolation for a bad roll.
-			rival_vigour = 3
+			rival_vigour = int(rival_profile()["vigour"])
 			vigour = 6
 			swing_wait = 0
-			danger_clock = 1.45
+			danger_clock = float(rival_profile()["cadence"])
+			stagger = 0
+			evade = 0
+			evade_wait = 0
+			guard_up = 0
+			parry_wait = 0
+			riposte = false
+			tricks_spent.clear()
+			exchange = ""
 			step = "fight"
 		"charter":
 			if action != "charter": return false
@@ -109,43 +166,121 @@ func act(action: String) -> bool:
 
 
 func sword_telegraph() -> bool:
-	return step == "fight" and danger_clock <= 0.34
+	return step == "fight" and stagger <= 0 and danger_clock <= float(rival_profile()["telegraph"])
+
+
+func parry() -> bool:
+	if step != "fight" or parry_wait > 0 or not sword_telegraph():
+		return false
+	guard_up = float(rival_profile()["telegraph"]) + 0.08
+	parry_wait = 0.72
+	return true
+
+
+func dodge() -> float:
+	if step != "fight" or evade_wait > 0:
+		return 0.0
+	evade = 0.32
+	evade_wait = 0.83
+	return evade
 
 
 func fight_tick(dt: float, distance: float) -> void:
 	if step != "fight":
 		return
-	var elapsed := clampf(dt, 0, 0.1)
-	swing_wait = maxf(0, swing_wait - elapsed)
-	danger_clock -= elapsed
+	var elapsed := clampf(dt,0,0.1)
+	swing_wait = maxf(0,swing_wait-elapsed)
+	evade_wait = maxf(0,evade_wait-elapsed)
+	parry_wait = maxf(0,parry_wait-elapsed)
+	if stagger > 0:
+		stagger = maxf(0,stagger-elapsed)
+	else:
+		danger_clock -= elapsed
 	if danger_clock <= 0:
-		danger_clock += 1.45
-		if distance < 2.0:
-			vigour = maxi(0, vigour - 1)
-			if vigour == 0:
-				step = "challenge"
-				rival_vigour = 0
+		danger_clock += float(rival_profile()["cadence"])
+		if distance < float(rival_profile()["reach"]):
+			if guard_up > 0:
+				riposte = true
+				exchange = "Parried · next cut gets +1"
+				stagger = maxf(stagger,0.45)
+			elif evade > 0:
+				exchange = "Dodged · no damage"
+			else:
+				exchange = "Hit · lost 1 guard"
+				vigour = maxi(0,vigour-1)
+				if vigour == 0:
+					step = "challenge"
+					rival_vigour = 0
+	guard_up = maxf(0,guard_up-elapsed)
+	evade = maxf(0,evade-elapsed)
+
+
+func _hurt_rival(amount: int) -> void:
+	rival_vigour = maxi(0,rival_vigour-amount)
+	if rival_vigour == 0:
+		step = "charter"
+		bounty = 130
 
 
 func swing(distance: float) -> bool:
 	if step != "fight" or swing_wait > 0:
 		return false
-	swing_wait = 0.48
-	if distance < 1.75:
-		rival_vigour -= 1
-		if rival_vigour <= 0:
-			rival_vigour = 0
-			step = "charter"
-			bounty = 130
+	var profile := role_profile()
+	swing_wait = float(profile["cooldown"])
+	if distance < float(profile["reach"]):
+		var damage := int(profile["damage"]) + (1 if riposte else 0)
+		riposte = false
+		_hurt_rival(damage)
+		exchange = "Cut · %d guard taken" % damage
 		return true
+	exchange = "Cut fell short"
 	return false
+
+
+func trick_preview(index: int) -> Dictionary:
+	if step != "fight" or index < 0 or index > 3 or tricks_spent.has(index):
+		return {}
+	if index == 3:
+		return trial_preview("fight",guest)
+	var move: Dictionary = role_profile()["tricks"][index]
+	var stat := int(move["stat"])
+	return {"target":int(move["target"]),"stat":stat,"bonus":stats[stat],"crew":0,"cost":int(move["cost"]),
+		"pairs":winning_pairs(int(move["target"]),stats[stat]),"label":move["name"],"effect":move["effect"],"strength":move["strength"]}
+
+
+func use_trick(index: int) -> Dictionary:
+	var details := trick_preview(index)
+	if details.is_empty():
+		return {}
+	tricks_spent.append(index)
+	var result := sample_check(details,rng)
+	result["cost"] = 0
+	if result["passed"]:
+		if index == 3:
+			stagger = maxf(stagger,0.6)
+		else:
+			match details["effect"]:
+				"stagger": stagger = maxf(stagger,float(details["strength"]))
+				"brace": guard_up = maxf(guard_up,float(details["strength"]))
+				"evasion": evade = maxf(evade,float(details["strength"]))
+				"mend": vigour = mini(6,vigour+int(details["strength"]))
+				"cut": _hurt_rival(int(details["strength"]))
+	else:
+		var cost := mini(maxi(0,vigour-1),int(details["cost"]))
+		vigour -= cost
+		result["cost"] = cost
+	exchange = "%d + %d + %d bonus = %d vs %d · %s" % [result["dice"][0],result["dice"][1],int(details["bonus"])+int(details["crew"]),result["total"],result["target"],"trick worked" if result["passed"] else "lost %d guard" % result["cost"]]
+	return result
 
 
 func snapshot() -> Dictionary:
 	return {
 		"pirate":SAVE_VERSION,"step":step,"bounty":bounty,"coin":coin,"origin":origins_choice,"class":class_choice,
 		"stats":stats.duplicate(),"vigour":vigour,"rival":rival_vigour,"swing_ms":roundi(swing_wait * 1000),
-		"danger_ms":roundi(danger_clock * 1000),"roll":last_roll.duplicate(true),"rng":str(rng.state)
+		"danger_ms":roundi(danger_clock * 1000),"roll":last_roll.duplicate(true),"rng":str(rng.state),
+		"check_kind":check_kind,"guest":guest,"enemy":enemy,"exchange":exchange,"riposte":riposte,
+		"evade_ms":roundi(evade*1000),"evade_wait_ms":roundi(evade_wait*1000),"guard_ms":roundi(guard_up*1000),
+		"parry_wait_ms":roundi(parry_wait*1000),"stagger_ms":roundi(stagger*1000),"tricks":tricks_spent.duplicate()
 	}
 
 
@@ -174,5 +309,20 @@ func restore(raw: Variant) -> bool:
 	swing_wait = int(raw.get("swing_ms",0)) / 1000.0
 	danger_clock = int(raw.get("danger_ms",0)) / 1000.0
 	last_roll = saved_roll.duplicate(true)
+	check_kind = str(raw.get("check_kind","talk"))
+	if not data["check_profiles"].has(check_kind): check_kind = "talk"
+	guest = bool(raw.get("guest",false))
+	enemy = str(raw.get("enemy","watcher"))
+	if not data["enemies"].has(enemy): enemy = "watcher"
+	exchange = str(raw.get("exchange",""))
+	riposte = bool(raw.get("riposte",false))
+	evade = int(raw.get("evade_ms",0)) / 1000.0
+	evade_wait = int(raw.get("evade_wait_ms",0)) / 1000.0
+	guard_up = int(raw.get("guard_ms",0)) / 1000.0
+	parry_wait = int(raw.get("parry_wait_ms",0)) / 1000.0
+	stagger = int(raw.get("stagger_ms",0)) / 1000.0
+	tricks_spent.clear()
+	for value in raw.get("tricks",[]):
+		tricks_spent.append(int(value))
 	rng.state = int(random_state)
 	return true

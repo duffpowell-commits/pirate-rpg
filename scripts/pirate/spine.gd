@@ -24,6 +24,7 @@ var clue: Label
 var purse: Label
 var clock: Label
 var scroll_menu: Control
+var modal_shade: ColorRect
 var world_limit := Vector2.ONE
 var mark_position := Vector3.ZERO
 var mark: Node3D
@@ -31,6 +32,12 @@ var allocation: Array[int] = [0,0,0,0,0,0]
 var origin := 0
 var role := 0
 var showing_dice := false
+var parry_button: Button
+var dodge_button: Button
+var trick_button: Button
+var evasion_move := Vector3.ZERO
+var evade_motion := 0.0
+var stage_choices := ["talk","sneak","climb"]
 
 
 static func read_save() -> Dictionary:
@@ -79,7 +86,10 @@ func _ready() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.theme = UI.theme()
 	canvas.add_child(overlay)
-	var raw := read_save()
+	var start_fresh := bool(get_tree().root.get_meta("pirate_fresh_creator",false))
+	if get_tree().root.has_meta("pirate_fresh_creator"):
+		get_tree().root.remove_meta("pirate_fresh_creator")
+	var raw := {} if start_fresh else read_save()
 	if voyage.restore(raw):
 		_load_map(_realm_for_phase(), true)
 		var p: Array = raw.get("world_position",[])
@@ -127,8 +137,20 @@ func _load_map(kind: String, reset: bool = false) -> void:
 	mark = _place_model("voyage_marker",mark_position)
 	hero = _place_model("voyage_hero",Vector3(0,0,2.6))
 	hero.rotation.y = PI
+	if voyage.step != "unstarted": _arm_hero()
 	_recast()
 	_camera(1.0)
+
+
+func _arm_hero() -> void:
+	var asset := Art.asset("models",str(voyage.role_profile()["asset"])) as PackedScene
+	if asset == null or not hero.get("blade") is Node3D:
+		return
+	hero.blade.hide()
+	var grip: Node3D = asset.instantiate()
+	hero.add_child(grip)
+	grip.position = Vector3(0.51,0.86,0.09)
+	hero.blade = grip
 
 
 func _recast() -> void:
@@ -192,7 +214,11 @@ func _layout_clear() -> void:
 		child.queue_free()
 	stick = null
 	action = null
+	parry_button = null
+	dodge_button = null
+	trick_button = null
 	scroll_menu = null
+	modal_shade = null
 
 
 func _creator() -> void:
@@ -262,6 +288,7 @@ func _allocated() -> int:
 
 func _launch() -> void:
 	if voyage.create(origin,role,allocation,randi()):
+		_arm_hero()
 		_save()
 		_hud()
 
@@ -297,7 +324,15 @@ func _hud() -> void:
 	stick.size = Vector2(175,175)
 	overlay.add_child(stick)
 	if voyage.step == "fight":
-		action = UI.button("SWING",_swing,80)
+		action = UI.button("SWING",_swing,72)
+		parry_button = UI.button("PARRY",_parry,58)
+		dodge_button = UI.button("DODGE",_dodge,58)
+		trick_button = UI.button("TRICKS",_tricks,58)
+		for pair in [[parry_button,Vector2(971,536)],[dodge_button,Vector2(1111,536)],[trick_button,Vector2(1111,463)]]:
+			var tool: Button = pair[0]
+			tool.position = pair[1]
+			tool.size = Vector2(134,64)
+			overlay.add_child(tool)
 	elif voyage.step == "check":
 		action = UI.button("VIEW THE CHECK",_dice,70)
 	else:
@@ -320,8 +355,14 @@ func _sync_hud() -> void:
 	var place := _line("place_"+scene_kind)
 	purse.text = "%s   ·   %s   ·   Wanted %d   /   Coin %d" % [place,_rank(),voyage.bounty,voyage.coin]
 	if voyage.step == "fight":
-		clue.text = "Your guard %d/6 · %s %d/3%s" % [voyage.vigour,_line("challenge_person"),voyage.rival_vigour,"  ·  STEP BACK: strike incoming" if voyage.sword_telegraph() else ""]
+		var spectre: Dictionary = voyage.rival_profile()
+		var threat := "   ·   PARRY NOW" if voyage.sword_telegraph() else ""
+		clue.text = "Guard %d/6 · %s %d/%d%s
+%s" % [voyage.vigour,spectre["name"],voyage.rival_vigour,spectre["vigour"],threat,voyage.exchange]
 		action.disabled = voyage.swing_wait > 0.0
+		parry_button.disabled = voyage.parry_wait > 0.0
+		dodge_button.disabled = voyage.evade_wait > 0.0
+		trick_button.disabled = voyage.tricks_spent.size() >= 4
 	else:
 		var near := hero.position.distance_to(mark_position) < 2.65
 		action.disabled = not near
@@ -337,15 +378,20 @@ func _physics_process(delta: float) -> void:
 	if movement.is_zero_approx():
 		movement = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	var drift := Vector3(movement.x,0,movement.y)
+	var speed := 4.1 if voyage.step != "fight" else 4.1 * float(voyage.role_profile()["pace"])
+	if evade_motion > 0.0:
+		evade_motion = maxf(0.0,evade_motion-delta)
+		drift = evasion_move
+		speed = 8.2
 	if drift.length() > 0.045:
-		hero.position = _limit(hero.position + drift*delta*4.1)
+		hero.position = _limit(hero.position + drift*delta*speed)
 		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(drift.x,drift.z),minf(delta*13.0,1.0))
 	_camera(minf(delta*8.0,1.0))
 	if voyage.step == "fight":
 		var to_hero := hero.position - actor.position
 		var dist := to_hero.length()
 		if dist > 1.05 and not voyage.sword_telegraph():
-			actor.position = _limit(actor.position + to_hero.normalized()*minf(dist-1.05,1.75*delta))
+			actor.position = _limit(actor.position + to_hero.normalized()*minf(dist-1.05,float(voyage.rival_profile()["pace"])*delta))
 		if dist > 0.1:
 			actor.rotation.y = atan2(to_hero.x,to_hero.z)
 		var previous_vigour: int = voyage.vigour
@@ -369,6 +415,9 @@ func _interact() -> void:
 	if hero.position.distance_to(mark_position) >= 2.65:
 		return
 	var before: String = voyage.step
+	if before == "challenge":
+		_choose_rival()
+		return
 	if voyage.act(str(PHASE_ACTION.get(before,""))):
 		var next := _realm_for_phase()
 		if next != scene_kind:
@@ -379,10 +428,68 @@ func _interact() -> void:
 		_hud()
 
 
+func _choose_rival() -> void:
+	var box := _dialog("Rival",Vector2(700,375))
+	box.add_child(_wrap("SET THE QUAY’S TERMS",35,"#edc589"))
+	box.add_child(_wrap("The witnesses agree to one bout. Read their reach before you commit.",23))
+	for id in ["watcher","breaker"]:
+		var rival: Dictionary = voyage.data["enemies"][id]
+		box.add_child(UI.button("%s · %s" % [rival["name"],str(rival["label"]).split(" · ")[0]],func():
+			voyage.set_rival(id)
+			voyage.act("challenge")
+			_close_panel()
+			_recast()
+			_save()
+			_hud(),58))
+	box.add_child(UI.button("NOT YET",_close_panel,56))
+
+
+func _parry() -> void:
+	if voyage.parry():
+		voyage.exchange = "Parry held · wait for contact"
+	else:
+		voyage.exchange = "Wait for PARRY NOW"
+
+
+func _dodge() -> void:
+	var dash: float = voyage.dodge()
+	if dash <= 0.0: return
+	evade_motion = dash
+	var intent: Vector2 = stick.axis
+	var away := (hero.position-actor.position).normalized()
+	evasion_move = Vector3(intent.x,0,intent.y).normalized() if intent.length()>0.15 else away
+
+
+func _tricks() -> void:
+	if voyage.step != "fight":
+		return
+	var panel := _dialog("Tricks",Vector2(840,570))
+	panel.add_child(_wrap("CLASS TRICKS · %s" % voyage.role_profile()["weapon"],33,"#edc589"))
+	panel.add_child(_wrap("Each trick is once per bout. A miss costs one guard, but never your last.",22))
+	for index in 4:
+		var facts: Dictionary = voyage.trick_preview(index)
+		if facts.is_empty():
+			continue
+		var tactic := str(facts.get("effect","stagger")).capitalize()
+		var title := str(facts["label"])
+		var line := "%s · %s · %d/36 · need %d · +%d %s" % [title,tactic,facts["pairs"],facts["target"],facts["bonus"],voyage.data["stats"][facts["stat"]]]
+		panel.add_child(UI.button(line,func():
+			var before: String = voyage.step
+			voyage.use_trick(index)
+			_close_panel()
+			_save()
+			if voyage.step != before:
+				_recast()
+				_hud(),56))
+	panel.add_child(UI.button("BACK TO THE DUEL",_close_panel,55))
+
+
 func _swing() -> void:
 	if voyage.swing_wait > 0.0:
 		return
 	var before: String = voyage.step
+	var toward := actor.position - hero.position
+	hero.rotation.y = atan2(toward.x,toward.z)
 	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
 	var change := create_tween()
 	if hero.get("blade") is Node3D:
@@ -399,10 +506,14 @@ func _swing() -> void:
 
 
 func _dialog(name: String, size: Vector2) -> VBoxContainer:
-	if is_instance_valid(scroll_menu):
-		scroll_menu.queue_free()
+	_close_panel()
 	if stick != null:
 		stick.cancel()
+	modal_shade = ColorRect.new()
+	modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_shade.color = Color(0.05,0.04,0.075,0.46)
+	modal_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(modal_shade)
 	var pane := _glass(name,(Vector2(1280,720)-size)/2.0,size,0.99)
 	scroll_menu = pane
 	scroll_menu.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -415,18 +526,39 @@ func _dialog(name: String, size: Vector2) -> VBoxContainer:
 func _close_panel() -> void:
 	if is_instance_valid(scroll_menu):
 		scroll_menu.queue_free()
+	if is_instance_valid(modal_shade):
+		modal_shade.queue_free()
 	scroll_menu=null
+	modal_shade=null
 
 
 func _dice() -> void:
 	if showing_dice or voyage.step != "check" or hero.position.distance_to(mark_position) >= 2.65:
 		return
+	var options := _dialog("Approach",Vector2(780,490))
+	options.add_child(_wrap("REACH THE CLERK",32,"#edc589"))
+	options.add_child(_wrap(str(voyage.data["guest"]["line"]),22))
+	var guest_name: String = voyage.data["guest"]["name"]
+	options.add_child(UI.button(("◆  Bring " if voyage.guest else "○  Bring ") + guest_name,func():
+		voyage.pick_check(voyage.check_kind,not voyage.guest)
+		_save()
+		_dice(),51))
+	for method in stage_choices:
+		var info: Dictionary = voyage.trial_preview(method,voyage.guest)
+		options.add_child(UI.button(str(info["label"]),func():
+			voyage.pick_check(method,voyage.guest)
+			_save()
+			_show_dice(),56))
+	options.add_child(UI.button("CLOSE",_close_panel,49))
+
+
+func _show_dice() -> void:
 	var shown: Dictionary = voyage.preview()
 	var panel := _dialog("Dice",Vector2(630,396))
 	panel.add_child(_wrap("THE CLERK’S QUESTION",33))
-	panel.add_child(_wrap(_line("check"),24))
+	panel.add_child(_wrap(str(shown["prompt"]),24))
 	var odds := "%d of 36  ·  %.0f%%" % [shown["pairs"],shown["pairs"] * 100.0 / 36.0]
-	panel.add_child(_wrap("2d6 + %d %s  vs  %d  ·  %s" % [shown["bonus"],voyage.data["stats"][shown["stat"]],shown["target"],odds],26,"#edc589"))
+	panel.add_child(_wrap("2d6 + %d %s + %d mate  vs  %d  ·  %s" % [shown["bonus"],voyage.data["stats"][shown["stat"]],shown["crew"],shown["target"],odds],26,"#edc589"))
 	panel.add_child(_wrap("If you miss: pay %d coin. No reroll." % shown["cost"],21))
 	var controls := HBoxContainer.new()
 	panel.add_child(controls)
@@ -448,7 +580,10 @@ func _dice() -> void:
 			showing_dice = false
 			return
 		face.text = "%d   ·   %d" % [result["dice"][0],result["dice"][1]]
-		note.text = "%d vs %d  ·  %s\n%s" % [result["total"],result["target"],"PASSED" if result["passed"] else "PAID %d COIN" % result["cost"],_line("pass" if result["passed"] else "fail")]
+		var result_line := "pass" if result["passed"] else "fail"
+		if voyage.check_kind != "talk":
+			result_line = voyage.check_kind + "_" + result_line
+		note.text = "%d vs %d  ·  %s\n%s" % [result["total"],result["target"],"PASSED" if result["passed"] else "PAID %d COIN" % result["cost"],_line(result_line)]
 		resolved.add_child(UI.button("BACK TO THE QUAY",func(): showing_dice=false; _close_panel(); _hud(),58)),
 		56)
 	controls.add_child(commit)

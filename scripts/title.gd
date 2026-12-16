@@ -82,8 +82,7 @@ func _play(resume: bool) -> void:
 			get_node("/root/Save").clear()
 		get_node("/root/Loader").go("res://scenes/game.tscn")
 		return
-	if not resume:
-		Voyage.clear_save()
+	get_tree().root.set_meta("pirate_fresh_creator",not resume)
 	get_node("/root/Loader").go("res://scenes/pirate/spine.tscn")
 
 

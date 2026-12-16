@@ -400,3 +400,83 @@ func test_pirate_dice_target_is_inclusive() -> void:
 	check(model.winning_pairs(12, 0) == 1, "exact target counts")
 	check(model.winning_pairs(13, 0) == 0, "over the maximum never passes")
 	check(model.winning_pairs(2, 0) == 36, "minimum always passes")
+
+
+func test_pirate_m2_honest_visible_dice() -> void:
+	var rules = load("res://scripts/pirate/voyage.gd")
+	var game = rules.new()
+	check(game.create(2,0,[0,0,0,3,0,0],218),"create M2 seed")
+	if not game.has_method("trial_preview"):
+		check(false,"M2 check profiles and shared live sampler missing")
+		return
+	for kind in ["talk","sneak","climb","fight"]:
+		for mate_active in [false,true]:
+			var preview: Dictionary = game.trial_preview(kind, mate_active)
+			check(preview.size() >= 5,"show target stat, crew and cost")
+			var won := 0
+			var counted := 0
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 2153 + int(mate_active)
+			for i in 10000:
+				var rolled: Dictionary = rules.sample_check(preview,rng)
+				if rolled["passed"]:
+					won += 1
+				if rolled["total"] >= preview["target"]:
+					counted += 1
+			var actual := won / 10000.0
+			var shown := float(preview["pairs"]) / 36.0
+			check(won == counted and absf(actual-shown) < 0.025,"honest %s with optional mate: %.3f vs %.3f" % [kind,actual,shown])
+			print("PIRATE DICE %s mate=%s: %d/10000, shown %.3f" % [kind,mate_active,won,shown])
+
+
+func test_pirate_m2_realtime_combat_choices() -> void:
+	var rules = load("res://scripts/pirate/voyage.gd")
+	if not rules.new().has_method("parry"):
+		check(false,"M2 realtime sword actions missing")
+		return
+	for role in 7:
+		var game = rules.new()
+		check(game.create(2,role,[0,0,0,3,0,0],1248+role),"creator produces class")
+		game.act("brief")
+		game.roll()
+		game.act("challenge")
+		var variety: Array = game.role_profile()["tricks"]
+		check(variety.size()==3,"three named class tricks")
+		for j in 3:
+			var preview: Dictionary = game.trick_preview(j)
+			check(preview.has("target") and preview.has("cost"),"trick shows its risk before rolling")
+		game.fight_tick(0.06,1.0)
+		check(not game.parry(),"early parry cannot null the coming hit")
+		for i in 23:
+			if game.sword_telegraph(): break
+			game.fight_tick(0.06,1.0)
+		check(game.sword_telegraph() and game.parry(),"timed parry")
+		for i in 12:
+			game.fight_tick(0.06,1.0)
+		check(game.vigour == 6,"parry prevented damage")
+		var start: float = game.dodge()
+		check(start>0.0 and game.dodge()==0.0,"dodge has cooldown")
+		for i in 300:
+			if game.step != "fight": break
+			game.fight_tick(1.0/60.0,1.05)
+			game.swing(1.05)
+		check(game.step=="charter","%s can fight through to win" % game.data["classes"][role])
+
+
+func test_pirate_m2_each_class_trick_uses_the_preview() -> void:
+	var rules = load("res://scripts/pirate/voyage.gd")
+	for role in 7:
+		for trick in 4:
+			var game = rules.new()
+			game.create(role%5,role,[1,1,0,0,1,0],5433+role*4+trick)
+			game.act("brief")
+			game.roll()
+			game.act("challenge")
+			var before: Dictionary = game.trick_preview(trick)
+			var mirror := RandomNumberGenerator.new()
+			mirror.state = game.rng.state
+			var predicted: Dictionary = rules.sample_check(before,mirror)
+			var result: Dictionary = game.use_trick(trick)
+			check(result["dice"] == predicted["dice"] and result["passed"] == predicted["passed"] and result["target"]==before["target"],
+				"class %d trick %d uses disclosed rule and real dice" % [role,trick])
+			check(game.use_trick(trick).is_empty(),"spent trick can't hear a second roll")

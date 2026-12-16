@@ -110,12 +110,14 @@ func run() -> void:
 	if not await click("TITLE"): quit(1); return
 	if not await click("CONTINUE VOYAGE"): quit(1); return
 	if not await click("VIEW THE CHECK"): quit(1); return
+	if not await click("Talk ·"): quit(1); return
 	await shot("m1_odds")
 	if not await click("ROLL BOTH DICE"): quit(1); return
 	if not await click("BACK TO THE QUAY"): quit(1); return
 	if not await click("Accept the quay duel"): quit(1); return
+	if not await click("Berrit Rook"): quit(1); return
 	await shot("m1_fight")
-	for i in 3:
+	for i in 4:
 		if not await click("SWING"): quit(1); return
 	if not await click("Claim the charter"): quit(1); return
 	if not await click("WANTED"): quit(1); return
