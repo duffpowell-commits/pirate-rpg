@@ -1,0 +1,10 @@
+{
+  "palette":{"menu_paper":"e4c99b","menu_ink":"292128","sea":"216267","hull":"a55041","sail":"f7dfad","outline":"201d27","islet":"385a58"},
+  "models":{"title_diorama":"res://scenes/pirate/title_diorama.tscn"},
+  "textures":{"paper":""},
+  "icons":{"app":"res://icon.svg"},
+  "portraits":{"crew":""},
+  "sounds":{"click":"res://assets/audio/click.wav"},
+  "dialogue":{"title_subhead":"A good name is hard to hold on to."},
+  "cameo":{"three_eyed_fox":{"enabled":false,"site":"unassigned"}}
+}
