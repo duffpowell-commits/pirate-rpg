@@ -84,6 +84,9 @@ func _play(resume: bool) -> void:
 		return
 	if resume:
 		var state: Dictionary = Voyage.read_save()
+		if state.get("active_scene","spine") == "finale":
+			get_node("/root/Loader").go("res://scenes/pirate/finale.tscn")
+			return
 		if state.get("active_scene","spine") == "nearwater":
 			get_tree().root.set_meta("nearwater_role",int(state.get("class",0)))
 			get_node("/root/Loader").go("res://scenes/pirate/nearwater.tscn")

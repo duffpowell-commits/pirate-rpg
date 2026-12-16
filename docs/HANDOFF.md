@@ -18,3 +18,6 @@ See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editab
 
 ### M5 follow-up
 [The Three Waters](M5-THREE-WATERS.md) adds eight physical original shores on the existing open chart, the next navy/rival checkpoints, all eight crew stories with departure and one shore-mate mechanic, and the remaining six shoreline caches. The last watch is a checkpoint, not the war or finished credits. Start from the exact M5 tree for the real M6 navy finale; the thin M1 replay remains test-only acceptance evidence, and no prototype APK is handed to Duff.
+
+### M6 follow-up
+[The Last Watch](M6-LAST-WATCH.md) is the actual Navy ending path off finished Skelffin. There are three mechanical war resolutions, six distinct final stories derived from the real reputation, eight saved mate fates, and 35 original class opportunities with shown honest checks. Main gameplay no longer reaches the M1 demonstration credits; that remains explicitly labeled test evidence only. M7 still needs true creator-to-credits proof on 20 seeds plus each class, validated data swapping, and one same-head private Android/Web delivery. Never claim phone hardware results or a 20-hour human runtime from local software.

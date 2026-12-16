@@ -1,7 +1,8 @@
 extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
-const SAVE_VERSION := 3
+const Voyage = preload("res://scripts/pirate/voyage.gd")
+const SAVE_VERSION := 4
 const PORTS := 12
 const FIRST_REGION_END := 4
 const DOCK_DISTANCE := 4.0
@@ -25,6 +26,9 @@ var mate := ""
 var bounty := 0
 var favours: Dictionary = {}
 var shore_rolls: Dictionary = {}
+var signature_rolls: Dictionary = {}
+var chart_aids: Dictionary = {}
+var fitting_guard := 0
 var salt := RandomNumberGenerator.new()
 var crew: Array[String] = []
 var reputation := 0
@@ -188,8 +192,12 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 	if enemy_wait<=0:
 		enemy_wait+=float(opponent()["cadence"])
 		if boat.distance_to(target)<19:
-			hull=maxi(0,hull-1)
-			notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
+			if fitting_guard>0:
+				fitting_guard-=1
+				notice("Your class fitting catches the impact once.")
+			else:
+				hull=maxi(0,hull-1)
+				notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
 		if hull==0:
 			battle=""
 			boat=harbours[last_port]+Vector2(0,-1.4)
@@ -595,6 +603,46 @@ func roll_shore(stats:Array) -> Dictionary:
 	return paid_result
 
 
+func signature_here() -> Dictionary:
+	if port<=0 or room>=0 or not data.has("signatures"): return {}
+	for card in data["signatures"][class_choice]:
+		if int(card["port"])==port and not signature_rolls.has(str(card["id"])): return card
+	return {}
+
+
+func signature_facts(stats:Array) -> Dictionary:
+	var d:=signature_here()
+	if d.is_empty() or stats.size()<6 or not in_reach(point(d["at"])): return {}
+	var stat:=int(d["stat"])
+	var own:=int(stats[stat])
+	var assist:=mate_bonus(str(d["kind"]))
+	return {"id":d["id"],"name":d["name"],"kind":d["kind"],"line":d["line"],"stat":stat,"bonus":own,
+		"crew":assist,"target":d["target"],"pairs":winning_pairs(int(d["target"]),own+assist),"cost":mini(1,ship_purse()),"effect":d["effect"]}
+
+
+func roll_signature(stats:Array) -> Dictionary:
+	var shown:=signature_facts(stats)
+	if shown.is_empty(): return {}
+	var result:=Voyage.sample_check(shown,salt)
+	result["cost"]=0 if result["passed"] else int(shown["cost"])
+	paid+=int(result["cost"])
+	signature_rolls[str(shown["id"])]=result.duplicate(true)
+	if result["passed"]:
+		match shown["effect"]:
+			"coin": silver+=3
+			"repair": hull=mini(hull+2,max_hull)
+			"guard": fitting_guard=mini(fitting_guard+1,2)
+			"clue": chart_aids[str(port)]=str(shown["name"])
+			"love": reputation+=1
+			"fear": reputation-=1
+			"bounty": bounty+=25
+			"crew":
+				if crew.has(mate): crew_trust[mate]=int(crew_trust.get(mate,0))+1
+				else: silver+=1
+		notice(str(data["signature_effects"][shown["effect"]]))
+	return result
+
+
 func world_complete() -> bool:
 	if not complete() or visited.size()!=PORTS: return false
 	for i in range(FIRST_REGION_END,PORTS):
@@ -635,7 +683,7 @@ func notice(words: String) -> void:
 func snapshot() -> Dictionary:
 	return {"nearwater":SAVE_VERSION,"role":class_choice,"boat":[boat.x,boat.y],"foot":[foot.x,foot.y],
 		"yaw":yaw,"speed":speed,"last_port":last_port,"port":port,"stories":stories.duplicate(),"visited":visited.duplicate(),
-		"bounty":bounty,"shore_rolls":shore_rolls.duplicate(true),"shore_rng":str(salt.state),"island_steps":island_steps.duplicate(true),"shore_digs":shore_digs.duplicate(),"past_mates":past_mates.duplicate(true),"crew_trust":crew_trust.duplicate(true),"active_mate":mate,"favours":favours.duplicate(true),
+		"signature_rolls":signature_rolls.duplicate(true),"chart_aids":chart_aids.duplicate(true),"fitting_guard":fitting_guard,"bounty":bounty,"shore_rolls":shore_rolls.duplicate(true),"shore_rng":str(salt.state),"island_steps":island_steps.duplicate(true),"shore_digs":shore_digs.duplicate(),"past_mates":past_mates.duplicate(true),"crew_trust":crew_trust.duplicate(true),"active_mate":mate,"favours":favours.duplicate(true),
 		"rep":reputation,"silver":silver,"transferred":transferred,"paid":paid,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
 		"battle":battle,"battle_hp":battle_hp,"target":[target.x,target.y],"fleet":fleet_done,"monster":monster_done,
 		"capture":capture,"boarding":boarding,"board_state":board_state.duplicate(true),"room":room,"room_foot":[room_foot.x,room_foot.y],"wave_wait":wave_wait,"calm_time":calm_left,"calm_debt":calm_debt,"hull_kind":hull_kind,
@@ -645,7 +693,7 @@ func snapshot() -> Dictionary:
 
 
 func restore(raw: Variant) -> bool:
-	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,SAVE_VERSION]:
+	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,3,SAVE_VERSION]:
 		return false
 	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size() not in [FIRST_REGION_END,PORTS] or raw.get("target",[]).size()!=2:
 		return false
@@ -666,6 +714,9 @@ func restore(raw: Variant) -> bool:
 	reputation=int(raw.get("rep",0))
 	bounty=int(raw.get("bounty",0))
 	shore_rolls=raw.get("shore_rolls",{})
+	signature_rolls=raw.get("signature_rolls",{})
+	chart_aids=raw.get("chart_aids",{})
+	fitting_guard=clampi(int(raw.get("fitting_guard",0)),0,2)
 	var rng_state:=str(raw.get("shore_rng",""))
 	if rng_state.is_valid_int(): salt.state=int(rng_state)
 	island_steps=raw.get("island_steps",{})

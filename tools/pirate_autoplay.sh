@@ -10,7 +10,7 @@ run() {
 	LOG=$(mktemp)
 	if ! XDG_DATA_HOME="$data" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
 		--rendering-driver opengl3 --resolution 1280x720 --script tests/pirate_drawn_spine.gd \
-		-- --shots="$shots" "$1" >"$LOG" 2>&1; then
+		-- --pirate-thin-proof --shots="$shots" "$1" >"$LOG" 2>&1; then
 		cat "$LOG"; rm -f "$LOG"; return 1
 	fi
 	grep -E "^PIRATE (DRAWN|STARTER COACH)" "$LOG" || { cat "$LOG"; rm -f "$LOG"; return 1; }
@@ -76,5 +76,20 @@ for voyage_arg in --far-sound --morrow-reaches; do
 		cat "$LOG"; rm -f "$LOG"; exit 1
 	fi
 	grep -E '^PIRATE FAR DRAWN PASS' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
+	rm -f "$LOG"
+done
+
+# Use normally visible controls after a legal full-world checkpoint. True campaign seeds are separate.
+for voyage_arg in --war=words --war=water --war=steel; do
+	LOG=$(mktemp)
+	if ! XDG_DATA_HOME="$data" timeout 265 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
+		--rendering-driver opengl3 --resolution 1280x720 --script tests/pirate_drawn_finale.gd \
+		-- --shots="$shots" "$voyage_arg" >"$LOG" 2>&1; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	grep -E '^PIRATE NAVY (DRAWN|PERF|TOUCH)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
 	rm -f "$LOG"
 done

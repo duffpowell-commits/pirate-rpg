@@ -3,6 +3,7 @@ const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/pirate/nearwater_rules.gd")
 const StateFile = preload("res://scripts/save_game.gd")
+const Finale = preload("res://scripts/pirate/finale.gd")
 const Voyage = preload("res://scripts/pirate/voyage.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
@@ -40,9 +41,12 @@ var pause := false
 var sea_sights: Dictionary = {}
 var shore_parley: Button
 var captain_sheet:Array=[]
+var signature_button:Button
+var class_ring:Node3D
 
 
 static func wipe_new_voyage() -> void:
+	Finale.wipe()
 	var d:=StateFile.new()
 	d.path=SAVE
 	d.clear()
@@ -110,6 +114,7 @@ func _scene() -> void:
 		child.queue_free()
 	target_model=null
 	side_job=null
+	class_ring=null
 	sea_sights.clear()
 	board_enemy=null
 	last_battle=""
@@ -153,6 +158,10 @@ func _scene() -> void:
 		rope.scale=Vector3(0.7,0.4,0.7)
 		guest=instantiate("voyage_hero",Vector3(0,0,-0.85)) if logbook.port>0 else null
 		if guest!=null: guest.rotation.y=0.0
+		var opportunity:Dictionary=logbook.signature_here()
+		if not opportunity.is_empty():
+			class_ring=instantiate("voyage_marker",at(Rules.point(opportunity["at"])))
+			class_ring.scale=Vector3(0.63,0.73,0.63)
 	_camera(1.0)
 	_hud()
 	if not logbook.capture.is_empty() and not logbook.boarding: _capture_card()
@@ -209,6 +218,7 @@ func _hud() -> void:
 	words.add_child(aside)
 	var in_action: bool=logbook.boarding or logbook.room>=0
 	shore_parley=null
+	signature_button=null
 	if not in_action:
 		button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
 		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
@@ -217,6 +227,7 @@ func _hud() -> void:
 		button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
 		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_book)
 		if logbook.port>=4: shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
+		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,454),Vector2(204,60),_show_signature)
 	else:
 		return_button=null
 		job_button=null
@@ -345,6 +356,9 @@ func _update() -> void:
 			action.disabled=not logbook.in_reach(Rules.point(logbook.port_data(id)["dig"]["at"]))
 			action.text="DIG FOR THE CACHE"
 			aside.text=logbook.port_data(id)["dig"]["clue"]
+			if logbook.chart_aids.has(str(id)):
+				var offset:Vector2=Rules.point(logbook.port_data(id)["dig"]["at"])-logbook.foot
+				aside.text+=" · Saved margin: %s %.1f m and %s %.1f m." % ["right" if offset.x>=0 else "left",absf(offset.x),"up" if offset.y<=0 else "down",absf(offset.y)]
 		elif logbook.world_complete() and id==11:
 			action.text="READ THE LAST WATCH"
 		elif logbook.complete() and id<4:
@@ -354,6 +368,9 @@ func _update() -> void:
 		marker.position=at(logbook.marker())
 		marker.visible=id!=0 and not (id==3 and beat>=3 and not logbook.prize) and not logbook.can_dig_port()
 		if is_instance_valid(shore_parley): shore_parley.disabled=logbook.shore_facts(captain_sheet).is_empty()
+		if is_instance_valid(signature_button):
+			signature_button.disabled=logbook.signature_facts(captain_sheet).is_empty()
+			signature_button.visible=not logbook.signature_here().is_empty()
 		if id>0 and beat<3:
 			var gap: Vector2 = logbook.marker()-logbook.foot
 			aside.text="Ring · %s %.1f m · %s %.1f m" % ["right" if gap.x>=0 else "left",absf(gap.x),"up" if gap.y<=0 else "down",absf(gap.y)]
@@ -515,7 +532,7 @@ func _log() -> void:
 
 
 func _finish() -> void:
-	var note:=_modal(str(logbook.data["name"]).to_upper()+" CLEARED","Four harbours, three berth stories, one recovered cache and two dangers at sea. Enter the deck to answer the Fleet when you’re ready.")
+	var note:=_modal(str(logbook.data["name"]).to_upper()+" CLEARED","Four harbours, three berth stories, one recovered cache and two dangers at sea. The south gangplank leads onward to Far Sound. Turn back to the Oar Tax to check the ledger any time.")
 	note.add_child(UI.button(str(logbook.data["notices"]["return_deck"]).to_upper(),_deck,63))
 	note.add_child(UI.button("STAY ASHORE",_close,54))
 
@@ -993,6 +1010,30 @@ func _shore_detail() -> void:
 
 
 func _last_watch_note() -> void:
-	var card:=_modal("THE LAST WATCH","Every port on the chart has a voice now. The Fleet's signal says it will reply from beyond the next ridge.")
-	card.add_child(label("This checkpoint is not the final war or its ending.",23,"#edc589"))
+	var plot:Dictionary=Art.catalog()["voyage"]["finale"]
+	var card:=_modal(str(plot["place"]).to_upper(),str(plot["opening"]))
+	card.add_child(UI.button("SAIL OUT TO THE LAST WATCH",func():
+		_save()
+		if Finale.enter_from(logbook):
+			get_node("/root/Loader").go("res://scenes/pirate/finale.tscn"),64))
 	card.add_child(UI.button("BACK TO THE SHORE",_close,61))
+
+
+
+func _show_signature() -> void:
+	var shown:Dictionary=logbook.signature_facts(captain_sheet)
+	if shown.is_empty(): return
+	var readout:="%d / 36 · 2d6 + %d stat + %d mate, target %d. A miss costs %d silver and the chance." % [shown["pairs"],shown["bonus"],shown["crew"],shown["target"],shown["cost"]]
+	var card:=_modal(str(shown["name"]),str(shown["line"]))
+	card.add_child(label(readout,22,"#dfad71"))
+	card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]),21))
+	card.add_child(UI.button("TAKE THE CHANCE",func():
+		var result:Dictionary=logbook.roll_signature(captain_sheet)
+		if not result.is_empty():
+			_save()
+			var title:="CLASS MOMENT HELD" if result["passed"] else "CLASS MOMENT LOST"
+			var faces:Array=result["dice"]
+			var print_card:=_modal(title,"%d + %d · total %d / %d" % [faces[0],faces[1],result["total"],result["target"]])
+			print_card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]) if result["passed"] else "Paid %d silver. The opportunity is recorded." % result["cost"],22))
+			print_card.add_child(UI.button("BACK ASHORE",func():_close(); _scene(),60)),64))
+	card.add_child(UI.button("NOT YET",_close,55))

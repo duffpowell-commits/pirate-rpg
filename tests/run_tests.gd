@@ -770,3 +770,93 @@ func test_pirate_m5_far_landmarks_are_drawn_scenes() -> void:
 			labels.append(id)
 		stage.free()
 	check(labels.size()==8,"all eight authored distinct 3D landmarks load")
+
+
+func test_pirate_m6_actual_navy_results_and_six_endings() -> void:
+	if not ResourceLoader.exists("res://scripts/pirate/finale_rules.gd"):
+		check(false,"M6 lacks playable war paths and final credits")
+		return
+	var F=load("res://scripts/pirate/finale_rules.gd")
+	var R=load("res://scripts/pirate/nearwater_rules.gd")
+	var V=load("res://scripts/pirate/voyage.gd")
+	var endings:Array[String]=[]
+	var seen_war:Array[String]=[]
+	for leaning in [3,-3]:
+		for route in ["words","water","steel"]:
+			var ready=R.new()
+			ready.open(0)
+			var hero=V.new()
+			hero.create(0,0,[1,1,0,0,1,0],650+leaning)
+			var story=F.new()
+			check(not story.begin(ready,hero.snapshot()),"early opening cannot promise a pretend whole game")
+			for port in 12:
+				ready.visited.append(port)
+				ready.stories[port]=3
+			ready.port=11; ready.last_port=11; ready.fleet_done=true; ready.prize=true; ready.monster_done=true; ready.hold_upgraded=true
+			ready.reputation=leaning; ready.bounty=925
+			for watcher in ready.data["watch"]: ready.contracts_done.append(watcher)
+			for sailor in ready.data["mates"]: ready.crew.append(sailor)
+			check(ready.lose_mate("Tern Low","release"),"fate fixture is earned recorded departure")
+			check(story.begin(ready,hero.snapshot()),"last watch opens only after all campaign flags")
+			check(not story.review_credits() and story.final_id=="","can’t call a route or credits finished before the Navy outcome")
+			check(story.pick(route),"distinct Navy route can be selected")
+			for stage_i in story.storybook["routes"][route]["actions"].size():
+				check(not story.interact("guess"),"an incorrect objective cannot advance")
+				for frame in 240:
+					var direction:Vector2=story.marker()-story.foot
+					if direction.length()<0.45: break
+					story.walk(1.0/60.0,direction.normalized())
+				var action:String=story.storybook["routes"][route]["actions"][stage_i]
+				check(story.interact(action),"play physical route objective "+action)
+			if route=="steel":
+				check(story.stage=="duel" and story.final_id=="","boardfight only starts here")
+				for frame in 1500:
+					story.fight_tick(1.0/60.0,1.1)
+					if story.stage!="duel": break
+					story.parry()
+					story.strike(1.1)
+				check(story.stage=="ending","actual duel tied to ending")
+			check(story.stage=="ending" and not story.navy_result.is_empty(),"completed legitimate Navy outcome")
+			check(story.fates().size()==8 and str(story.fates().get("Tern Low","")).contains("steps ashore"),"eight individual crew fates preserve actual departure")
+			check(not endings.has(story.final_id),"six outcomes have different actual endings")
+			endings.append(story.final_id)
+			if not seen_war.has(story.navy_result): seen_war.append(story.navy_result)
+			check(story.review_credits() and story.stage=="final_credits","standalone final credits marker")
+			var resumed=F.new()
+			check(resumed.restore(JSON.parse_string(JSON.stringify(story.snapshot()))) and resumed.final_id==story.final_id and resumed.stage=="final_credits","cold resume keeps real ending and credits marker")
+	check(endings.size()==6 and seen_war.size()==3,"three actual war routes crossed with actual feared/loved reputation")
+
+
+func test_pirate_m6_class_moments_are_exclusive_real_choices() -> void:
+	var Sea=load("res://scripts/pirate/nearwater_rules.gd")
+	var empty=Sea.new()
+	if not empty.has_method("signature_facts"):
+		check(false,"M6 signature choices not bound to the captain's class")
+		return
+	var names:Array[String]=[]
+	for role in 7:
+		var voyage=Sea.new()
+		voyage.open(role)
+		var other=Sea.new()
+		other.open((role+1)%7)
+		var events:Array=voyage.data["signatures"][role]
+		check(events.size()>=5,"five original signature opportunities per role")
+		var heard_effects: Array[String]=[]
+		for moment:Dictionary in events:
+			voyage.port=int(moment["port"])
+			voyage.foot=Sea.point(moment["at"])
+			var facts:Dictionary=voyage.signature_facts([0,2,1,2,1,0])
+			other.port=voyage.port
+			other.foot=voyage.foot
+			check(other.signature_facts([0,2,1,2,1,0]).get("id","")!=moment["id"],"other class cannot resolve this story")
+			check(facts.get("id","")==moment["id"] and not names.has(str(moment["name"])),"each named place-bound signature exists separately")
+			if not facts.is_empty():
+				var roll:Dictionary=voyage.roll_signature([0,2,1,2,1,0])
+				check(roll.get("dice",[]).size()==2 and roll["target"]==facts["target"],"real honest two-dice check and advertised target")
+				check(voyage.roll_signature([0,2,1,2,1,0]).is_empty(),"distinct event commits only once")
+			names.append(str(moment["name"]))
+			if not heard_effects.has(moment["effect"]): heard_effects.append(moment["effect"])
+		check(heard_effects.size()>=3,"class meets genuinely different outcomes")
+		var cold=Sea.new()
+		check(cold.restore(JSON.parse_string(JSON.stringify(voyage.snapshot()))) and cold.signature_rolls.size()==events.size(),"class outcomes survive restore")
+	check(names.size()==35,"7 x 5 originally written exclusive class opportunities")

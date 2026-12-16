@@ -93,6 +93,7 @@ func _ready() -> void:
 		get_tree().root.remove_meta("pirate_fresh_creator")
 	var raw := {} if start_fresh else read_save()
 	if voyage.restore(raw):
+		if not _thin_proof() and voyage.step in ["ending","credits"]: voyage.step="answer"
 		_load_map(_realm_for_phase(), true)
 		var p: Array = raw.get("world_position",[])
 		if p.size() == 2:
@@ -344,7 +345,7 @@ func _hud() -> void:
 	elif voyage.step == "check":
 		action = UI.button("VIEW THE CHECK",_dice,70)
 	else:
-		action = UI.button(str(PHASE_BUTTON.get(voyage.step,"Continue")),_interact,70)
+		action = UI.button(_shore_button(),_interact,70)
 	action.position = Vector2(971,609)
 	action.size = Vector2(275,75)
 	overlay.add_child(action)
@@ -419,10 +420,21 @@ func _physics_process(delta: float) -> void:
 	_sync_hud()
 
 
+func _thin_proof() -> bool:
+	return "--pirate-thin-proof" in OS.get_cmdline_user_args()
+
+
+func _shore_button() -> String:
+	return "Follow the Three Waters" if voyage.step=="answer" and not _thin_proof() else str(PHASE_BUTTON.get(voyage.step,"Continue"))
+
+
 func _interact() -> void:
 	if hero.position.distance_to(mark_position) >= 2.65:
 		return
 	var before: String = voyage.step
+	if before=="answer" and not _thin_proof():
+		_sail()
+		return
 	if before == "challenge":
 		_choose_rival()
 		return
