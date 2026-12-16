@@ -51,7 +51,15 @@
     "nearwater_hull_packet": "res://scenes/pirate/nearwater_packet.tscn",
     "nearwater_drake": "res://scenes/pirate/nearwater_drake.tscn",
     "nearwater_lantern": "res://scenes/pirate/nearwater_lantern.tscn",
-    "nearwater_coil": "res://scenes/pirate/nearwater_coil.tscn"
+    "nearwater_coil": "res://scenes/pirate/nearwater_coil.tscn",
+    "nearwater_moorglass": "res://scenes/pirate/nearwater_moorglass.tscn",
+    "nearwater_spare_lantern": "res://scenes/pirate/nearwater_spare_lantern.tscn",
+    "nearwater_ashbell": "res://scenes/pirate/nearwater_ashbell.tscn",
+    "nearwater_hushcairn": "res://scenes/pirate/nearwater_hushcairn.tscn",
+    "nearwater_pigeon_ravel": "res://scenes/pirate/nearwater_pigeon_ravel.tscn",
+    "nearwater_silk_mud": "res://scenes/pirate/nearwater_silk_mud.tscn",
+    "nearwater_black_salt": "res://scenes/pirate/nearwater_black_salt.tscn",
+    "nearwater_skelffin": "res://scenes/pirate/nearwater_skelffin.tscn"
   },
   "textures": {
     "paper": ""
@@ -721,6 +729,430 @@
           ],
           "share": "Split the purse and leave the ledger open",
           "keep": "Take the purse and lock the ledger up"
+        },
+        {
+          "name": "Moorglass",
+          "art": "nearwater_moorglass",
+          "at": [
+            24,
+            -110
+          ],
+          "entry": "The harbour light's never out. It just keeps looking at the wrong boats.",
+          "labels": [
+            "Ask about the false lights",
+            "Turn the harbour shutters",
+            "Return to the pilot"
+          ],
+          "lines": [
+            "The harbour light's never out. It just keeps looking at the wrong boats.",
+            "One lens goes back twenty years. The other goes directly to the Fleet. There’s your technological advance.",
+            "Get paper for everybody, and I’ll put the lens back. Sell the passage and you don't need me for the rest."
+          ],
+          "share": "Mark the passage on every cutter's chart",
+          "keep": "Sell one unlisted passage",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "glass",
+            "lens"
+          ],
+          "steps": [
+            "Read the blue glass",
+            "Shutter the brass lens"
+          ],
+          "guest": "Eda Sill",
+          "speaker": "Eda Sill",
+          "region": 1,
+          "dig": {
+            "name": "Blue lens at low water",
+            "clue": "Find the blue lens behind the cistern, not the bright light in the glass.",
+            "at": [
+              -5.2,
+              -5.7
+            ],
+            "reward": 6
+          }
+        },
+        {
+          "name": "Spare Lantern",
+          "art": "nearwater_spare_lantern",
+          "at": [
+            -8,
+            -135
+          ],
+          "entry": "My trade's returning the same copy with a slightly different face.",
+          "labels": [
+            "Ask whose letter was seized",
+            "Read the laundry copy",
+            "Give Pip the leaf"
+          ],
+          "lines": [
+            "My trade's returning the same copy with a slightly different face.",
+            "Lamp requisition: one. Lamp returned: one. That is my mother's letter under three lamps’ worth of ink.",
+            "Burn it here if you mean it. Read it out if you must. Don't put me on the poster afterward."
+          ],
+          "share": "Burn the names, collect the dues",
+          "keep": "Read the seizure letter on the quay",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -3
+            ],
+            [
+              -2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "stamp",
+            "leaf"
+          ],
+          "steps": [
+            "Lift the brass stamp",
+            "Pin the letter under the rope"
+          ],
+          "guest": "Pip Salter",
+          "speaker": "Pip Salter",
+          "region": 1,
+          "dig": {
+            "name": "The line at rest",
+            "clue": "Read the knot lower than the laundry. Dig at its sheltered foot.",
+            "at": [
+              5.0,
+              -5.3
+            ],
+            "reward": 7
+          }
+        },
+        {
+          "name": "Ashbell Reach",
+          "art": "nearwater_ashbell",
+          "at": [
+            22,
+            -161
+          ],
+          "entry": "Pay to ring, pay to stop ringing. Either way some fellow in clean boots owns the noise.",
+          "labels": [
+            "Listen to tender Dolle",
+            "Find the clapper",
+            "Ring the repaired bell"
+          ],
+          "lines": [
+            "Pay to ring, pay to stop ringing. Either way some fellow in clean boots owns the noise.",
+            "It only fits the short bell. Somebody repaired it before we learned to call waiting a tradition.",
+            "I used to hear that in my kitchen. Look at them looking up."
+          ],
+          "share": "Post the price: zero",
+          "keep": "Charge the Fleet by its own measure",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              1,
+              -5
+            ]
+          ],
+          "sequence": [
+            "iron",
+            "short"
+          ],
+          "steps": [
+            "Fit the short iron",
+            "Ring the lower bell"
+          ],
+          "guest": "",
+          "speaker": "Dolle",
+          "region": 1,
+          "dig": {
+            "name": "Change for the bell",
+            "clue": "The short bell’s bottom beam used to keep a tender's private change.",
+            "at": [
+              -5.2,
+              -5.4
+            ],
+            "reward": 5
+          }
+        },
+        {
+          "name": "Hushcairn",
+          "art": "nearwater_hushcairn",
+          "at": [
+            -8,
+            -180
+          ],
+          "entry": "Don't stand on that stone. The man under it was always the first to stand up.",
+          "labels": [
+            "Ask Hali about the sleeping stone",
+            "Restore the boat names",
+            "Close the fever ledger"
+          ],
+          "lines": [
+            "Don't stand on that stone. The man under it was always the first to stand up.",
+            "They'll ask how many sick people came in without tags. Number their boats, not their bodies.",
+            "I can mend a guard as well as a child. You set which one needs to wait."
+          ],
+          "share": "Keep bodies out of the ledger",
+          "keep": "Claim the beds under your charter",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              -1,
+              -5
+            ]
+          ],
+          "sequence": [
+            "low",
+            "center",
+            "high"
+          ],
+          "steps": [
+            "Set the low name",
+            "Set the middle name",
+            "Set the high name"
+          ],
+          "guest": "Hali Reed",
+          "speaker": "Hali Reed",
+          "region": 1
+        },
+        {
+          "name": "Pigeon Ravel",
+          "art": "nearwater_pigeon_ravel",
+          "at": [
+            24,
+            -204
+          ],
+          "entry": "The pigeons can't carry letters any faster. The fellow who loses letters can. That’s his gift.",
+          "labels": [
+            "Speak to dispatch keeper Linch",
+            "Read the loft's dispatch tags",
+            "Send the surviving copy"
+          ],
+          "lines": [
+            "The pigeons can't carry letters any faster. The fellow who loses letters can. That’s his gift.",
+            "Three lanes work. The original doesn't come back; choose who's worth believing you.",
+            "Fold the one that matters. The flock won't tell us what they chose to carry."
+          ],
+          "share": "Give the civilians the message line",
+          "keep": "Keep the Fleet's stamped copy",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "old",
+            "red"
+          ],
+          "steps": [
+            "Read the oldest undelivered tag",
+            "Tie the red line"
+          ],
+          "guest": "",
+          "speaker": "Linch",
+          "region": 2,
+          "dig": {
+            "name": "The oldest never sent",
+            "clue": "Find the pigeon tag with no cancelled postage; its loft's foot is still red.",
+            "at": [
+              5.0,
+              -6.2
+            ],
+            "reward": 7
+          }
+        },
+        {
+          "name": "Silk Mud",
+          "art": "nearwater_silk_mud",
+          "at": [
+            -10,
+            -223
+          ],
+          "entry": "Don't step on the green. It makes an awful noise and nobody gets a nice souvenir.",
+          "labels": [
+            "Ask who owns the canvas",
+            "Read the uncut contract",
+            "Return the bolt and its bill"
+          ],
+          "lines": [
+            "Don't step on the green. It makes an awful noise and nobody gets a nice souvenir.",
+            "The merchant put our wages in a lock, then advertised the lock as a benefit.",
+            "Cut this cloth and it goes back to wind. Show the paper to the person paying and we might have a roof."
+          ],
+          "share": "Make the signatures public",
+          "keep": "Keep one private leverage copy",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -3
+            ],
+            [
+              -3,
+              -5
+            ]
+          ],
+          "sequence": [
+            "dry",
+            "ink"
+          ],
+          "steps": [
+            "Take the dry-bank plank",
+            "Read the signature under the rack"
+          ],
+          "guest": "Lav Wint",
+          "speaker": "Lav Wint",
+          "region": 2,
+          "dig": {
+            "name": "Dry-bank bolt",
+            "clue": "Use the corner farthest from the green; the board beneath it has no water mark.",
+            "at": [
+              -5.2,
+              -6.0
+            ],
+            "reward": 5
+          }
+        },
+        {
+          "name": "Black Salt Stair",
+          "art": "nearwater_black_salt",
+          "at": [
+            22,
+            -248
+          ],
+          "entry": "Not halfway up, see? Halfway back down, coming the other way.",
+          "labels": [
+            "Meet the stormwright",
+            "Trace the patent bolt",
+            "Read the patent at the stairs"
+          ],
+          "lines": [
+            "Not halfway up, see? Halfway back down, coming the other way.",
+            "That’s the shape a bolt wants to be when someone's trying not to get thrown off a boat.",
+            "This much I will give away. I won't charge the next child for these stairs."
+          ],
+          "share": "Open the free school at the left rail",
+          "keep": "Keep the patent as bargaining weight",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -6
+            ]
+          ],
+          "sequence": [
+            "groove",
+            "upper"
+          ],
+          "steps": [
+            "Trace the lower weather groove",
+            "Pin the upper tide mark"
+          ],
+          "guest": "Moss Cress",
+          "speaker": "Moss Cress",
+          "region": 2,
+          "dig": {
+            "name": "Second wind groove",
+            "clue": "Look directly below the upper rail where the stormwright cut two channels.",
+            "at": [
+              5.0,
+              -6.2
+            ],
+            "reward": 6
+          }
+        },
+        {
+          "name": "Skelffin",
+          "art": "nearwater_skelffin",
+          "at": [
+            -8,
+            -272
+          ],
+          "entry": "Ships with no bunk on the register still sit this far out.",
+          "labels": [
+            "Ask why the seats are empty",
+            "Raise the unlisted ship flag",
+            "Address the last watch"
+          ],
+          "lines": [
+            "Ships with no bunk on the register still sit this far out.",
+            "Put a red mark where the Fleet should be. Leave the empty places as big as the names.",
+            "They're going to read that as a refusal whether they like us or not."
+          ],
+          "share": "Keep an open seat for each ship",
+          "keep": "Bar the seats before the Fleet arrives",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              -2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "mark",
+            "hoist"
+          ],
+          "steps": [
+            "Chalk the empty berths",
+            "Hoist the warning"
+          ],
+          "guest": "",
+          "speaker": "Soss",
+          "region": 2
         }
       ],
       "fleet": {
@@ -1032,6 +1464,138 @@
         "treasure_title": "INKED CHART",
         "chart_key": "● ship · ◇ harbour · × mark · dotted wakes are storms",
         "untied": "The tide is untied. Your ship rolls again."
+      },
+      "mates": {
+        "Eda Sill": {
+          "skill": "climb",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "The chart was sold under my name. Pilot it yourself.",
+          "port": 4,
+          "fate_aboard": "Eda Sill keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Eda Sill takes a berth elsewhere, using their own name."
+        },
+        "Pip Salter": {
+          "skill": "sneak",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "Put someone else on the dais. I've had my photograph.",
+          "port": 5,
+          "fate_aboard": "Pip Salter keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Pip Salter takes a berth elsewhere, using their own name."
+        },
+        "Hali Reed": {
+          "skill": "fight",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "A hospital isn't a fort. I won't take orders on its beds.",
+          "port": 7,
+          "fate_aboard": "Hali Reed keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Hali Reed takes a berth elsewhere, using their own name."
+        },
+        "Lav Wint": {
+          "skill": "talk",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "When you barter my work, you can stitch your own sails.",
+          "port": 9,
+          "fate_aboard": "Lav Wint keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Lav Wint takes a berth elsewhere, using their own name."
+        },
+        "Moss Cress": {
+          "skill": "climb",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "I'm not closing the school. You'll have to say it to the class yourself.",
+          "port": 10,
+          "fate_aboard": "Moss Cress keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Moss Cress takes a berth elsewhere, using their own name."
+        },
+        "Tern Low": {
+          "skill": "talk",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "My brother’s tally won’t hang from your guns.",
+          "port": 1,
+          "fate_aboard": "Tern Low keeps a berth and their own name in the book.",
+          "fate_ashore": "Tern Low steps ashore with every receipt that is theirs."
+        },
+        "Sada Lean": {
+          "skill": "fight",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "Call the next plank a favour and see who brings it.",
+          "port": 2,
+          "fate_aboard": "Sada Lean keeps a berth and their own name in the book.",
+          "fate_ashore": "Sada Lean steps ashore with every receipt that is theirs."
+        },
+        "Iven Chalk": {
+          "skill": "sneak",
+          "bonus": 2,
+          "lean": 1,
+          "leaves": "I have another ledger; mine stays open.",
+          "port": 3,
+          "fate_aboard": "Iven Chalk keeps a berth and their own name in the book.",
+          "fate_ashore": "Iven Chalk steps ashore with every receipt that is theirs."
+        }
+      },
+      "sectors": [
+        "Nearwater",
+        "Far Sound",
+        "Morrow Reaches"
+      ],
+      "sea_bounds": [
+        -62,
+        62,
+        -290,
+        13
+      ],
+      "watch": {
+        "vane_brokers": {
+          "gate": 7,
+          "category": "ship",
+          "name": "Vane Brokers’ Toll",
+          "at": [
+            7,
+            -172
+          ],
+          "hp": 3,
+          "cadence": 4.8,
+          "pattern": "any",
+          "label": "Get in behind its canvas. Their public marks can be bought instead of burned.",
+          "art": "nearwater_hull_ketch",
+          "pay": 5
+        },
+        "underlined_patrol": {
+          "gate": 9,
+          "category": "ship",
+          "name": "The Underlined Patrol",
+          "at": [
+            5,
+            -215
+          ],
+          "hp": 4,
+          "cadence": 4.0,
+          "pattern": "far",
+          "label": "Its close arc covers the gunwales. Stay beyond thirteen meters or get its paper inspected.",
+          "art": "nearwater_enemy",
+          "pay": 8
+        },
+        "ledger_hunter": {
+          "gate": 11,
+          "category": "ship",
+          "name": "The Crown Ledger",
+          "at": [
+            5,
+            -261
+          ],
+          "hp": 5,
+          "cadence": 3.7,
+          "pattern": "range_band",
+          "label": "The bounty captain braces whichever side you hit. Switch sides.",
+          "art": "nearwater_hull_packet",
+          "pay": 0
+        }
       }
     }
   }

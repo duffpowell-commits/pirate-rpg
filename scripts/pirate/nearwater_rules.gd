@@ -1,8 +1,9 @@
 extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
-const SAVE_VERSION := 2
-const PORTS := 4
+const SAVE_VERSION := 3
+const PORTS := 12
+const FIRST_REGION_END := 4
 const DOCK_DISTANCE := 4.0
 const WALK_REACH := 2.1
 const SEA_MESSAGE_LIMIT := 2.4
@@ -15,7 +16,16 @@ var last_port := 0
 var port := -1
 var foot := Vector2(0,2.4)
 var visited: Array[int] = []
-var stories: Array[int] = [0,0,0,0]
+var stories: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0]
+var island_steps: Dictionary = {}
+var shore_digs: Array[int] = []
+var past_mates: Dictionary = {}
+var crew_trust: Dictionary = {}
+var mate := ""
+var bounty := 0
+var favours: Dictionary = {}
+var shore_rolls: Dictionary = {}
+var salt := RandomNumberGenerator.new()
 var crew: Array[String] = []
 var reputation := 0
 var silver := 0
@@ -57,6 +67,7 @@ var line_left := 0.0
 
 
 func _init() -> void:
+	salt.randomize()
 	for harbour in data.get("ports",[]):
 		harbours.append(point(harbour["at"]))
 
@@ -87,6 +98,10 @@ func route_lock(which: int) -> String:
 		return ""
 	if which>1 and stories[which-1]<3:
 		return "First finish the welcome at "+str(port_data(which-1)["name"])+"."
+	if which==4 and not complete(): return "Fit the brace and finish the Pennies cache before you cross into Far Sound."
+	for id in data["watch"]:
+		var watch: Dictionary=data["watch"][id]
+		if int(watch["gate"])==which and not contracts_done.has(id): return str(watch["name"])+" bars the crossing."
 	if which==2 and not fleet_done:
 		return str(data["notices"]["fleet_block"])
 	if which==3 and not monster_done:
@@ -100,6 +115,7 @@ func arrive(which: int) -> bool:
 	port=which
 	last_port=which
 	if upgrades.has(3): hull=mini(max_hull,hull+1)
+	if which>=4: hull=maxi(hull,mini(max_hull,7))
 	foot=Vector2(0,2.4)
 	speed=0
 	if not visited.has(which):
@@ -154,12 +170,15 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 				notice("Hard swell · one plank split. Ease off the sail.")
 		else: wave_wait=0
 	else: wave_wait=0
-	boat=Vector2(clampf(boat.x,-48,48),clampf(boat.y,-106,13))
+	var bounds:Array=data["sea_bounds"]
+	boat=Vector2(clampf(boat.x,float(bounds[0]),float(bounds[1])),clampf(boat.y,float(bounds[2]),float(bounds[3])))
 	if battle=="":
 		if stories[1]>=3 and not fleet_done and boat.distance_to(point(data["fleet"]["at"]))<18:
 			begin("fleet")
 		elif stories[2]>=3 and not monster_done and boat.distance_to(point(data["monster"]["at"]))<18:
 			begin("monster")
+		elif _local_watch()!="":
+			begin(_local_watch())
 		elif not contract.is_empty():
 			var active: Dictionary = data["contracts"][contract]
 			if active["category"] in ["ship","monster"] and boat.distance_to(point(active["at"]))<18:
@@ -180,8 +199,18 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 			notice("Towed back to the last harbour. The crew patched the hull.")
 
 
+func _local_watch() -> String:
+	for id in data["watch"]:
+		var w:Dictionary=data["watch"][id]
+		var gate:=int(w["gate"])
+		if stories[gate-1]>=3 and not contracts_done.has(id) and boat.distance_to(point(w["at"]))<19.0:
+			return id
+	return ""
+
+
 func opponent(id: String = "") -> Dictionary:
 	var which := battle if id.is_empty() else id
+	if data["watch"].has(which): return data["watch"][which]
 	if which in ["fleet","monster"]: return data[which]
 	return data["contracts"].get(which,{})
 
@@ -218,6 +247,7 @@ func surfaced() -> bool:
 func vulnerability(side: String) -> String:
 	if not surfaced(): return "Wait for the wake to surface."
 	var pattern: String = opponent().get("pattern","any")
+	if pattern=="range_band" and (boat.distance_to(target)<8 or boat.distance_to(target)>20): return "Keep between 8 and 20 m."
 	if pattern=="far" and boat.distance_to(target)<13.0: return "Back off beyond 13 m."
 	if pattern=="near" and boat.distance_to(target)>14.0: return "Close within 14 m."
 	if pattern=="alternate" and side==last_side: return "Use the other broadside."
@@ -282,7 +312,8 @@ func finish_capture(method: String) -> bool:
 		brace=true
 	else:
 		contracts_done.append(won)
-		contract=""
+		if data["watch"].has(won): bounty+=40
+		if contract==won: contract=""
 	match method:
 		"sink":
 			reputation-=2
@@ -425,6 +456,8 @@ func marker() -> Vector2:
 	if port<=0: return Vector2(0,-1)
 	if stories[port]<3:
 		return point(port_data(port)["spots"][stories[port]])
+	if can_dig_port():
+		return point(port_data(port)["dig"]["at"])
 	if port==3 and not prize:
 		return point(data["treasure"]["at"])
 	return Vector2(0,4.9)
@@ -437,14 +470,137 @@ func in_reach(mark: Vector2) -> bool:
 func story(beat: int, reply: String) -> bool:
 	if port<=0 or beat!=stories[port] or beat>=3 or not in_reach(marker()):
 		return false
-	if (beat==0 and reply!="hear") or (beat==1 and reply!="find") or (beat==2 and reply not in ["share","keep"]):
+	var shore:=port_data(port)
+	if beat==1 and shore.has("sequence"):
+		var answers:Array=shore["sequence"]
+		var picked:=int(island_steps.get(str(port),0))
+		if picked>=answers.size() or reply!=answers[picked]:
+			notice("Not that mark. Read the note at the ring again.")
+			return false
+		island_steps[str(port)]=picked+1
+		if picked+1<answers.size(): return true
+	elif (beat==0 and reply!="hear") or (beat==1 and reply!="find") or (beat==2 and reply not in ["share","keep"]):
 		return false
 	stories[port]+=1
-	notice(str(port_data(port)["lines"][beat]))
+	notice(str(shore["lines"][beat]))
 	if beat==2:
 		reputation+=1 if reply=="share" else -1
 		if reply=="keep": silver+=2
-		crew.append(str(port_data(port)["guest"]))
+		var sailor:=str(shore.get("guest",""))
+		if not sailor.is_empty() and not past_mates.has(sailor):
+			crew.append(sailor)
+			crew_trust[sailor]=0
+		bounty=maxi(bounty+15,{1:130,3:330,7:660,11:925}.get(port,0))
+	return true
+
+
+func choose_mate(who: String) -> bool:
+	if who=="":
+		mate=""
+		return true
+	if not crew.has(who) or past_mates.has(who): return false
+	mate=who
+	return true
+
+
+func mate_profile(who: String) -> Dictionary:
+	return data["mates"].get(who,{})
+
+
+func mate_bonus(skill: String) -> int:
+	if not crew.has(mate): return 0
+	var details:=mate_profile(mate)
+	return int(details.get("bonus",0)) if details.get("skill","") == skill else 0
+
+
+func support_mate(who:String, decision:String) -> bool:
+	if not crew.has(who) or room_foot.distance_to(Vector2(0,-1.4))>2.2 or room<0 or decision not in ["crew","fleet"]: return false
+	var profile:=mate_profile(who)
+	var key := who + "::" + str(decision)
+	if favours.has(key): return false
+	if decision=="fleet":
+		return lose_mate(who,"conflict")
+	crew_trust[who]=int(crew_trust.get(who,0))+1
+	favours[key]=true
+	notice(str(profile["fate_aboard"]))
+	return true
+
+
+func lose_mate(who:String, reason:String) -> bool:
+	if not crew.has(who) or reason not in ["release","conflict"]: return false
+	var profile:=mate_profile(who)
+	past_mates[who]={"reason":reason,"line":profile["leaves"] if reason=="conflict" else profile["fate_ashore"]}
+	crew.erase(who)
+	if mate==who: mate=""
+	notice(str(past_mates[who]["line"]))
+	return true
+
+
+func travel_to(which: int) -> bool:
+	if port<0 or room>=0 or which==port or not visited.has(which) or battle!="" or capture!="": return false
+	var saved:=port
+	var prior_boat:=boat
+	port=-1
+	boat=harbours[which]+Vector2(0,-2)
+	if arrive(which): return true
+	port=saved
+	boat=prior_boat
+	return false
+
+
+func can_dig_port() -> bool:
+	return port>=4 and stories[port]>=3 and port_data(port).has("dig") and not shore_digs.has(port)
+
+
+func dig_far() -> bool:
+	if not can_dig_port() or not in_reach(point(port_data(port)["dig"]["at"])): return false
+	shore_digs.append(port)
+	silver+=int(port_data(port)["dig"]["reward"])
+	notice("The cache is lifted and its exact claim is in the log.")
+	return true
+
+
+static func winning_pairs(need:int, bonus:int) -> int:
+	var count:=0
+	for a in range(1,7):
+		for b in range(1,7): count+=int(a+b+bonus>=need)
+	return count
+
+
+func shore_facts(stats:Array) -> Dictionary:
+	if port<4 or room>=0 or not in_reach(Vector2.ZERO) or stats.size()<6 or shore_rolls.has(str(port)): return {}
+	var kind:=str(mate_profile(str(port_data(port).get("guest",""))).get("skill","talk"))
+	var stat:=int({"climb":1,"talk":3,"sneak":1,"fight":0}.get(kind,3))
+	var target:=9+(port%3)
+	var own:=int(stats[stat])
+	var help:=mate_bonus(kind)
+	var price:=mini(2,ship_purse())
+	return {"kind":kind,"stat":stat,"bonus":own,"crew":help,"target":target,"pairs":winning_pairs(target,own+help),"cost":price}
+
+
+func roll_shore(stats:Array) -> Dictionary:
+	var shown:=shore_facts(stats)
+	if shown.is_empty(): return {}
+	var a:=salt.randi_range(1,6)
+	var b:=salt.randi_range(1,6)
+	var total:=a+b+int(shown["bonus"])+int(shown["crew"])
+	var passed:=total>=int(shown["target"])
+	var cost:=0 if passed else int(shown["cost"])
+	var paid_result:Dictionary={"dice":[a,b],"total":total,"target":shown["target"],"passed":passed,"cost":cost}
+	shore_rolls[str(port)]=paid_result
+	paid+=cost
+	if passed:
+		silver+=3
+		bounty+=10
+	return paid_result
+
+
+func world_complete() -> bool:
+	if not complete() or visited.size()!=PORTS: return false
+	for i in range(FIRST_REGION_END,PORTS):
+		if stories[i]<3: return false
+	for id in data["watch"]:
+		if not contracts_done.has(id): return false
 	return true
 
 
@@ -468,7 +624,7 @@ func dig() -> bool:
 
 
 func complete() -> bool:
-	return visited.size()==4 and stories[1]==3 and stories[2]==3 and stories[3]==3 and fleet_done and monster_done and prize and hold_upgraded
+	return visited.has(0) and visited.has(1) and visited.has(2) and visited.has(3) and stories[1]==3 and stories[2]==3 and stories[3]==3 and fleet_done and monster_done and prize and hold_upgraded
 
 
 func notice(words: String) -> void:
@@ -479,6 +635,7 @@ func notice(words: String) -> void:
 func snapshot() -> Dictionary:
 	return {"nearwater":SAVE_VERSION,"role":class_choice,"boat":[boat.x,boat.y],"foot":[foot.x,foot.y],
 		"yaw":yaw,"speed":speed,"last_port":last_port,"port":port,"stories":stories.duplicate(),"visited":visited.duplicate(),
+		"bounty":bounty,"shore_rolls":shore_rolls.duplicate(true),"shore_rng":str(salt.state),"island_steps":island_steps.duplicate(true),"shore_digs":shore_digs.duplicate(),"past_mates":past_mates.duplicate(true),"crew_trust":crew_trust.duplicate(true),"active_mate":mate,"favours":favours.duplicate(true),
 		"rep":reputation,"silver":silver,"transferred":transferred,"paid":paid,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
 		"battle":battle,"battle_hp":battle_hp,"target":[target.x,target.y],"fleet":fleet_done,"monster":monster_done,
 		"capture":capture,"boarding":boarding,"board_state":board_state.duplicate(true),"room":room,"room_foot":[room_foot.x,room_foot.y],"wave_wait":wave_wait,"calm_time":calm_left,"calm_debt":calm_debt,"hull_kind":hull_kind,
@@ -488,25 +645,36 @@ func snapshot() -> Dictionary:
 
 
 func restore(raw: Variant) -> bool:
-	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,SAVE_VERSION]:
+	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,SAVE_VERSION]:
 		return false
-	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size()!=PORTS or raw.get("target",[]).size()!=2:
+	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size() not in [FIRST_REGION_END,PORTS] or raw.get("target",[]).size()!=2:
 		return false
-	port=clampi(int(raw.get("port",-1)),-1,3)
-	last_port=clampi(int(raw.get("last_port",0)),0,3)
+	port=clampi(int(raw.get("port",-1)),-1,PORTS-1)
+	last_port=clampi(int(raw.get("last_port",0)),0,PORTS-1)
 	class_choice=clampi(int(raw.get("role",0)),0,6)
 	boat=point(raw["boat"])
 	foot=point(raw["foot"])
 	yaw=float(raw.get("yaw",PI))
 	speed=float(raw.get("speed",0))
 	for i in PORTS:
-		stories[i]=clampi(int(raw["stories"][i]),0,3)
+		stories[i]=clampi(int(raw["stories"][i]),0,3) if i<raw["stories"].size() else 0
 	visited.clear()
 	for item in raw.get("visited",[]):
 		var place:=int(item)
-		if place>=0 and place<4 and not visited.has(place):
+		if place>=0 and place<PORTS and not visited.has(place):
 			visited.append(place)
 	reputation=int(raw.get("rep",0))
+	bounty=int(raw.get("bounty",0))
+	shore_rolls=raw.get("shore_rolls",{})
+	var rng_state:=str(raw.get("shore_rng",""))
+	if rng_state.is_valid_int(): salt.state=int(rng_state)
+	island_steps=raw.get("island_steps",{})
+	past_mates=raw.get("past_mates",{})
+	crew_trust=raw.get("crew_trust",{})
+	favours=raw.get("favours",{})
+	mate=str(raw.get("active_mate",""))
+	shore_digs.clear()
+	for dug in raw.get("shore_digs",[]): shore_digs.append(int(dug))
 	silver=int(raw.get("silver",0))
 	transferred=int(raw.get("transferred",0))
 	paid=maxi(0,int(raw.get("paid",0)))
@@ -518,7 +686,7 @@ func restore(raw: Variant) -> bool:
 	guns_wait=float(raw.get("guns_wait",0))
 	enemy_wait=float(raw.get("enemy_wait",0))
 	battle=str(raw.get("battle",""))
-	if battle not in ["","fleet","monster"] and not data["contracts"].has(battle): battle=""
+	if battle not in ["","fleet","monster"] and not data["contracts"].has(battle) and not data["watch"].has(battle): battle=""
 	capture=str(raw.get("capture",""))
 	boarding=bool(raw.get("boarding",false))
 	board_state=raw.get("board_state",{})

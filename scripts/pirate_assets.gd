@@ -1,10 +1,13 @@
 extends RefCounted
 ## One swap point for the pirate presentation. Empty slots intentionally show nothing.
 const DATA := "res://assets/pirate.json"
+static var _catalog: Dictionary = {}
 
 static func catalog() -> Dictionary:
-	var result = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	return result if result is Dictionary else {}
+	if _catalog.is_empty():
+		var result = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+		if result is Dictionary: _catalog=result
+	return _catalog
 
 static func asset(group: String, id: String) -> Resource:
 	var path: String = catalog().get(group, {}).get(id, "")

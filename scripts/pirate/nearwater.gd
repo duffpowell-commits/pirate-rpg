@@ -37,6 +37,9 @@ var board_swing: Button
 var board_guard: Button
 var board_dash: Button
 var pause := false
+var sea_sights: Dictionary = {}
+var shore_parley: Button
+var captain_sheet:Array=[]
 
 
 static func wipe_new_voyage() -> void:
@@ -83,6 +86,7 @@ func _ready() -> void:
 	canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.theme=UI.theme()
 	layer.add_child(canvas)
+	captain_sheet=_captain_stats()
 	_scene()
 
 
@@ -106,6 +110,7 @@ func _scene() -> void:
 		child.queue_free()
 	target_model=null
 	side_job=null
+	sea_sights.clear()
 	board_enemy=null
 	last_battle=""
 	if logbook.boarding:
@@ -118,20 +123,15 @@ func _scene() -> void:
 	elif logbook.port<0:
 		var water:=MeshInstance3D.new()
 		var plane:=PlaneMesh.new()
-		plane.size=Vector2(170,195)
+		plane.size=Vector2(181,366)
 		water.mesh=plane
-		water.position=Vector3(0,-0.19,-34)
+		water.position=Vector3(0,-0.19,-136)
 		var mat:=StandardMaterial3D.new()
 		mat.albedo_color=Art.color("water")
 		mat.roughness=0.36
 		water.material_override=mat
 		realm.add_child(water)
-		for i in 4:
-			var strip: Vector2 = logbook.harbours[i]
-			var land := instantiate(str(logbook.port_data(i)["art"]),at(strip)+Vector3(0,0.19,4.7))
-			land.scale=Vector3(0.44,0.74,0.44)
-			var beacon := instantiate("voyage_marker",at(strip))
-			beacon.scale=Vector3(1.75,1.0,1.75)
+		_sync_coasts()
 		for storm: Dictionary in logbook.data["storms"]:
 			for i in 4:
 				var a:=i*TAU/4.0+0.38
@@ -152,6 +152,7 @@ func _scene() -> void:
 		var rope:=instantiate("voyage_marker",Vector3(0,0.02,5.05))
 		rope.scale=Vector3(0.7,0.4,0.7)
 		guest=instantiate("voyage_hero",Vector3(0,0,-0.85)) if logbook.port>0 else null
+		if guest!=null: guest.rotation.y=0.0
 	_camera(1.0)
 	_hud()
 	if not logbook.capture.is_empty() and not logbook.boarding: _capture_card()
@@ -207,11 +208,15 @@ func _hud() -> void:
 	words.add_child(task)
 	words.add_child(aside)
 	var in_action: bool=logbook.boarding or logbook.room>=0
+	shore_parley=null
 	if not in_action:
 		button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
 		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
 		button("SHIPYARD",Vector2(1050,101),Vector2(200,62),_shipyard)
 		job_button=button("SEA JOBS",Vector2(1050,172),Vector2(200,62),_jobs)
+		button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
+		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_book)
+		if logbook.port>=4: shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
 	else:
 		return_button=null
 		job_button=null
@@ -245,7 +250,7 @@ func _hud() -> void:
 func _sea_destination() -> int:
 	var pick:=0
 	var best:=9999.0
-	for i in 4:
+	for i in logbook.harbours.size():
 		var cost:float=logbook.boat.distance_to(logbook.harbours[i])
 		if cost<best:
 			best=cost
@@ -276,7 +281,8 @@ func _update() -> void:
 		var aim:Vector2=logbook.harbours[next]-logbook.boat
 		var angle:=wrapf(atan2(aim.x,aim.y)-logbook.yaw,-PI,PI)
 		var bearings:="ahead" if absf(angle)<0.24 else "%s %.0f°" % ["right" if angle<0 else "left",absf(rad_to_deg(angle))]
-		place.text="%s · Hull %d/%d · %s" % [str(logbook.data["name"]).to_upper(),logbook.hull,logbook.max_hull,logbook.port_data(next)["name"]]
+		var zone:int=int(logbook.port_data(next).get("region",0))
+		place.text="%s · Hull %d/%d · %s" % [str(logbook.data["sectors"][zone]).to_upper(),logbook.hull,logbook.max_hull,logbook.port_data(next)["name"]]
 		var side:String=logbook.aim_side()
 		port_fire.disabled = side!="port" or logbook.guns_wait>0 or not logbook.surfaced()
 		starboard_fire.disabled = side!="starboard" or logbook.guns_wait>0 or not logbook.surfaced()
@@ -324,6 +330,9 @@ func _update() -> void:
 		if id>0 and beat<3:
 			action.disabled=not logbook.in_reach(logbook.marker())
 			action.text=str(logbook.port_data(id)["labels"][beat]).to_upper()
+			if beat==1 and logbook.port_data(id).has("sequence"):
+				var progress:int=int(logbook.island_steps.get(str(id),0))
+				aside.text=str(logbook.port_data(id)["steps"][progress])
 		elif id==2 and not logbook.hold_upgraded:
 			action.disabled=not logbook.in_reach(Vector2(0,4.9))
 			action.text="FIT THE HULL BRACE"
@@ -332,12 +341,19 @@ func _update() -> void:
 			action.disabled=not logbook.in_reach(Rules.point(logbook.data["treasure"]["at"]))
 			action.text="DIG FOR THE CACHE"
 			aside.text=str(logbook.data["treasure"]["label"])
-		elif logbook.complete():
+		elif logbook.can_dig_port():
+			action.disabled=not logbook.in_reach(Rules.point(logbook.port_data(id)["dig"]["at"]))
+			action.text="DIG FOR THE CACHE"
+			aside.text=logbook.port_data(id)["dig"]["clue"]
+		elif logbook.world_complete() and id==11:
+			action.text="READ THE LAST WATCH"
+		elif logbook.complete() and id<4:
 			action.text="COMPLETE THE FIRST REGION"
 		else:
 			action.text="SHIP LOG"
 		marker.position=at(logbook.marker())
-		marker.visible=id!=0 and not (id==3 and beat>=3 and not logbook.prize)
+		marker.visible=id!=0 and not (id==3 and beat>=3 and not logbook.prize) and not logbook.can_dig_port()
+		if is_instance_valid(shore_parley): shore_parley.disabled=logbook.shore_facts(captain_sheet).is_empty()
 		if id>0 and beat<3:
 			var gap: Vector2 = logbook.marker()-logbook.foot
 			aside.text="Ring · %s %.1f m · %s %.1f m" % ["right" if gap.x>=0 else "left",absf(gap.x),"up" if gap.y<=0 else "down",absf(gap.y)]
@@ -360,6 +376,7 @@ func _physics_process(dt:float) -> void:
 		logbook.steer(dt,-axis.x,-axis.y)
 		driver.position=at(logbook.boat)
 		driver.rotation.y=logbook.yaw
+		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
 			if is_instance_valid(target_model):
@@ -426,13 +443,19 @@ func _land() -> void:
 	if port>0 and beat<3:
 		if beat==2:
 			if logbook.in_reach(logbook.marker()): _choice()
+		elif beat==1 and logbook.port_data(port).has("sequence"):
+			_shore_detail()
 		elif logbook.story(beat,"hear" if beat==0 else "find"):
 			_save()
 	elif port==2 and not logbook.hold_upgraded:
 		if logbook.upgrade_hold(): _save()
 	elif port==3 and not logbook.prize:
 		if logbook.dig(): _save()
-	elif logbook.complete():
+	elif logbook.can_dig_port():
+		if logbook.dig_far(): _save()
+	elif logbook.world_complete() and port==11:
+		_last_watch_note()
+	elif logbook.complete() and port<4:
 		_finish()
 	else:
 		_log()
@@ -466,7 +489,7 @@ func _close() -> void:
 
 func _choice() -> void:
 	var d:Dictionary=logbook.port_data(logbook.port)
-	var sheet:=_modal(str(d["guest"]),str(d["lines"][2]))
+	var sheet:=_modal(str(d.get("speaker",d["guest"])),str(d["lines"][2]))
 	for decision in ["share","keep"]:
 		var v := str(d[decision])
 		var tag := "  ·  LOVED +1" if decision=="share" else "  ·  FEARED +1 / 2 silver"
@@ -483,6 +506,7 @@ func _log() -> void:
 		var p:Dictionary=logbook.port_data(i)
 		text.append("%s  %s" % ["◆" if logbook.visited.has(i) else "○",p["name"]])
 	var sheet:=_modal("SHIP LOG","  /  ".join(text))
+	sheet.add_child(label("Chart: %d shores walked  ·  Bounty: %d  ·  Shore caches: %d / 6" % [logbook.visited.size(),logbook.bounty,logbook.shore_digs.size()],21,"#edc589"))
 	sheet.add_child(label("Crew: %s" % ("None aboard" if logbook.crew.is_empty() else ", ".join(logbook.crew)),22))
 	sheet.add_child(label("Reputation: %d   ·   Silver: %d   ·   Hold: %s   ·   Cache: %s" % [logbook.reputation,logbook.silver,"braced" if logbook.hold_upgraded else "plain","found" if logbook.prize else "unfound"],22))
 	if logbook.port==3 and not logbook.prize:
@@ -507,6 +531,7 @@ func _deck() -> void:
 		var award:=maxi(0,net-old_total)
 		before["nearwater_silver"]=maxi(net,old_total)
 		before["coin"]=int(before.get("coin",0))+award
+		before["bounty"]=maxi(int(before.get("bounty",0)),logbook.bounty)
 		before["active_scene"]="spine"
 		if vessel_file.write(before):
 			logbook.transferred=maxi(net,old_total)
@@ -826,7 +851,7 @@ func const_chart(lead: Dictionary) -> Control:
 
 
 func _chart_pos(rect:Rect2, coord:Vector2) -> Vector2:
-	return rect.position+Vector2((coord.x+48.0)/96.0,(coord.y+106.0)/119.0)*rect.size
+	return rect.position+Vector2((coord.x+62.0)/124.0,(coord.y+290.0)/303.0)*rect.size
 
 
 func _shot_line(from: Vector3, toward: Vector3) -> void:
@@ -847,3 +872,127 @@ func _shot_line(from: Vector3, toward: Vector3) -> void:
 	transit.tween_property(flight,"global_position",toward,0.23)
 	transit.tween_property(flight,"scale",Vector3(3.3,2.2,3.3),0.10)
 	transit.tween_callback(flight.queue_free)
+
+
+func _sync_coasts() -> void:
+	# Do not instantiate all 12 stage sets at sea. The real shore loads on mooring.
+	for i in logbook.harbours.size():
+		var strip: Vector2=logbook.harbours[i]
+		if logbook.boat.distance_squared_to(strip)<56.0*56.0:
+			if sea_sights.has(i): continue
+			var signal_post:=instantiate("voyage_marker",at(strip))
+			var land:=instantiate(str(logbook.port_data(i)["art"]),at(strip)+Vector3(0,0.19,4.7))
+			land.scale=Vector3(0.44,0.74,0.44)
+			signal_post.scale=Vector3(1.75,1.0,1.75)
+			sea_sights[i]=[land,signal_post]
+		elif sea_sights.has(i):
+			for node in sea_sights[i]:
+				if is_instance_valid(node): node.queue_free()
+			sea_sights.erase(i)
+
+
+func _world_chart() -> void:
+	if logbook.battle!="" or logbook.capture!="": return
+	var note:=_wide("THE THREE WATERS","Follow actual harbor lights. Fast travel only from one visited mooring to another.")
+	var shown: int=-1
+	for i in logbook.harbours.size():
+		var p:Dictionary=logbook.port_data(i)
+		var zone:=int(p.get("region",0))
+		if zone!=shown:
+			shown=zone
+			note.add_child(label(str(logbook.data["sectors"][zone]).to_upper(),23,"#edc589"))
+		var visited:bool=logbook.visited.has(i)
+		var status: String="HERE" if logbook.port==i else ("VISITED" if visited else "UNREACHED")
+		var button_at:=UI.button("%s · %s" % [p["name"],status],func():
+			if logbook.travel_to(i): _save(); _scene(),57)
+		button_at.disabled=logbook.port<0 or logbook.port==i or not visited
+		note.add_child(button_at)
+
+
+func _crew_book() -> void:
+	if logbook.battle!="" or logbook.capture!="": return
+	var sheet:=_wide("WHO'S STILL ABOARD","Pick one mate for a matching check. A mate never fights in your stead.")
+	if logbook.crew.is_empty(): sheet.add_child(label("No one aboard. Meet people ashore.",22))
+	for sailor in logbook.crew:
+		var who:=str(sailor)
+		var facts:Dictionary=logbook.mate_profile(who)
+		if facts.is_empty(): continue
+		var title: String="%s · +%d %s%s" % [who,facts["bonus"],facts["skill"]," · ACTIVE" if who==logbook.mate else ""]
+		sheet.add_child(UI.button(title,func():_mate_details(who),61))
+	for sailor in logbook.past_mates:
+		var after:Dictionary=logbook.past_mates[sailor]
+		sheet.add_child(label("%s · %s" % [sailor,after["line"]],20,"#edc589"))
+
+
+func _mate_details(who:String) -> void:
+	var f:Dictionary=logbook.mate_profile(who)
+	var sheet:=_modal(who,str(f["fate_aboard"]))
+	sheet.add_child(label("Shore check: +%d to %s · values %s" % [f["bonus"],f["skill"],"firm control" if int(f["lean"])<0 else "keeping the crew's promises"],21,"#edc589"))
+	sheet.add_child(UI.button("ASK THEM TO COME ASHORE",func():
+		logbook.choose_mate(who)
+		_save()
+		_crew_book(),62))
+	sheet.add_child(UI.button("DISCUSS ENDING THEIR BERTH",func():_mate_release(who),55))
+	sheet.add_child(UI.button("BACK TO THE CREW",_crew_book,55))
+
+
+func _mate_release(who:String) -> void:
+	var f:Dictionary=logbook.mate_profile(who)
+	var sheet:=_modal("END THEIR BERTH?","They won't follow you or add a roll bonus afterward.")
+	sheet.add_child(label(str(f["fate_ashore"]),20))
+	sheet.add_child(UI.button("LET THEM LEAVE",func():
+		if logbook.lose_mate(who,"release"): _save()
+		_crew_book(),62))
+	sheet.add_child(UI.button("KEEP THEIR BERTH",func():_mate_details(who),54))
+
+
+func _captain_stats() -> Array:
+	var s:=StateFile.new()
+	s.path="user://pirate_voyage_v1.json"
+	var current:=s.read()
+	s.free()
+	return current.get("stats",[0,0,0,0,0,0])
+
+
+func _show_shore_check() -> void:
+	var facts:Dictionary=logbook.shore_facts(captain_sheet)
+	if facts.is_empty(): return
+	var d:Dictionary=logbook.port_data(logbook.port)
+	var sheet:=_modal("%s · PRIVATE PARLEY" % d["name"],"One chance to get three silver off the disputed manifest. A miss costs %d silver. The harbor story is still available." % facts["cost"])
+	var names:Array=Art.catalog()["voyage"]["stats"]
+	var facts_text:="%s · 2d6 + %d %s + %d from your mate ≥ %d · %d / 36" % [str(facts["kind"]).capitalize(),facts["bonus"],names[facts["stat"]],facts["crew"],facts["target"],facts["pairs"]]
+	sheet.add_child(label(facts_text,23,"#edc589"))
+	sheet.add_child(UI.button("ROLL BOTH DICE",func():
+		var result:Dictionary=logbook.roll_shore(captain_sheet)
+		if not result.is_empty(): _save(); _shore_result(result),64))
+	sheet.add_child(UI.button("LEAVE IT",_close,54))
+
+
+func _shore_result(result:Dictionary) -> void:
+	var dice:Array=result["dice"]
+	var text:="%d and %d · total %d / target %d" % [dice[0],dice[1],result["total"],result["target"]]
+	var panel_at:=_modal("MANIFEST AGREED" if result["passed"] else "MANIFEST REFUSED",text)
+	panel_at.add_child(label("Three silver and a louder bounty." if result["passed"] else "Settlement: %d silver." % result["cost"],21))
+	panel_at.add_child(UI.button("BACK ASHORE",_close,61))
+
+
+func _shore_detail() -> void:
+	if not logbook.in_reach(logbook.marker()): return
+	var p:Dictionary=logbook.port_data(logbook.port)
+	var next:int=int(logbook.island_steps.get(str(logbook.port),0))
+	var step_id:String=p["sequence"][next]
+	var clue: String="At the shore mark: %s." % str(p["steps"][next]).to_lower()
+	var card:=_modal(str(p["labels"][1]).to_upper(),clue)
+	card.add_child(label(str(p["lines"][1]),23,"#edc589"))
+	card.add_child(UI.button(str(p["steps"][next]).to_upper(),func():
+		logbook.story(1,step_id)
+		_close()
+		_save()
+		_update(),65))
+	card.add_child(UI.button("WAIT HERE",_close,54))
+
+
+func _last_watch_note() -> void:
+	var card:=_modal("THE LAST WATCH","Every port on the chart has a voice now. The Fleet's signal says it will reply from beyond the next ridge.")
+	card.add_child(label("This checkpoint is not the final war or its ending.",23,"#edc589"))
+	card.add_child(UI.button("BACK TO THE SHORE",_close,61))

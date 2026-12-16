@@ -15,3 +15,6 @@ See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editab
 
 ### M4 follow-up
 [Open-sea fights and living ship](M4-SHIP-AND-SEA.md) includes owned hulls, six walkable upgraded interiors, real boarding on the opponent's deck, additional nautical enemies, distinct storms and cures, and charted caches. This is not the campaign finish. Keep both the title-resume path and currency on the ship separate from its once-only transfer to the deck ledger. M5 needs eight walkable islands plus the remaining five crew stories and loss routes, island/crew consequences, rival crossings and navy hunters. Update the existing private draft pin after checking that its branch still equals the previous approved head.
+
+### M5 follow-up
+[The Three Waters](M5-THREE-WATERS.md) adds eight physical original shores on the existing open chart, the next navy/rival checkpoints, all eight crew stories with departure and one shore-mate mechanic, and the remaining six shoreline caches. The last watch is a checkpoint, not the war or finished credits. Start from the exact M5 tree for the real M6 navy finale; the thin M1 replay remains test-only acceptance evidence, and no prototype APK is handed to Duff.

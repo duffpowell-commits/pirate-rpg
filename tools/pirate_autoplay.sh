@@ -63,3 +63,18 @@ for voyage_arg in --ship-new --ship-cold; do
 	grep -E '^PIRATE SHIP (DRAWN|COLD)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
 	rm -f "$LOG"
 done
+
+# Play one genuine arrival and all the physical story interactions in each new region.
+for voyage_arg in --far-sound --morrow-reaches; do
+	LOG=$(mktemp)
+	if ! XDG_DATA_HOME="$data" timeout 285 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
+		--rendering-driver opengl3 --resolution 1280x720 --script tests/pirate_drawn_far.gd \
+		-- --shots="$shots" "$voyage_arg" >"$LOG" 2>&1; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	grep -E '^PIRATE FAR DRAWN PASS' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
+	rm -f "$LOG"
+done

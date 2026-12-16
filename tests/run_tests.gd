@@ -654,3 +654,119 @@ func test_pirate_tide_witch_storm_rite() -> void:
 	other.open(0)
 	other.boat=before
 	check(not other.knot_tide(),"only Tide witch changes the sea directly")
+
+
+func test_pirate_m5_open_chart_crew_and_hunters() -> void:
+	var source=load("res://scripts/pirate/nearwater_rules.gd")
+	var trip=source.new()
+	trip.open(0)
+	check(trip.harbours.size()==12,"M5 requires twelve actual arrival points")
+	if not trip.has_method("travel_to"):
+		check(false,"M5 explored-port travel missing")
+		return
+	check(not trip.travel_to(11),"never travel to an undiscovered port")
+	check(trip.arrive(0),"onboard first harbor")
+	check(not trip.route_lock(4).is_empty(),"far regions need genuine Nearwater clearance")
+	var visited_marks:=0
+	var crew_names:Array[String]=[]
+	for island in range(1,12):
+		check(trip.cast_off(),"cast off for port %d" % island)
+		for tick in 3600:
+			var goal:Vector2=trip.harbours[island]-trip.boat
+			if goal.length()<2.7 and trip.battle=="" and trip.capture=="": break
+			if trip.capture!="":
+				trip.resolve_capture("rob")
+			elif trip.battle!="":
+				var heading:=atan2(trip.target.x-trip.boat.x,trip.target.y-trip.boat.y)
+				var wanted:=wrapf(heading-PI/2-trip.yaw,-PI,PI)
+				trip.steer(1.0/60.0,clampf(wanted*2.0,-1,1),0.0)
+				if trip.surfaced(): trip.fire("port")
+			else:
+				var err:=wrapf(atan2(goal.x,goal.y)-trip.yaw,-PI,PI)
+				trip.steer(1.0/60.0,clampf(err*2.0,-1,1),1.0 if absf(err)<0.48 else 0.0)
+		var d:Dictionary=trip.port_data(island)
+		check(trip.arrive(island),"actual sailing and docking at "+str(d["name"]))
+		while trip.stories[island]<3:
+			var beat:int=trip.stories[island]
+			for tick in 200:
+				var step:Vector2=trip.marker()-trip.foot
+				if step.length()<0.55: break
+				trip.walk(1.0/60.0,step.normalized())
+			var choice:String="share" if beat==2 else ("find" if beat==1 else "hear")
+			if beat==1 and island>=4:
+				choice=str(d.get("sequence",["find"])[0])
+				for extra in d.get("sequence",["find"]):
+					if not trip.story(beat,extra): check(false,"could not complete named task "+str(d["name"])); break
+			else:
+				if not trip.story(beat,choice): check(false,"could not complete named scene "+str(d["name"])); break
+			visited_marks+=1
+		if island==2: check(trip.upgrade_hold(),"old physical brace placement remains")
+		if island==3:
+			for tick in 220:
+				var step:Vector2=trip.marker()-trip.foot
+				if step.length()<0.6: break
+				trip.walk(1.0/60.0,step.normalized())
+			check(trip.dig(),"old copper cache gates expansion")
+		if not str(d.get("guest","")).is_empty(): crew_names.append(str(d["guest"]))
+	check(trip.world_complete(),"all two new regions and escalating actions clear")
+	check(trip.visited.size()==12 and visited_marks>=33,"bot landed and walked every named new island")
+	check(crew_names.size()==8 and trip.crew.size()==8,"full eight recruited by playing their stories")
+	for name in crew_names:
+		check(trip.choose_mate(name),"one active skilled mate")
+		var description:Dictionary=trip.mate_profile(name)
+		check(int(trip.mate_bonus(str(description["skill"])))>0,"shown eligible roll helper")
+		check(trip.lose_mate(name,"release") and int(trip.mate_bonus(str(description["skill"])))==0,"each mate has a lasting physical departure")
+		check(not trip.choose_mate(name),"departed mate can't help")
+	var save:Dictionary=trip.snapshot()
+	var cold=source.new()
+	check(cold.restore(JSON.parse_string(JSON.stringify(save))) and cold.world_complete(),"far seas resume exactly")
+	check(cold.travel_to(4) and cold.port==4,"chart returns only to known shores")
+
+
+func test_pirate_m5_chart_declares_one_eligible_roll_and_cache() -> void:
+	var Sea=load("res://scripts/pirate/nearwater_rules.gd")
+	var trip=Sea.new()
+	trip.open(0)
+	if not trip.has_method("shore_facts"):
+		check(false,"shore parley needs a displayed check before any dice")
+		return
+	# Focused already-visited state; the open-chart test walks this leg separately.
+	trip.port=4
+	trip.stories[4]=3
+	trip.foot=Vector2(0,0)
+	trip.crew.assign(["Eda Sill","Iven Chalk"])
+	check(trip.choose_mate("Eda Sill"),"choose first eligible mate only")
+	var stats:Array=[0,2,1,0,1,0]
+	var before:Dictionary=trip.shore_facts(stats)
+	check(not before.is_empty() and int(before["crew"])==1,"displayed bonus comes only from one eligible mate")
+	check(int(before["pairs"])==Sea.winning_pairs(int(before["target"]),int(before["bonus"])+int(before["crew"])),"same honest 36 ordered pair odds")
+	var result:Dictionary=trip.roll_shore(stats)
+	check(result.get("dice",[]).size()==2 and int(result["target"])==int(before["target"]),"actual dice and original advertised target")
+	check(trip.roll_shore(stats).is_empty(),"one optional shore check per port, cannot reroll")
+	check(not trip.dig_far(),"never dig from the talk mark")
+	trip.foot=Sea.point(trip.port_data(4)["dig"]["at"])
+	var coins:int=trip.silver
+	check(trip.dig_far() and trip.silver==coins+int(trip.port_data(4)["dig"]["reward"]),"physical dig gives exact reward")
+	var resumed=Sea.new()
+	check(resumed.restore(JSON.parse_string(JSON.stringify(trip.snapshot()))) and not resumed.dig_far() and resumed.roll_shore(stats).is_empty(),"cold resume cannot farm coins or reroll")
+
+
+func test_pirate_m5_far_landmarks_are_drawn_scenes() -> void:
+	var Art=load("res://scripts/pirate_assets.gd")
+	var Sea=load("res://scripts/pirate/nearwater_rules.gd")
+	var trip=Sea.new()
+	var labels:Array[String]=[]
+	for i in range(4,12):
+		var shore:PackedScene=Art.asset("models",trip.port_data(i)["art"])
+		check(shore!=null,"actual PackedScene for island "+str(i))
+		if shore==null: continue
+		var stage=shore.instantiate()
+		root.add_child(stage)
+		if not stage.has_node("ArrivalLandmark"):
+			check(false,"no playable unique arrival landmark for "+str(trip.port_data(i)["name"]))
+		else:
+			var id:=str(stage.get_node("ArrivalLandmark").get_meta("name",""))
+			check(not labels.has(id) and not id.is_empty(),"each far shore has a visibly distinct physical center")
+			labels.append(id)
+		stage.free()
+	check(labels.size()==8,"all eight authored distinct 3D landmarks load")
