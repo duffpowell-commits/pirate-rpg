@@ -330,6 +330,9 @@ func _movement_checks(ct: Node) -> void:
 	ct.bot_stick = Vector2.ZERO
 	ct.toggle_crouch()
 	# Aim: turn in place, strafe (chest on target, legs sideways), backpedal, head looks at it.
+	# CharacterTest copies bot_stick during _process. Wait for that frame before
+	# teleporting so stale crouch movement cannot displace the neutral setup.
+	await _frames(2)
 	_place(hero, Vector3(0, 0.05, 2), 0.0)
 	await _physics(5)
 	var turned0: float = hero.turned
@@ -337,7 +340,10 @@ func _movement_checks(ct: Node) -> void:
 	await _physics(60)
 	var start_pos: Vector3 = hero.global_position
 	var to_d: Vector3 = (dummy.global_position - hero.global_position).normalized()
-	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot)")
+	var turn_radians: float = hero.turned - turned0
+	var turn_drift := start_pos.distance_to(Vector3(0, 0, 2))
+	_check(turn_radians > 1.0 and turn_drift < 0.2,
+		"TURN PASS (turned on the spot: %.2f rad, %.3f m drift)" % [turn_radians, turn_drift])
 	var head_fwd: Vector3 = await _bone(hero, "head_fwd")
 	_check(Vector2(head_fwd.x, head_fwd.z).normalized().dot(Vector2(to_d.x, to_d.z)) > 0.85, "LOOKAT PASS (head on target)")
 	ct.bot_stick = Vector2(1, 0)
