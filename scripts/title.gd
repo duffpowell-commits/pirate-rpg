@@ -82,6 +82,12 @@ func _play(resume: bool) -> void:
 			get_node("/root/Save").clear()
 		get_node("/root/Loader").go("res://scenes/game.tscn")
 		return
+	if resume:
+		var state: Dictionary = Voyage.read_save()
+		if state.get("active_scene","spine") == "nearwater":
+			get_tree().root.set_meta("nearwater_role",int(state.get("class",0)))
+			get_node("/root/Loader").go("res://scenes/pirate/nearwater.tscn")
+			return
 	get_tree().root.set_meta("pirate_fresh_creator",not resume)
 	get_node("/root/Loader").go("res://scenes/pirate/spine.tscn")
 

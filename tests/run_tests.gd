@@ -480,3 +480,53 @@ func test_pirate_m2_each_class_trick_uses_the_preview() -> void:
 			check(result["dice"] == predicted["dice"] and result["passed"] == predicted["passed"] and result["target"]==before["target"],
 				"class %d trick %d uses disclosed rule and real dice" % [role,trick])
 			check(game.use_trick(trick).is_empty(),"spent trick can't hear a second roll")
+
+
+func test_pirate_m3_chapter_routes() -> void:
+	var script = load("res://scripts/pirate/nearwater_rules.gd")
+	if script == null:
+		check(false,"Nearwater playable chapter rules are missing")
+		return
+	for role in 7:
+		var trip = script.new()
+		trip.open(role)
+		check(trip.arrive(0),"home port opens")
+		check(trip.cast_off(),"leave home waters")
+		check(not trip.arrive(3),"islands can't be reached remotely")
+		for land in [1,2,3]:
+			var point: Vector2 = trip.harbours[land]
+			# The phone and bot use the same throttle, rudder, broadside and walking code.
+			for tick in 2700:
+				var diff: Vector2 = point-trip.boat
+				if diff.length()<2.8 and trip.battle=="": break
+				if trip.battle != "":
+					var bearing := atan2(trip.target.x-trip.boat.x,trip.target.y-trip.boat.y)
+					var aim := wrapf(bearing-PI/2-trip.yaw,-PI,PI)
+					trip.steer(1.0/60.0,clampf(aim*2.0,-1,1),0.0)
+					if trip.surfaced(): trip.fire("port")
+				else:
+					var head := atan2(diff.x,diff.y)
+					var err := wrapf(head-trip.yaw,-PI,PI)
+					trip.steer(1.0/60.0,clampf(err*2.0,-1,1),1.0 if absf(err)<0.48 else 0.0)
+			check(trip.arrive(land),"land island %d for class %d" % [land,role])
+			check(not trip.story(2,"share"),"cannot jump the centre beat")
+			for beat in 3:
+				for tick in 180:
+					var delta: Vector2 = trip.marker()-trip.foot
+					if delta.length()<0.8: break
+					trip.walk(1.0/60.0,delta.normalized())
+				check(trip.story(beat,["hear","find","share"][beat]),"play physically to story %d:%d" % [land,beat])
+			if land==2:
+				check(trip.upgrade_hold(),"fit a real barrellined hold")
+			if land==3:
+				for tick in 180:
+					var delta: Vector2 = trip.marker()-trip.foot
+					if delta.length()<0.8: break
+					trip.walk(1.0/60.0,delta.normalized())
+				check(trip.dig(),"solve the parchment and recover a cache")
+			if land<3:
+				check(trip.cast_off(),"leave cleared island")
+		check(trip.complete(),"all four landed, sea encounters and first arcs")
+		var other = script.new()
+		check(other.restore(JSON.parse_string(JSON.stringify(trip.snapshot()))),"region resume after kill")
+		check(other.complete() and other.reputation==trip.reputation,"choices and cargo persisted")

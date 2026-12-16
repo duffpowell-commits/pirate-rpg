@@ -9,3 +9,6 @@
 
 ### M2 follow-up
 See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editable sword kits, three visible single-use tricks per class, two enemy styles, parry/dodge/counter and actual roll tradeoffs. Tern is a dock spotter only and does not count as a crew story. M3 next: expand the Nearwater islands into actual distinct places and choices, first recruited crew arcs, played tutorial, and first sea/treasure/monster play. The M1 or M0 APK is not the M2 candidate.
+
+### M3 follow-up
+[Nearwater](M3-NEARWATER.md) is an optional chapter off the first ship deck. It adds four actually walkable harbours, real steering and direct broadsides, a cutter, surfaced wake monster, three recruit stories, feared/loved decisions, brace upgrade, and clue-led treasure. Scope is still shallow vs the full campaign. Next M4: distinct ship types and sizes, real crippling/sink/rob/board, boarding duel and room upgrades, authored storms, curses, other monsters and treasure. Do not treat M3 as a completed comparison or start reviewing the rival's entry just because this draft has a review label.

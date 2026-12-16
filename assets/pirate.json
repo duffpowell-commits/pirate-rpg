@@ -19,7 +19,13 @@
     "coat": "315868",
     "rival": "933f44",
     "npc": "407f63",
-    "gold": "f5cb79"
+    "gold": "f5cb79",
+    "lichen": "426960",
+    "linen": "a2a899",
+    "foam": "d5ddba",
+    "basalt": "394454",
+    "terracotta": "a2674c",
+    "signal": "d4a04c"
   },
   "models": {
     "title_diorama": "res://scenes/pirate/title_diorama.tscn",
@@ -33,7 +39,13 @@
     "weapon_tide_witch": "res://scenes/pirate/weapon_tide_witch.tscn",
     "weapon_surgeon": "res://scenes/pirate/weapon_surgeon.tscn",
     "weapon_silver_tongue": "res://scenes/pirate/weapon_silver_tongue.tscn",
-    "weapon_rigger": "res://scenes/pirate/weapon_rigger.tscn"
+    "weapon_rigger": "res://scenes/pirate/weapon_rigger.tscn",
+    "nearwater_ship": "res://scenes/pirate/nearwater_ship.tscn",
+    "nearwater_enemy": "res://scenes/pirate/nearwater_cutter.tscn",
+    "nearwater_monster": "res://scenes/pirate/nearwater_wake.tscn",
+    "nearwater_knucklemere": "res://scenes/pirate/nearwater_knucklemere.tscn",
+    "nearwater_caulk": "res://scenes/pirate/nearwater_caulk.tscn",
+    "nearwater_pennies": "res://scenes/pirate/nearwater_pennies.tscn"
   },
   "textures": {
     "paper": ""
@@ -584,6 +596,170 @@
         ],
         "asset": "weapon_rigger"
       }
-    ]
+    ],
+    "nearwater": {
+      "ports": [
+        {
+          "name": "Tinwake Cut",
+          "art": "voyage_port",
+          "at": [
+            0,
+            0
+          ],
+          "entry": "The gold mark is the gangplank. Leave by the same way you came."
+        },
+        {
+          "name": "Knucklemere",
+          "art": "nearwater_knucklemere",
+          "at": [
+            -19,
+            -28
+          ],
+          "entry": "A cold mill holds back the water. Let Tern lead you up to its crooked beam.",
+          "guest": "Tern Low",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              0,
+              -5
+            ]
+          ],
+          "labels": [
+            "Ask at the mill",
+            "Read the tally beam",
+            "Return the tally"
+          ],
+          "lines": [
+            "The miller says the numbers are flood depth. Tern recognises her brother’s debt marks.",
+            "Three names, three weights. A fourth hook wears the clerk’s seal. No fourth worker was counted.",
+            "Tern rolls the tally in sailcloth. “Carry it where people can see, and I’ll carry your lines.”"
+          ],
+          "share": "Hang the true names above the mill door",
+          "keep": "Keep the tally away from the crowds"
+        },
+        {
+          "name": "Caulk Key",
+          "art": "nearwater_caulk",
+          "at": [
+            19,
+            -52
+          ],
+          "entry": "A red roof says shipwright. Sada has work on the boards and a dispute on her hands.",
+          "guest": "Sada Lean",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -4,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "labels": [
+            "Meet the shipwright",
+            "Pick up the hull brace",
+            "Settle the berth fee"
+          ],
+          "lines": [
+            "Sada wants her brother’s shop put to use, even if the Fleet gets a receipt for every plank.",
+            "The brace is an old nursery door. A date is scratched on the side that faces the floor.",
+            "“Leave the little date on the inside,” Sada says, “so nobody can decide it’s worthless.”"
+          ],
+          "share": "Pay the berth crew before giving orders",
+          "keep": "Claim the berth with your new charter"
+        },
+        {
+          "name": "Three Pennies",
+          "art": "nearwater_pennies",
+          "at": [
+            -6,
+            -82
+          ],
+          "entry": "Iven is waiting at the stone steps. The Pennies face the sea; one wears the shadow alone.",
+          "guest": "Iven Chalk",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -4
+            ],
+            [
+              3,
+              -5
+            ]
+          ],
+          "labels": [
+            "Talk at the stone steps",
+            "Read the lone penny",
+            "Bring Iven the copper rubbing"
+          ],
+          "lines": [
+            "Iven says his aunt left a purse somewhere dry. He knows where the waves used to go, not where they go now.",
+            "The eastern penny has a notch under the rim. The other two notch marks face the sun.",
+            "His aunt kept a second ledger in the cache, but Iven asks you to keep it open this time."
+          ],
+          "share": "Split the purse and leave the ledger open",
+          "keep": "Take the purse and lock the ledger up"
+        }
+      ],
+      "fleet": {
+        "at": [
+          15,
+          -45
+        ],
+        "name": "The Measured Fleet cutter",
+        "hp": 3,
+        "cadence": 3.55,
+        "label": "Line up a broadside. The cutter must be off your left or right rail, not ahead."
+      },
+      "monster": {
+        "at": [
+          -8,
+          -72
+        ],
+        "name": "Brine Ravel",
+        "hp": 3,
+        "cadence": 4.0,
+        "label": "Wait for the pale wake to surface. The shots can’t reach it under the water."
+      },
+      "treasure": {
+        "at": [
+          4.8,
+          -7.0
+        ],
+        "label": "From Iven’s far step, head east to the tall pale stone. Take two more steps toward the water. Dig where the long shadow points."
+      },
+      "tutorial": [
+        "Drag the stick toward the gold marker. The action lights up in reach.",
+        "Read the target and cost, then choose whether to roll. You’ll see both dice.",
+        "Move into blade reach. Use the PARRY NOW cue, or dodge before the blow reaches you.",
+        "Once aboard, Nearwater is off the bow. Push up to sail; steer left or right.",
+        "Approach the harbour shown under HEADING. Dock lights up within four metres."
+      ],
+      "name": "Nearwater",
+      "notices": {
+        "fleet_block": "The Measured Fleet is blocking the fairway.",
+        "wake_block": "The pale wake is blocking the Pennies.",
+        "fleet_win": "The cutter withdraws. Its drifting crate holds a real hull brace.",
+        "wake_win": "Brine Ravel sinks beneath the wash. The Pennies are clear.",
+        "treasure_found": "A copper purse and a salt-stained ledger. Iven reads the names aloud.",
+        "return_deck": "Back to the Oar Tax"
+      }
+    }
   }
 }

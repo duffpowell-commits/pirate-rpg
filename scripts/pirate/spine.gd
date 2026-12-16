@@ -4,6 +4,7 @@ const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/pirate/voyage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
+const Nearwater = preload("res://scripts/pirate/nearwater.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SAVE_PATH := "user://pirate_voyage_v1.json"
 const PHASE_BUTTON := {"brief":"Speak to the keeper","challenge":"Accept the quay duel","charter":"Claim the charter","cast_off":"Board your ship","answer":"Answer the Fleet","ending":"Read the credits"}
@@ -32,6 +33,7 @@ var allocation: Array[int] = [0,0,0,0,0,0]
 var origin := 0
 var role := 0
 var showing_dice := false
+var leaving_for_sea := false
 var parry_button: Button
 var dodge_button: Button
 var trick_button: Button
@@ -288,6 +290,7 @@ func _allocated() -> int:
 
 func _launch() -> void:
 	if voyage.create(origin,role,allocation,randi()):
+		Nearwater.wipe_new_voyage()
 		_arm_hero()
 		_save()
 		_hud()
@@ -319,6 +322,11 @@ func _hud() -> void:
 	leave.position = Vector2(1106,22)
 	leave.size = Vector2(142,60)
 	overlay.add_child(leave)
+	if scene_kind == "deck":
+		var coast := UI.button("SAIL NEARWATER",_sail,65)
+		coast.position = Vector2(970,528)
+		coast.size = Vector2(278,68)
+		overlay.add_child(coast)
 	stick = Stick.new()
 	stick.position = Vector2(25,510)
 	stick.size = Vector2(175,175)
@@ -643,12 +651,20 @@ func _save() -> void:
 	var f := SaveFile.new()
 	f.path = SAVE_PATH
 	var snapshot: Dictionary = voyage.snapshot()
+	snapshot["active_scene"] = "nearwater" if leaving_for_sea else "spine"
 	if is_instance_valid(hero):
 		snapshot["world_position"] = [hero.position.x,hero.position.z]
 	if is_instance_valid(actor):
 		snapshot["opponent_position"] = [actor.position.x,actor.position.z]
 	f.write(snapshot)
 	f.free()
+
+
+func _sail() -> void:
+	leaving_for_sea=true
+	_save()
+	get_tree().root.set_meta("nearwater_role",voyage.class_choice)
+	get_node("/root/Loader").go("res://scenes/pirate/nearwater.tscn")
 
 
 func _leave() -> void:

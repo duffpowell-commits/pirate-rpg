@@ -13,7 +13,7 @@ run() {
 		-- --shots="$shots" "$1" >"$LOG" 2>&1; then
 		cat "$LOG"; rm -f "$LOG"; return 1
 	fi
-	grep -E "^PIRATE DRAWN" "$LOG" || { cat "$LOG"; rm -f "$LOG"; return 1; }
+	grep -E "^PIRATE (DRAWN|STARTER COACH)" "$LOG" || { cat "$LOG"; rm -f "$LOG"; return 1; }
 	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
 		cat "$LOG"; rm -f "$LOG"; return 1
 	fi
@@ -34,3 +34,18 @@ if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != thi
 fi
 grep -E '^PIRATE (CLASS DRAWN|SEVEN CLASSES DRAWN)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
 rm -f "$LOG"
+
+# Draw both ocean encounters and all four ports; then re-open the region in a fresh process.
+for voyage_arg in --region-new --region-resume; do
+	LOG=$(mktemp)
+	if ! XDG_DATA_HOME="$data" timeout 270 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
+		--rendering-driver opengl3 --resolution 1280x720 --script tests/pirate_drawn_region.gd \
+		-- --shots="$shots" "$voyage_arg" >"$LOG" 2>&1; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
+		cat "$LOG"; rm -f "$LOG"; exit 1
+	fi
+	grep -E '^PIRATE NEARWATER (DRAWN|COLD)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
+	rm -f "$LOG"
+done

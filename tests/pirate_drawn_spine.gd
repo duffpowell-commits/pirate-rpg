@@ -105,8 +105,16 @@ func run() -> void:
 	if not await click("SIGN AND WALK"): quit(1); return
 	await frames(12)
 	await shot("m1_port")
-	await walk_forward(69)
+	var saw_coach := false
+	for note in root.find_children("*","Label",true,false):
+		if note.is_visible_in_tree() and note.text.contains("Drag the stick toward the gold marker"):
+			saw_coach = true
+	if not saw_coach: bad("movement hint must be visible without the bot's help")
+	for lesson in 12:
+		if not buttons("Speak to the keeper").is_empty(): break
+		await walk_forward(9)
 	if not await click("Speak to the keeper"): quit(1); return
+	print("PIRATE STARTER COACH PASS: visible stick hint and live interaction enable")
 	if not await click("TITLE"): quit(1); return
 	if not await click("CONTINUE VOYAGE"): quit(1); return
 	if not await click("VIEW THE CHECK"): quit(1); return

@@ -9,6 +9,7 @@ var data: Dictionary = Art.catalog().get("voyage", {})
 var step := "unstarted"
 var bounty := 0
 var coin := 8
+var nearwater_silver := 0
 var origins_choice := 0
 var class_choice := 0
 var stats: Array[int] = [0,0,0,0,0,0]
@@ -46,6 +47,7 @@ func create(origin: int, role: int, points: Array, voyage_seed: int) -> bool:
 	for i in ORIGIN_STATS:
 		stats[i] = int(data["origins"][origin]["stats"][i]) + int(points[i])
 	coin = 8
+	nearwater_silver = 0
 	bounty = 0
 	vigour = 6
 	rival_vigour = 0
@@ -275,7 +277,7 @@ func use_trick(index: int) -> Dictionary:
 
 func snapshot() -> Dictionary:
 	return {
-		"pirate":SAVE_VERSION,"step":step,"bounty":bounty,"coin":coin,"origin":origins_choice,"class":class_choice,
+		"pirate":SAVE_VERSION,"step":step,"bounty":bounty,"coin":coin,"nearwater_silver":nearwater_silver,"origin":origins_choice,"class":class_choice,
 		"stats":stats.duplicate(),"vigour":vigour,"rival":rival_vigour,"swing_ms":roundi(swing_wait * 1000),
 		"danger_ms":roundi(danger_clock * 1000),"roll":last_roll.duplicate(true),"rng":str(rng.state),
 		"check_kind":check_kind,"guest":guest,"enemy":enemy,"exchange":exchange,"riposte":riposte,
@@ -304,6 +306,7 @@ func restore(raw: Variant) -> bool:
 		stats[i] = int(points[i])
 	bounty = int(raw.get("bounty",0))
 	coin = int(raw.get("coin",0))
+	nearwater_silver = int(raw.get("nearwater_silver",0))
 	vigour = int(raw.get("vigour",6))
 	rival_vigour = int(raw.get("rival",0))
 	swing_wait = int(raw.get("swing_ms",0)) / 1000.0
