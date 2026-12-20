@@ -1,0 +1,10 @@
+License source note — Quaternius Pirate Kit
+Downloaded Dec 18, 2026 from the pack's official page:
+https://quaternius.com/packs/piratekit.html
+
+No license or readme file ships inside the download itself (the site's
+download delivers a Google Drive folder of model files only).
+
+License evidence is page-side: the pack page's License field reads "CC0"
+and links to https://creativecommons.org/publicdomain/zero/1.0/
+(verified in the page source on Dec 18, 2026).

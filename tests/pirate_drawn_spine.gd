@@ -93,7 +93,7 @@ func run() -> void:
 	change_scene_to_file("res://scenes/title.tscn")
 	await frames(14)
 	if "--resume-proof" in OS.get_cmdline_user_args():
-		if not await click("CONTINUE VOYAGE"): quit(1); return
+		if not await click("CONTINUE"): quit(1); return
 		await frames(8)
 		await _reach_credits()
 		return
@@ -116,7 +116,7 @@ func run() -> void:
 	if not await click("Speak to the keeper"): quit(1); return
 	print("PIRATE STARTER COACH PASS: visible stick hint and live interaction enable")
 	if not await click("TITLE"): quit(1); return
-	if not await click("CONTINUE VOYAGE"): quit(1); return
+	if not await click("CONTINUE"): quit(1); return
 	if not await click("VIEW THE CHECK"): quit(1); return
 	if not await click("Talk ·"): quit(1); return
 	await shot("m1_odds")

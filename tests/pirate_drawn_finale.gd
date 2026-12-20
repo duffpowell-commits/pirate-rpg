@@ -40,7 +40,7 @@ func run() -> void:
 	file.free()
 	change_scene_to_file("res://scenes/title.tscn")
 	await frames(10)
-	if not await click("CONTINUE VOYAGE"): quit(1); return
+	if not await click("CONTINUE"): quit(1); return
 	await frames(12)
 	Options.apply(self,0 if lower else 1)
 	if not await click("READ THE LAST WATCH") or not await click("SAIL OUT TO THE LAST WATCH"): quit(1); return

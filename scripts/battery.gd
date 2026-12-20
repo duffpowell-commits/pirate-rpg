@@ -8,7 +8,7 @@ extends Node
 const SAVER_FPS := 30
 const BACKGROUND_FPS := 5
 var idle_secs := 45.0                   # the autoplay bot steers without input events, so it turns this off
-const MENU_SCENES := ["Boot", "Intro", "Title"]
+const MENU_SCENES := ["Boot", "Title"]
 
 var state := "play"                     # play / saver / background (the bot checks this)
 var _idle := 0.0

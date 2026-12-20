@@ -6,6 +6,20 @@ data=$(mktemp -d)
 trap 'rm -rf "$data"' EXIT
 mkdir -p "$shots"
 shots=$(cd "$shots" && pwd)
+# Fresh title-only save directory for both orientations; keep the campaign save untouched.
+for dimensions in 844x390 390x844; do
+	title_data=$(mktemp -d)
+	LOG=$(mktemp)
+	if ! XDG_DATA_HOME="$title_data" timeout 60 xvfb-run -a -s "-screen 0 1280x900x24" godot --path . \
+		--rendering-driver opengl3 --resolution "$dimensions" --script tests/salt_title_phone.gd \
+		-- --shots="$shots" >"$LOG" 2>&1; then
+		cat "$LOG"; rm -rf "$title_data"; rm -f "$LOG"; exit 1
+	fi
+	if grep -qE 'SCRIPT ERROR|TITLE PHONE FAIL' "$LOG" || ! grep -E '^TITLE PHONE PASS' "$LOG"; then
+		cat "$LOG"; rm -rf "$title_data"; rm -f "$LOG"; exit 1
+	fi
+	rm -rf "$title_data"; rm -f "$LOG"
+done
 run() {
 	LOG=$(mktemp)
 	if ! XDG_DATA_HOME="$data" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \

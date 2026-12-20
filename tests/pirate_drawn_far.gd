@@ -36,7 +36,7 @@ func run() -> void:
 
 	change_scene_to_file("res://scenes/title.tscn")
 	await frames(12)
-	if not await click("CONTINUE VOYAGE"): quit(1); return
+	if not await click("CONTINUE"): quit(1); return
 	await frames(9)
 	if not await click("CAST OFF"): quit(1); return
 	var target_port:int=4 if west else 8
