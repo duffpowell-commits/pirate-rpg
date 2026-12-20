@@ -26,3 +26,15 @@ Godot 4.8.stable.official.6b1d9928d. Import succeeded. New regression on origina
 ## Next gate
 
 Apply the binary-safe Git patch to a writable render-capable clone of the exact parent. Run `godot --headless --path . --import`, `tools/test.sh`, and `tools/autoplay.sh`. Inspect the actual `flow_title.png` and the 844×390 / 390×844 title stills under pirate-m1, confirm the masked edges, ship visibility, title readability, and the menu. Fix visual defects before review if needed. Then push the isolated branch only; open a private draft PR targeting the playable line. Report the remote exact head and CI artifacts to Torque and Duff; Claude cross-reviews exact head. No merge or publication until approved.
+
+---
+
+## Dec 19 visual revision — title ship from Quaternius
+
+Duff approved the exact painted sign, rejected the placeholder ship and mostly-hidden landscape backdrop, and requested a finished pack ship on the same private draft PR #2. Parent of this revision: GitHub `52aea2da4c29aa5cc17007257c91461a4e55ac83` (tree `b9293945ccc451d62613c9c6ef69fbcf4d96df98`). The original banner and cutout pixels are unchanged. Other gameplay, saves, settings, splash, brand, rules, build and publication pathways are unchanged.
+
+- Title-only Quaternius Pirate Kit Ship_Large (20,636 triangles), CC0 license note in `assets/title_ship/LICENSE-SOURCE-NOTE.txt`. Source glTF SHA-256 `7f4acd7490bbc3c1ceac9d6a5e0fa9006449884ca148fade96bba7e35eede2e1`. Runtime glTF changes only image reference to provided shared atlas, with all buffer/geometry/accessors unchanged. Atlas bytes SHA-256 `a538d23f834ab4233d871cb9688f98ff574fc31b00e4dd99b9b42750f577ede4`.
+- Custom timber/cloth finish in model space, one compressed colour atlas, warm directional key and cool rim, low amber sunset light, moving dusk sea with small glints, hull contact shading and haze. No mesh changes outside title. No new pack dependency in campaign.
+- Portrait: sign above a distinct full-width ship slot; menus below. Landscape: sign left, ship right, menus beneath. The live perspective camera's drift preserves the full imported AABB in its reserved frame, not just a guessed center point.
+- Headless new regression red on original (missing pack mesh, missing projection proof), then green. Added drawn test proving projected ship bounds do not overlap the approved sign or any menu target. Local headless geometry probe at logical equivalents of 844×390, 390×844 and 1280×720 showed full ship bounds in intended slots. Actual artwork still requires hosted real-render evidence and Duff's inspection. No visual PASS claimed locally.
+- Same private CI route explicitly authorized by Torque; no merge/publication. Fresh Claude independent cross-review and Duff visual call required on new exact head. The original first-pass result above is historical.

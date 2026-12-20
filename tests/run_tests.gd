@@ -962,6 +962,14 @@ func test_salt_title_opening() -> void:
 	var diorama := title.find_child("Diorama", true, false)
 	check(diorama is SubViewportContainer, "live diorama retained")
 	if diorama != null:
+		var ship := diorama.find_child("TitleShip", true, false)
+		check(ship is Node3D, "title has the imported pack ship, not placeholder blocks")
+		if ship is Node3D:
+			var meshes := ship.find_children("*", "MeshInstance3D", true, false)
+			check(meshes.size() > 0 and meshes[0].mesh is ArrayMesh, "title uses a real imported mesh")
+			if not meshes.is_empty():
+				check(meshes[0].material_override is ShaderMaterial, "ship has custom finish material")
+		check(diorama.has_method("ship_screen_bounds"), "ship has projected composition proof")
 		var first: Vector3 = diorama.camera.position
 		await create_timer(0.1).timeout
 		check(diorama.camera.position.distance_to(first) > 0.001, "live camera drift")
@@ -971,6 +979,8 @@ func test_salt_title_opening() -> void:
 		for button in title.find_children("*", "Button", true, false):
 			if button.text == "REPORT A BUG": report = true
 		check(report, "bug report remains reachable through Settings")
+		# Let the 50ms click finish before the test process tears down audio.
+		await create_timer(0.15).timeout
 	title.queue_free()
 	await process_frame
 	var save := preload("res://scripts/save_game.gd").new()

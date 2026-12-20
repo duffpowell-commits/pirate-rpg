@@ -11,6 +11,7 @@ const FOX = preload("res://branding/studio_logo.webp")
 
 var _ver_taps := 0
 var _banner: Node2D
+var _diorama: Control
 var _menu: BoxContainer
 var _mark: TextureRect
 var _version: Label
@@ -20,9 +21,9 @@ func _ready() -> void:
 	get_node("/root/Settings").changed.connect(_on_setting)
 	get_node("/root/Audio").stop_music()
 	theme = UI.theme()
-	var picture := Art.preview()
-	add_child(picture)
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_diorama = Art.preview()
+	add_child(_diorama)
+	_diorama.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_banner = Node2D.new()
 	_banner.name = "Banner"
 	add_child(_banner)
@@ -112,16 +113,18 @@ func _style_plank(button: Button, font: int) -> void:
 				button.draw_circle(Vector2(x, button.size.y * 0.5), 4.0, Color("ba8a4b") if not button.disabled else Color("776354")))
 
 func _layout() -> void:
+	if size.x < 1.0 or size.y < 1.0: return
 	var portrait := size.x < size.y
 	var pixel_scale := maxf(0.1, get_viewport().get_final_transform().get_scale().x)
 	var button_height := maxf(100, ceilf(48.0 / pixel_scale))
 	var font := maxi(30, ceili(16.0 / pixel_scale))
 	var gap := maxf(16, ceilf(8.0 / pixel_scale))
-	var sign_width := minf(size.x * (0.87 if portrait else 0.65), size.y * 1.07)
+	var sign_width := minf(size.x * (0.87 if portrait else 0.42), size.y * 1.07)
 	var sign_scale := sign_width / 834.0
-	var sign_top := size.y * (0.10 if portrait else 0.14)
+	var sign_top := size.y * 0.10 if portrait else minf(size.y * 0.22, 195.0 * sign_scale)
+	var sign_center := size.x * (0.50 if portrait else 0.255)
 	_banner.scale = Vector2.ONE * sign_scale
-	_banner.position = Vector2(size.x * 0.5 - 672.0 * sign_scale, sign_top - 195.0 * sign_scale)
+	_banner.position = Vector2(sign_center - 672.0 * sign_scale, sign_top - 195.0 * sign_scale)
 	_menu.vertical = portrait
 	_menu.add_theme_constant_override("separation", int(gap))
 	for button in _buttons:
@@ -129,8 +132,14 @@ func _layout() -> void:
 		button.custom_minimum_size = Vector2(0, button_height)
 	var menu_width := size.x * (0.80 if portrait else 0.70)
 	var menu_height := button_height * 3 + gap * 2 if portrait else button_height
-	_menu.position = Vector2((size.x - menu_width) / 2, size.y * 0.61 if portrait else size.y - menu_height - size.y * 0.055)
+	_menu.position = Vector2((size.x - menu_width) / 2, size.y - menu_height - size.y * 0.055)
 	_menu.size = Vector2(menu_width, menu_height)
+	# The approved sign pixels and cutout are untouched. Reserve a distinct
+	# 3D hero-ship slot, then let the actual camera projection fit the asset.
+	var ship_top := (sign_top + 386.0 * sign_scale) / size.y + 0.018 if portrait else 0.045
+	var ship_bottom := _menu.position.y / size.y - 0.022
+	var ship_left := 0.025 if portrait else (sign_center + sign_width * 0.5) / size.x + 0.018
+	_diorama.set_ship_frame(Rect2(ship_left, ship_top, 0.977 - ship_left, maxf(0.12, ship_bottom - ship_top)))
 	var mark_width := maxf(140, 54.0 / pixel_scale)
 	_mark.position = Vector2(16, 16)
 	_mark.size = Vector2(mark_width, mark_width * 0.60)
