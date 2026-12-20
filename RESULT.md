@@ -38,3 +38,14 @@ Duff approved the exact painted sign, rejected the placeholder ship and mostly-h
 - Portrait: sign above a distinct full-width ship slot; menus below. Landscape: sign left, ship right, menus beneath. The live perspective camera's drift preserves the full imported AABB in its reserved frame, not just a guessed center point.
 - Headless new regression red on original (missing pack mesh, missing projection proof), then green. Added drawn test proving projected ship bounds do not overlap the approved sign or any menu target. Local headless geometry probe at logical equivalents of 844×390, 390×844 and 1280×720 showed full ship bounds in intended slots. Actual artwork still requires hosted real-render evidence and Duff's inspection. No visual PASS claimed locally.
 - Same private CI route explicitly authorized by Torque; no merge/publication. Fresh Claude independent cross-review and Duff visual call required on new exact head. The original first-pass result above is historical.
+
+---
+
+## Dec 19/20 — Duff's material-only weathering pass
+
+Scope from Torque: ship weathering only, after reviewed render candidate GitHub `362ddbf1680c9b34706fdbd2fb6aaaded6ae9cc3` (tree `04602439dcb3e43923e0462af907f4e011165855`). Approved sign, ship geometry and atlas, framing, camera drift, dusk lights, water/sky, menu, campaign and rule/publish files remain byte-for-byte unchanged from that parent. No asset replacement or new dependency. This revision changes only `assets/title_ship/ship_finish.gdshader` and this report.
+
+- Remap the four Quaternius timber swatches to distinct muted brown/driftwood values for the existing amber key. Directional irregular grain, dark fibres, broad salt staining and lower-hull wear, with matte specular response. Remap original red and white swatches to faded brick-red and warm worn canvas; preserve stripe positions and silhouette, with uneven sun fading, mottling, weave and a matte cloth finish. Muted rope/fittings. No geometry, camera or water changes.
+- Verified all 20,636 glTF triangles are confined to one atlas swatch; specific cloth and four timber swatches resolve from original UVs. Original banner remains SHA-256 `32f10d87c141e94e155ff23845d207e31a67bccf51975a501d39379d873dec59`; mesh and atlas unchanged.
+- Godot 4.8-stable: import succeeded; local `tools/test.sh` SCRIPTS OK / ALL PASS (40) / TESTS PASS. Headless tests validate existing phone/layout/campaign regressions but do not establish shader appearance. Hosted drawn checks and actual new stills will establish shader compile/runtime and composition; Duff decides visual quality, Claude independently reviews the exact head.
+- Same private draft PR #2, no merge/publication or protected-rule edits. Earlier stills and cross-review are historical.
