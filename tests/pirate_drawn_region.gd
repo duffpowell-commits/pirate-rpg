@@ -107,7 +107,7 @@ func run() -> void:
 	if "--region-resume" in OS.get_cmdline_user_args():
 		change_scene_to_file("res://scenes/title.tscn")
 		await frames(14)
-		if not await click("CONTINUE VOYAGE"): quit(1); return
+		if not await click("CONTINUE"): quit(1); return
 		if not await click("COMPLETE THE FIRST REGION"): quit(1); return
 		if not await click("BACK TO THE OAR TAX"): quit(1); return
 		if not await click("SAIL NEARWATER"): quit(1); return

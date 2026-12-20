@@ -1,5 +1,5 @@
 extends Control
-## Boot: a short splash, then the intro (first launch only) or the title.
+## Boot: the studio splash, then the title on every launch.
 
 const Quality = preload("res://scripts/quality.gd")
 
@@ -11,5 +11,4 @@ func _ready() -> void:
 		Quality.restore(get_tree())
 	if not $StudioSplash.finished:
 		await $StudioSplash.dismissed
-	var seen: bool = get_node("/root/Settings").get_value("intro_seen")
-	get_node("/root/Loader").go("res://scenes/title.tscn" if seen else "res://scenes/intro.tscn")
+	get_node("/root/Loader").go("res://scenes/title.tscn")

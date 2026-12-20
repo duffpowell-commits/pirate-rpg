@@ -9,7 +9,7 @@ func run() -> void:
 	if "--ship-cold" in OS.get_cmdline_user_args():
 		change_scene_to_file("res://scenes/title.tscn")
 		await frames(12)
-		if not await click("CONTINUE VOYAGE"): quit(1); return
+		if not await click("CONTINUE"): quit(1); return
 		await frames(8)
 		if text_start("Bilge deck").is_empty(): bad("cold start returns to the same physical room")
 		var snapshot:=StateFile.new()
@@ -57,7 +57,7 @@ func run() -> void:
 
 	change_scene_to_file("res://scenes/title.tscn")
 	await frames(12)
-	if not await click("CONTINUE VOYAGE"): quit(1); return
+	if not await click("CONTINUE"): quit(1); return
 	await frames(9)
 	await shot("m4_live_courier")
 	for shot_n in 3:

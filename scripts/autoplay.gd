@@ -38,19 +38,13 @@ func _run() -> void:
 	await _wait_scene("Boot")
 	# Disable the timer in this run so only the tap can dismiss the card.
 	get_tree().current_scene.get_node("StudioSplash/DisplayTimer").stop()
+	var splash_ready_ms := Time.get_ticks_msec()
 	await _shot("studio_splash")
+	var skip_ms := Time.get_ticks_msec()
 	await _click("Skip splash")
 	_check(_find("Skip splash") == null, "STUDIO SPLASH PASS (Skip splash dismisses the publisher card)")
-	await _wait_scene("Intro")
-	var intro_ms := Time.get_ticks_msec()
-	await _frames(10)
-	_shot("intro")
-	var skip_ms := Time.get_ticks_msec()
-	await _click("SKIP")
 	await _wait_scene("Title")
-	# Game start -> intro on screen, plus SKIP -> title. Driver start-up (10 s of ALSA/llvmpipe on a CI
-	# box, not a phone) and the bot's own frames and screenshot don't count.
-	var boot_ms := (intro_ms - _start_ms) + (Time.get_ticks_msec() - skip_ms)
+	var boot_ms := (splash_ready_ms - _start_ms) + (Time.get_ticks_msec() - skip_ms)
 	_check(boot_ms < 10000, "BOOT PASS (title ready %.1f s after game start)" % (boot_ms / 1000.0))
 	# Quality tier: picked on first launch and saved; LOW really lowers; then HIGH for the checks below.
 	var Q = preload("res://scripts/quality.gd")
@@ -64,7 +58,13 @@ func _run() -> void:
 		"TIER PASS (first launch picked %s, test frame %.1f ms; LOW and HIGH apply)" % [Q.NAMES[maxi(picked, 0)], Q.last_ms])
 	await _frames(10)
 	_shot("title")
-	_check(_find("CONTINUE") == null, "TITLE PASS (no save yet)")
+	var title := get_tree().current_scene
+	var resume := title.find_child("Continue", true, false) as Button
+	_check(resume != null and resume.disabled and _find("CONTINUE") == null, "TITLE PASS (no save yet, Continue visible but disabled)")
+	var diorama: Node = title.get_node("Diorama")
+	var first: Vector3 = diorama.camera.position
+	await _frames(12)
+	_check(diorama.camera.position.distance_to(first) > 0.001, "TITLE DRIFT PASS (live 3D camera moves)")
 	await _click("SETTINGS")
 	await _click("CREDITS")
 	_check(_has_label("Published by 3 Eyed Fox Studios"), "PUBLISHER CREDITS PASS")
@@ -191,12 +191,14 @@ func _run() -> void:
 	_check(_find("CONTINUE") == null, "FLOW PASS (back at title, no stale CONTINUE)")
 
 	# Bug report sheet carries the build line.
+	await _click("SETTINGS")
 	await _click("REPORT A BUG")
 	await _frames(10)
 	_shot("bug_report")
 	var txt: String = preload("res://scripts/bug_report.gd").report_text("test", get_tree())
 	_check("build:" in txt and "device:" in txt, "BUGREPORT PASS")
 	await _click("CLOSE")
+	await _click("DONE")
 
 	# Debug menu (dev builds): 5 taps on the version number.
 	for i in 5:

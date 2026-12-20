@@ -942,3 +942,46 @@ func test_pirate_m7_active_data_slots_can_swap_each_type() -> void:
 	check(Art.line("pirate_last_word")=="Local presentation swap proof.","published line read through its data slot")
 	c.clear()
 	c.merge(original,true)
+
+func test_salt_title_opening() -> void:
+	check(not FileAccess.file_exists("res://scenes/intro.tscn"), "obsolete intro card removed")
+	var boot := FileAccess.get_file_as_string("res://scripts/boot.gd")
+	check("scenes/title.tscn" in boot and not "scenes/intro.tscn" in boot, "boot routes directly to title")
+	var voyage = preload("res://scripts/pirate/spine.gd")
+	voyage.clear_save()
+	var title := load("res://scenes/title.tscn").instantiate() as Control
+	root.add_child(title)
+	await process_frame
+	for label in ["NewGame", "Continue", "Settings"]:
+		check(title.find_child(label, true, false) is Button, "title plank " + label)
+	var menu := title.find_child("PlankMenu", true, false)
+	check(menu != null and menu.get_child_count() == 3, "exactly three title planks")
+	var resume := title.find_child("Continue", true, false) as Button
+	check(resume != null and resume.disabled, "continue disabled without a voyage")
+	check(title.find_child("Banner", true, false) != null, "approved banner overlay present")
+	var diorama := title.find_child("Diorama", true, false)
+	check(diorama is SubViewportContainer, "live diorama retained")
+	if diorama != null:
+		var first: Vector3 = diorama.camera.position
+		await create_timer(0.1).timeout
+		check(diorama.camera.position.distance_to(first) > 0.001, "live camera drift")
+	if menu != null:
+		(menu.get_node("Settings") as Button).pressed.emit()
+		var report := false
+		for button in title.find_children("*", "Button", true, false):
+			if button.text == "REPORT A BUG": report = true
+		check(report, "bug report remains reachable through Settings")
+	title.queue_free()
+	await process_frame
+	var save := preload("res://scripts/save_game.gd").new()
+	save.path = voyage.SAVE_PATH
+	save.write({"class": 1, "origin": 2, "active_scene": "nearwater"})
+	save.free()
+	title = load("res://scenes/title.tscn").instantiate() as Control
+	root.add_child(title)
+	await process_frame
+	resume = title.find_child("Continue", true, false) as Button
+	check(resume != null and not resume.disabled, "continue enabled for persisted voyage")
+	title.queue_free()
+	await process_frame
+	voyage.clear_save()

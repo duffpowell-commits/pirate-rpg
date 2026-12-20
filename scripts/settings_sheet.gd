@@ -3,6 +3,7 @@ extends RefCounted
 ## Changing text size or high contrast rebuilds the sheet so the new look shows at once.
 
 const UI = preload("res://scripts/ui.gd")
+const BugReport = preload("res://scripts/bug_report.gd")
 const Quality = preload("res://scripts/quality.gd")
 const StudioSplash = preload("res://branding/studio_splash.gd")
 
@@ -12,7 +13,7 @@ static func open(parent: Node) -> VBoxContainer:
 	var box := UI.sheet(parent, 500)
 	box.add_child(UI.label("SETTINGS", 28, UI.ACCENT))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - 245, 270, 600))
+	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - (335 if parent.name == "Title" else 245), 270, 600))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	var col := VBoxContainer.new()
@@ -48,6 +49,8 @@ static func open(parent: Node) -> VBoxContainer:
 	_toggle(col, s, "SHARE ANONYMOUS STATS", "share_stats")
 	col.add_child(UI.button("CONTROLS", func(): open_controls(parent)))
 	col.add_child(UI.button("CREDITS", func(): _open_credits(parent)))
+	if parent.name == "Title":
+		box.add_child(UI.button("REPORT A BUG", func(): BugReport.open(parent)))
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
 	return box
 
