@@ -1704,7 +1704,8 @@ func test_salt_back_at_a_crippled_ship_pauses() -> void:
 	keep(SEA_SAVE, {})
 
 
-## Pause each kind of play, then press everything under the card, by finger and by its own handler.
+## Pause each kind of play, then open an ordinary card over it, and each time press everything
+## underneath: by finger, by each button's own signal (which no shade can stop), and by each handler.
 func test_salt_paused_means_paused() -> void:
 	var duel: RefCounted = duel_with("watcher", 0)
 	duel._open_rival(5.0)
@@ -1749,39 +1750,64 @@ func test_salt_paused_means_paused() -> void:
 	deck.boarding = true
 	deck.board_state = {"state": duel.snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
 	var sea_acts := ["_fire:port", "_dock", "_cast", "_land", "_room_fit", "_room_leave", "_board_parry", "_board_evade", "_board_cut", "_board_tricks",
-		"_jobs", "_shipyard", "_world_chart", "_crew_book", "_log", "_deck", "_show_shore_check", "_show_signature"]
-	var watch_acts := ["_objective", "_parry", "_dodge", "_strike", "_tricks"]
+		"_jobs", "_shipyard", "_world_chart", "_crew_button", "_log", "_deck_button", "_show_shore_check", "_show_signature"]
+	var watch_acts := ["_objective", "_parry", "_dodge", "_strike", "_tricks", "_help"]
+	var quay_acts := ["_interact", "_sail", "_chart", "_poster", "_title_button", "_check_button"]
+	var asking := Sword.new()
+	asking.create(0, 0, [1, 1, 1, 0, 0, 0], 12)
+	asking.act("brief")
+	var on_deck := Sword.new()
+	on_deck.create(0, 0, [1, 1, 1, 0, 0, 0], 12)
+	on_deck.step = "answer"
 	var views := [["finale", WATCH_SAVE, fighting, watch_acts], ["finale", WATCH_SAVE, walking, watch_acts],
-		["spine", VOYAGE_SAVE, duel.snapshot(), ["_swing", "_parry", "_dodge", "_tricks", "_interact", "_sail"]]]
-	for sea in [battle, mouth, ashore, leaving, fitting, deck]: views.append(["nearwater", SEA_SAVE, sea.snapshot(), sea_acts])
+		["spine", VOYAGE_SAVE, duel.snapshot(), ["_swing", "_parry", "_dodge", "_tricks"] + quay_acts],
+		["spine", VOYAGE_SAVE, asking.snapshot(), quay_acts], ["spine", VOYAGE_SAVE, on_deck.snapshot(), quay_acts]]
+	var cursed := Waters.new()
+	cursed.open(0)
+	cursed.accept_contract("ebb_thread")
+	cursed.boat = cursed.cleanse_point()
+	for sea in [battle, mouth, ashore, leaving, fitting, deck, cursed]: views.append(["nearwater", SEA_SAVE, sea.snapshot(), sea_acts])
+	var looked := 0
 	for view in views:
-		keep(VOYAGE_SAVE, duel.snapshot())
-		keep(view[1], view[2])
-		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
-		play._physics_process(1.0 / 60.0)
-		play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-		for i in 3: await process_frame
-		var where: String = view[0] + (" " + str(view[2].get("battle", "")) + str(view[2].get("stage", "")))
-		var resume := shown_button(play, "RESUME")
-		check(resume != null, where + " pauses on Back")
-		var rules: RefCounted = play.get("story") if play.get("story") != null else (play.get("logbook") if play.get("logbook") != null else play.voyage)
-		var state := JSON.stringify(rules.snapshot())
-		var blade: String = JSON.stringify(play.board.snapshot()) if view[0] == "nearwater" else ""
-		var file := kept(view[1])
-		var spots: Array[Vector2] = []
-		for b in shown_buttons(play):
-			if not b.text in ["RESUME", "SAVE AND TITLE"]: spots.append(b.get_global_rect().get_center())
-		check(spots.size() > 0, where + " still has its controls on screen")
-		for spot in spots: await finger(spot)
-		for act in view[3]:
-			var parts: PackedStringArray = act.split(":")
-			if parts.size() > 1: play.call(parts[0], parts[1])
-			else: play.call(parts[0])
-		for tick in 60: play._physics_process(1.0 / 60.0)
-		check(JSON.stringify(rules.snapshot()) == state, where + ": a paused press changed the game")
-		if view[0] == "nearwater": check(JSON.stringify(play.board.snapshot()) == blade, where + ": a paused press changed the deck fight")
-		check(same_save(view[1], file), where + ": a paused press changed the save")
-		check(shown_button(play, "RESUME") != null and not root.get_node("Loader").busy(), where + " is still paused")
-		root.get_node("Loader")._path = ""
-		await leave_window(play)
+		for over in ["pause", "card"]:
+			if over == "card" and view[2].get("stage", "") == "objectives": continue   # no other card opens there
+			keep(VOYAGE_SAVE, duel.snapshot())
+			keep(view[1], view[2])
+			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+			play._physics_process(1.0 / 60.0)
+			var there := shown_buttons(play)
+			if over == "pause": play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			elif view[0] == "spine": play._chart()
+			elif view[0] == "finale": play._tricks()
+			else: play._modal("A CARD", "Something to read.")
+			for i in 3: await process_frame
+			var where: String = "%s %s%s%s, %s up" % [view[0], view[2].get("step", ""), view[2].get("battle", ""), view[2].get("stage", ""), over]
+			var slot := "scroll_menu" if view[0] == "spine" else "panel"
+			var modal: Control = play.get(slot)
+			check(is_instance_valid(modal) and modal.is_visible_in_tree(), where + ": there is a card")
+			if over == "pause": check(shown_button(play, "RESUME") != null, where + " pauses on Back")
+			var rules: RefCounted = play.get("story") if play.get("story") != null else (play.get("logbook") if play.get("logbook") != null else play.voyage)
+			var state := JSON.stringify(rules.snapshot())
+			var blade: String = JSON.stringify(play.board.snapshot()) if view[0] == "nearwater" else ""
+			var file := kept(view[1])
+			there = there.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion() and not modal.is_ancestor_of(b))
+			check(there.size() > 0, where + " still has its controls on screen")
+			for b in there: await finger(b.get_global_rect().get_center())
+			for b in there:
+				if is_instance_valid(b): b.pressed.emit()
+			for act in view[3]:
+				var parts: PackedStringArray = act.split(":")
+				check(play.has_method(parts[0]), "%s has a handler called %s" % [view[0], parts[0]])
+				if parts.size() > 1: play.call(parts[0], parts[1])
+				else: play.call(parts[0])
+			for tick in 60: play._physics_process(1.0 / 60.0)
+			check(JSON.stringify(rules.snapshot()) == state, where + ": a press underneath changed the game")
+			if view[0] == "nearwater": check(JSON.stringify(play.board.snapshot()) == blade, where + ": a press underneath changed the deck fight")
+			check(same_save(view[1], file), where + ": a press underneath changed the save")
+			check(is_instance_valid(modal) and play.get(slot) == modal and not modal.is_queued_for_deletion(), where + ": the same card is still up")
+			check(not root.get_node("Loader").busy() and play.is_inside_tree(), where + ": nobody left the scene")
+			root.get_node("Loader")._path = ""
+			looked += 1
+			await leave_window(play)
+	check(looked == views.size() * 2 - 1, "every view was tried under both: %d" % looked)
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})

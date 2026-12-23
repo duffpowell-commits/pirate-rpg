@@ -310,7 +310,7 @@ func _hud() -> void:
 	words.add_child(clue)
 	overlay.pin(UI.button("CHART",_chart,60),Vector2(779,22),Vector2(140,60))
 	overlay.pin(UI.button("WANTED",_poster,60),Vector2(934,22),Vector2(158,60))
-	overlay.pin(UI.button("TITLE",_leave,60),Vector2(1106,22),Vector2(142,60))
+	overlay.pin(UI.button("TITLE",_title_button,60),Vector2(1106,22),Vector2(142,60))
 	if scene_kind == "deck":
 		overlay.pin(UI.button("SAIL NEARWATER",_sail,65),Vector2(970,528),Vector2(278,68))
 	stick = Stick.new()
@@ -323,7 +323,7 @@ func _hud() -> void:
 		for pair in [[parry_button,Vector2(971,536)],[dodge_button,Vector2(1111,536)],[trick_button,Vector2(1111,463)]]:
 			overlay.pin(pair[0],pair[1],Vector2(134,64))
 	elif voyage.step == "check":
-		action = UI.button("VIEW THE CHECK",_dice,70)
+		action = UI.button("VIEW THE CHECK",_check_button,70)
 	else:
 		action = UI.button(_shore_button(),_interact,70)
 	overlay.pin(action,Vector2(971,609),Vector2(275,75))
@@ -410,6 +410,15 @@ func _shore_button() -> String:
 ## A card is up (the pause card too): nothing under it may act, however it was pressed.
 func _held() -> bool:
 	return scroll_menu != null or showing_dice
+
+
+## On-screen buttons whose action a card also offers. The button waits for the card; the card doesn't.
+func _title_button() -> void:
+	if not _held(): _leave()
+
+
+func _check_button() -> void:
+	if not _held(): _dice()
 
 
 func _interact() -> void:
@@ -593,7 +602,7 @@ func _show_dice() -> void:
 
 
 func _chart() -> void:
-	if showing_dice: return
+	if _held(): return
 	var chart := _dialog("Chart",Vector2(1000,620))
 	chart.add_child(_wrap("%s  ·  SEA CHART" % _line("sea"),34,"#edc589"))
 	chart.add_child(_wrap("◆ Landed   ○ Uncharted in this milestone",20))
@@ -615,7 +624,7 @@ func _chart() -> void:
 
 
 func _poster() -> void:
-	if showing_dice: return
+	if _held(): return
 	var board := _dialog("Wanted",Vector2(668,486))
 	board.add_child(_wrap("WANTED",61,"#edc589"))
 	board.add_child(_wrap("Posted by %s" % _line("navy"),22))

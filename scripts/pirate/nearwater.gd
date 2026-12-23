@@ -226,13 +226,13 @@ func _hud() -> void:
 	signature_button=null
 	if not in_action:
 		button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
-		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck)
+		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck_button)
 		button("SHIPYARD",Vector2(1050,101),Vector2(200,62),_shipyard)
 		job_button=button("SEA JOBS",Vector2(1050,172),Vector2(200,62),_jobs)
 		var chart_control:=button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
 		chart_control.icon=Art.asset("icons","deck_chart_icon") as Texture2D
 		chart_control.expand_icon=true
-		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_book)
+		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_button)
 		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
 		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,452),Vector2(204,60),_show_signature)
 	else:
@@ -457,6 +457,15 @@ func _held() -> bool:
 	return pause or panel!=null
 
 
+## On-screen buttons whose action a card also offers. The button waits for the card; the card doesn't.
+func _deck_button() -> void:
+	if not _held(): _deck()
+
+
+func _crew_button() -> void:
+	if not _held(): _crew_book()
+
+
 func _dock() -> void:
 	if _held(): return
 	if logbook.arrive(_sea_destination()):
@@ -542,7 +551,7 @@ func _choice() -> void:
 
 
 func _log() -> void:
-	if pause: return
+	if _held(): return
 	var text: PackedStringArray=[]
 	for i in 4:
 		var p:Dictionary=logbook.port_data(i)
@@ -651,7 +660,7 @@ func _crew_word() -> bool:
 
 
 func _shipyard() -> void:
-	if pause: return
+	if _held(): return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
 	var sheet:=_wide("ABOARD YOUR SHIP","Ship purse: %d silver. Spend winnings aboard before you return them to shore." % logbook.ship_purse())
 	if not logbook.standing().is_empty(): sheet.add_child(label("They know your name here: prices are %s." % ("a silver kinder" if logbook.price(5)<5 else "a silver steeper"),20))
@@ -731,7 +740,7 @@ func _sync_job_mark() -> void:
 
 
 func _jobs() -> void:
-	if pause: return
+	if _held(): return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
 	if logbook.port<0 and job_button.text==str(logbook.data["rites"]["name"]):
 		if not logbook.knot_tide(): logbook.notice("Ease off the sail to knot the tide.")
@@ -745,6 +754,11 @@ func _jobs() -> void:
 		if not logbook.recover_hunt() and absf(logbook.speed)>1.4: logbook.notice("Let go of the sail and recover when stopped.")
 		_save()
 		return
+	_job_list()
+
+
+func _job_list() -> void:
+	if pause: return
 	var prompt: String="Pick one chart lead. The sea menu gives its bearing; the buoy is visible when you get close."
 	if not logbook.curse.is_empty(): prompt="Active curse: %s. The compass leads to the cure before other jobs." % logbook.data["contracts"][logbook.curse]["name"]
 	var sheet:=_wide("LEADS FROM THE WHARF",prompt)
@@ -779,7 +793,7 @@ func _job_details(id: String) -> void:
 			_close()
 			_save()
 			_update(),62))
-	sheet.add_child(UI.button("BACK TO LEADS",_jobs,55))
+	sheet.add_child(UI.button("BACK TO LEADS",_job_list,55))
 
 
 func _capture_card() -> void:
@@ -1000,7 +1014,7 @@ func _sync_coasts() -> void:
 
 
 func _world_chart() -> void:
-	if pause: return
+	if _held(): return
 	if logbook.battle!="" or logbook.capture!="": return
 	var note:=_wide("THE THREE WATERS","Follow actual harbor lights. Fast travel only from one visited mooring to another.")
 	note.add_child(Art.picture("textures","deck_chart_paper",Vector2(805,108)))
@@ -1073,7 +1087,7 @@ func _captain_stats() -> Array:
 
 
 func _show_shore_check() -> void:
-	if pause: return
+	if _held(): return
 	var facts:Dictionary=logbook.shore_facts(captain_sheet)
 	if facts.is_empty(): return
 	var d:Dictionary=logbook.port_data(logbook.port)
@@ -1125,7 +1139,7 @@ func _last_watch_note() -> void:
 
 
 func _show_signature() -> void:
-	if pause: return
+	if _held(): return
 	var shown:Dictionary=logbook.signature_facts(captain_sheet)
 	if shown.is_empty(): return
 	var readout:="%d / 36 · 2d6 + %d stat + %d mate, target %d. A miss costs %d silver and the chance." % [shown["pairs"],shown["bonus"],shown["crew"],shown["target"],shown["cost"]]

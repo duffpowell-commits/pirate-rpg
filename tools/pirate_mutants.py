@@ -42,6 +42,8 @@ BREAKS = [
     ("Back does nothing at a crippled ship", "test_salt_back_at_a_crippled_ship_pauses", S + "nearwater.gd", "func _pause_help() -> void:\n", 'func _pause_help() -> void:\n\tif logbook.capture!="" and not logbook.boarding: return\n'),
     ("CUT works while the finale is paused", "test_salt_paused_means_paused", S + "finale.gd", "func _strike() -> void:\n\tif _held(): return\n", "func _strike() -> void:\n"),
     ("guns fire while the sea is paused", "test_salt_paused_means_paused", S + "nearwater.gd", "func _fire(side:String) -> void:\n\tif _held(): return\n", "func _fire(side:String) -> void:\n"),
+    ("TITLE leaves from behind the pause card", "test_salt_paused_means_paused", S + "spine.gd", "\tif not _held(): _leave()\n", "\t_leave()\n"),
+    ("SEA JOBS works behind an open card", "test_salt_paused_means_paused", S + "nearwater.gd", "func _jobs() -> void:\n\tif _held(): return\n", "func _jobs() -> void:\n\tif pause: return\n"),
     ("the ending fits every size but HUGE", "test_salt_endings_reachable_at_every_text_size", S + "finale.gd", 'paper.foot.add_child(UI.button("SAVE AND TITLE"', '(sheet if int(get_node("/root/Settings").get_value("text_size"))==3 else paper.foot).add_child(UI.button("SAVE AND TITLE"'),
     ("big buttons cover their neighbours", "test_salt_controls_reach_the_edges_of_a_wide_phone", S + "safe_frame.gd", "right = other.position.x-8.0", "pass"),
     ("the frame keeps thrown-away buttons", "test_salt_controls_reach_the_edges_of_a_wide_phone", S + "safe_frame.gd", "return is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent() == self", "return true"),
