@@ -1715,6 +1715,74 @@ func test_salt_back_at_a_crippled_ship_pauses() -> void:
 	keep(SEA_SAVE, {})
 
 
+## The big warning and the caption bar come up mid-fight, so neither may lie over the words, a button
+## or the stick, at any text size.
+func test_salt_warnings_and_captions_cover_nothing() -> void:
+	var duel: RefCounted = duel_with("watcher", 0)
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel.snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "fleet"
+	deck.boarding = true
+	deck.board_state = {"state": duel.snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var battle := Waters.new()
+	battle.open(0, 0, 200)
+	battle.begin("fleet")
+	battle.boat = battle.target + Vector2(12, 0)
+	var settings: Node = root.get_node("Settings")
+	var subs: Node = root.get_node("Subs")
+	var looked := 0
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+			for view in [["spine", VOYAGE_SAVE, duel.snapshot(), "PARRY NOW"], ["nearwater", SEA_SAVE, deck.snapshot(), "OPEN · CUT NOW"],
+				["nearwater", SEA_SAVE, battle.snapshot(), "VOLLEY · TURN OR BRAKE"], ["finale", WATCH_SAVE, tale.snapshot(), "DODGE NOW"]]:
+				keep(VOYAGE_SAVE, duel.snapshot())
+				keep(view[1], view[2])
+				var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], canvas)
+				play._physics_process(1.0 / 60.0)
+				play.set_physics_process(false)
+				play.set_process(false)
+				var frame: Control = play.canvas if view[0] == "nearwater" else play.overlay
+				frame.shout(view[3])
+				# Mid-fight the words at top left run longer than they do as a scene opens.
+				var words: Control = frame._held.filter(func(n): return n is PanelContainer and n.is_visible_in_tree() and n.position.y < 100)[0]
+				var line: Label = words.find_children("*", "Label", true, false)[-1]
+				line.text = "Target left 20° · 13 m · Line up a broadside. The cutter must be off your left or right rail, not ahead. · You sat still for it. 2 planks gone." if view[3].begins_with("VOLLEY") \
+					else "Their guard blocks every cut: parry the quick cuts, dodge the heavy one."
+				subs.clear()
+				subs.say("[The captain winds up a heavy blow]")
+				for i in 5: await process_frame
+				var where := "%s %s, %s text, %s" % [view[0], view[3], settings.TEXT_NAMES[size], canvas]
+				var big: Rect2 = frame._shout.get_global_rect()
+				var bar: Rect2 = subs._bg.get_global_rect()
+				check(frame._shout.is_visible_in_tree() and subs._bg.is_visible_in_tree(), "both are up: " + where)
+				check(not big.intersects(bar), "the warning and the caption keep apart: " + where)
+				var screen := Rect2(Vector2.ZERO, canvas)
+				check(screen.encloses(big) and screen.encloses(bar), "both on screen: %s %s %s" % [where, big, bar])
+				var things: Array[Control] = []
+				for b in shown_buttons(play): things.append(b)
+				things.append(play.thumb if view[0] == "finale" else play.stick)
+				things.append_array(frame._held.filter(func(n): return n is PanelContainer and n.is_visible_in_tree()))
+				check(things.has(words) and things.size() >= 5, "the words, the stick and the buttons are all looked at: " + where)
+				for thing in things:
+					var box: Rect2 = thing.get_global_rect()
+					var called: String = thing.text if thing is Button else ("the words" if thing is PanelContainer else "the stick")
+					check(not big.grow(-1).intersects(box), "the warning covers %s: %s" % [called, where])
+					check(not bar.grow(-1).intersects(box), "the caption covers %s: %s" % [called, where])
+				looked += 1
+				await leave_window(play)
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+	subs.clear()
+	check(looked == 32, "four fights, four sizes, two screens: %d" % looked)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
+
+
 ## A warning lasts well under a second, so a blade or a gun answers when the thumb lands, not when it
 ## lifts. The left thumb is steering the whole time, as it is on a phone.
 func test_salt_fight_buttons_answer_the_thumb_landing() -> void:

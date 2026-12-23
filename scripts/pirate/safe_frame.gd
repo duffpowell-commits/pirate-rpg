@@ -101,6 +101,23 @@ func _make_room() -> void:
 		for other in placed:
 			if other.position.y < words.position.y+words.size.y: edge = minf(edge,other.position.x-10.0)
 		words.offset_right = maxf(edge,slot.position.x+420.0)
+	_keep_clear()
+
+
+## The warning goes under the words instead of across them, and captions stay between the stick and
+## the buttons, where no thumb is.
+func _keep_clear() -> void:
+	var under := 182.0
+	var left := size.x*0.05
+	var right := size.x*0.95
+	for node in _held:
+		if not node.is_visible_in_tree(): continue
+		if node is PanelContainer and node.anchor_top < 0.5: under = maxf(under,node.position.y+node.size.y+8.0)
+		elif node.anchor_top > 0.5 and node.anchor_left > 0.5: right = minf(right,node.position.x-12.0)
+		elif node.anchor_top > 0.5: left = maxf(left,node.position.x+node.size.x+12.0)
+	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion(): _shout.offset_top = under
+	var subs := get_node_or_null("/root/Subs")
+	if subs != null: subs.keep_between(global_position.x+left,global_position.x+right)
 
 
 ## Fight buttons go off as the thumb lands. A warning is about 0.6 s, too short to spend part of it
@@ -121,7 +138,6 @@ func shout(words: String) -> void:
 		_shout.add_theme_constant_override("outline_size",14)
 		add_child(_shout)
 		_shout.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		_shout.offset_top = 182
 		_shout.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_shout.visible = not words.is_empty()
 	if _shout.text == words: return

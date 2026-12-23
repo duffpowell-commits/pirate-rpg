@@ -46,6 +46,8 @@ BREAKS = [
     ("SEA JOBS works behind an open card", "test_salt_paused_means_paused", S + "nearwater.gd", "func _jobs() -> void:\n\tif _held(): return\n", "func _jobs() -> void:\n\tif pause: return\n"),
     ("a parry waits for the thumb to lift", "test_salt_fight_buttons_answer_the_thumb_landing", S + "spine.gd", "\t\toverlay.on_touch([action,parry_button,dodge_button])\n", ""),
     ("the guns wait for the thumb to lift", "test_salt_fight_buttons_answer_the_thumb_landing", S + "nearwater.gd", "\t\tcanvas.on_touch([port_fire,starboard_fire])\n", ""),
+    ("the warning prints over the words", "test_salt_warnings_and_captions_cover_nothing", S + "safe_frame.gd", "_shout.offset_top = under", "_shout.offset_top = 182.0"),
+    ("captions lie across PARRY", "test_salt_warnings_and_captions_cover_nothing", S + "safe_frame.gd", "if subs != null: subs.keep_between(global_position.x+left,global_position.x+right)", "pass"),
     ("the ending fits every size but HUGE", "test_salt_endings_reachable_at_every_text_size", S + "finale.gd", 'paper.foot.add_child(UI.button("SAVE AND TITLE"', '(sheet if int(get_node("/root/Settings").get_value("text_size"))==3 else paper.foot).add_child(UI.button("SAVE AND TITLE"'),
     ("big buttons cover their neighbours", "test_salt_controls_reach_the_edges_of_a_wide_phone", S + "safe_frame.gd", "right = other.position.x-8.0", "pass"),
     ("the frame keeps thrown-away buttons", "test_salt_controls_reach_the_edges_of_a_wide_phone", S + "safe_frame.gd", "return is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent() == self", "return true"),
