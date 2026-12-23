@@ -51,6 +51,7 @@ func run() -> void:
 				if j>0 and not await click(scene_title): quit(1); return
 				if not await click(str(d["steps"][j]).to_upper()): quit(1); return
 		elif beat==2 and not await click(d["share"]): quit(1); return
+	await read_news()
 	await shot("m5_"+str(d["name"]).to_snake_case()+"_closed_scene")
 	if west:
 		if not await click("CREW BOOK") or not await click("Eda Sill"): quit(1); return

@@ -6,6 +6,8 @@ const Rules = preload("res://scripts/pirate/voyage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const Nearwater = preload("res://scripts/pirate/nearwater.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
+const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
+const Card = preload("res://scripts/pirate/card.gd")
 const SAVE_PATH := "user://pirate_voyage_v1.json"
 const PHASE_BUTTON := {"brief":"Speak to the keeper","challenge":"Accept the quay duel","charter":"Claim the charter","cast_off":"Board your ship","answer":"Answer the Fleet","ending":"Read the credits"}
 const PHASE_ACTION := {"brief":"brief","challenge":"challenge","charter":"charter","cast_off":"cast_off","answer":"answer","ending":"credits"}
@@ -83,9 +85,7 @@ func _ready() -> void:
 	add_child(backdrop)
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
-	overlay = Control.new()
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay = SafeFrame.new()
 	overlay.theme = UI.theme()
 	canvas.add_child(overlay)
 	var start_fresh := bool(get_tree().root.get_meta("pirate_fresh_creator",false))
@@ -184,12 +184,16 @@ func _camera(t: float) -> void:
 	camera.look_at(look)
 
 
-func _glass(name: String, at: Vector2, extent: Vector2, opacity: float = 0.9) -> PanelContainer:
+func _glass(name: String, at: Vector2, extent: Vector2) -> PanelContainer:
 	var pane := PanelContainer.new()
 	pane.name = name
-	pane.position = at
-	pane.size = extent
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.add_theme_stylebox_override("panel",_glass_look(0.9))
+	overlay.pin(pane,at,extent)
+	return pane
+
+
+func _glass_look(opacity: float) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11,0.10,0.16,opacity)
 	style.border_color = Color("#b78d61")
@@ -199,9 +203,7 @@ func _glass(name: String, at: Vector2, extent: Vector2, opacity: float = 0.9) ->
 	style.content_margin_right = 20
 	style.content_margin_top = 12
 	style.content_margin_bottom = 12
-	pane.add_theme_stylebox_override("panel",style)
-	overlay.add_child(pane)
-	return pane
+	return style
 
 
 func _wrap(t: String, font: int, tone: String = "#fff0ce") -> Label:
@@ -226,15 +228,10 @@ func _layout_clear() -> void:
 
 func _creator() -> void:
 	_layout_clear()
-	var pane := _glass("Creator",Vector2(110,42),Vector2(1060,630),0.98)
-	var screen := VBoxContainer.new()
-	screen.add_theme_constant_override("separation",9)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = 560
-	pane.add_child(scroll)
-	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(screen)
+	var pane := Card.new(Vector2(1060,630),_glass_look(0.98),9)
+	pane.name = "Creator"
+	overlay.add_child(pane)
+	var screen: VBoxContainer = pane.column
 	screen.add_child(_wrap("SIGN THE HARBOUR BOOK",38))
 	screen.add_child(_wrap("Choose an origin and class. Spend three stat points.",22))
 	var row := HBoxContainer.new()
@@ -311,44 +308,25 @@ func _hud() -> void:
 	words.add_child(body)
 	clue = _wrap("",18)
 	words.add_child(clue)
-	var chart := UI.button("CHART",_chart,60)
-	chart.position = Vector2(779,22)
-	chart.size = Vector2(140,60)
-	overlay.add_child(chart)
-	var poster := UI.button("WANTED",_poster,60)
-	poster.position = Vector2(934,22)
-	poster.size = Vector2(158,60)
-	overlay.add_child(poster)
-	var leave := UI.button("TITLE",_leave,60)
-	leave.position = Vector2(1106,22)
-	leave.size = Vector2(142,60)
-	overlay.add_child(leave)
+	overlay.pin(UI.button("CHART",_chart,60),Vector2(779,22),Vector2(140,60))
+	overlay.pin(UI.button("WANTED",_poster,60),Vector2(934,22),Vector2(158,60))
+	overlay.pin(UI.button("TITLE",_leave,60),Vector2(1106,22),Vector2(142,60))
 	if scene_kind == "deck":
-		var coast := UI.button("SAIL NEARWATER",_sail,65)
-		coast.position = Vector2(970,528)
-		coast.size = Vector2(278,68)
-		overlay.add_child(coast)
+		overlay.pin(UI.button("SAIL NEARWATER",_sail,65),Vector2(970,528),Vector2(278,68))
 	stick = Stick.new()
-	stick.position = Vector2(25,510)
-	stick.size = Vector2(175,175)
-	overlay.add_child(stick)
+	overlay.pin(stick,Vector2(25,510),Vector2(175,175))
 	if voyage.step == "fight":
 		action = UI.button("SWING",_swing,72)
 		parry_button = UI.button("PARRY",_parry,58)
 		dodge_button = UI.button("DODGE",_dodge,58)
 		trick_button = UI.button("TRICKS",_tricks,58)
 		for pair in [[parry_button,Vector2(971,536)],[dodge_button,Vector2(1111,536)],[trick_button,Vector2(1111,463)]]:
-			var tool: Button = pair[0]
-			tool.position = pair[1]
-			tool.size = Vector2(134,64)
-			overlay.add_child(tool)
+			overlay.pin(pair[0],pair[1],Vector2(134,64))
 	elif voyage.step == "check":
 		action = UI.button("VIEW THE CHECK",_dice,70)
 	else:
 		action = UI.button(_shore_button(),_interact,70)
-	action.position = Vector2(971,609)
-	action.size = Vector2(275,75)
-	overlay.add_child(action)
+	overlay.pin(action,Vector2(971,609),Vector2(275,75))
 	_sync_hud()
 
 
@@ -365,9 +343,10 @@ func _sync_hud() -> void:
 	purse.text = "%s   ·   %s   ·   Wanted %d   /   Coin %d" % [place,_rank(),voyage.bounty,voyage.coin]
 	if voyage.step == "fight":
 		var spectre: Dictionary = voyage.rival_profile()
-		var threat := "   ·   PARRY NOW" if voyage.sword_telegraph() else ""
-		clue.text = "Guard %d/6 · %s %d/%d%s
-%s" % [voyage.vigour,spectre["name"],voyage.rival_vigour,spectre["vigour"],threat,voyage.exchange]
+		var cue: String = voyage.cue()
+		overlay.shout(cue)
+		clue.text = "Guard %d/6 · %s %d/%d
+%s" % [voyage.vigour,spectre["name"],voyage.rival_vigour,spectre["vigour"],voyage.exchange if not voyage.exchange.is_empty() else "Their guard blocks every cut: %s." % spectre["teach"]]
 		action.disabled = voyage.swing_wait > 0.0
 		parry_button.disabled = voyage.parry_wait > 0.0
 		dodge_button.disabled = voyage.evade_wait > 0.0
@@ -391,7 +370,7 @@ func _physics_process(delta: float) -> void:
 	if evade_motion > 0.0:
 		evade_motion = maxf(0.0,evade_motion-delta)
 		drift = evasion_move
-		speed = 8.2
+		speed = 6.6
 	if drift.length() > 0.045:
 		hero.position = _limit(hero.position + drift*delta*speed)
 		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(drift.x,drift.z),minf(delta*13.0,1.0))
@@ -400,13 +379,13 @@ func _physics_process(delta: float) -> void:
 		var to_hero := hero.position - actor.position
 		var dist := to_hero.length()
 		if dist > 1.05 and not voyage.sword_telegraph():
-			actor.position = _limit(actor.position + to_hero.normalized()*minf(dist-1.05,float(voyage.rival_profile()["pace"])*delta))
+			actor.position = _limit(actor.position + to_hero.normalized()*minf(dist-1.05,voyage.rival_pace()*delta))
 		if dist > 0.1:
 			actor.rotation.y = atan2(to_hero.x,to_hero.z)
 		var previous_vigour: int = voyage.vigour
 		var old_step: String = voyage.step
 		voyage.fight_tick(delta,dist)
-		actor.scale = Vector3.ONE * (1.08 if voyage.sword_telegraph() else 1.0)
+		actor.scale = Vector3.ONE * (1.08 if voyage.sword_telegraph() else (0.92 if voyage.rival_open() else 1.0))
 		if voyage.step != old_step:
 			_recast()
 			_save()
@@ -449,12 +428,12 @@ func _interact() -> void:
 
 
 func _choose_rival() -> void:
-	var box := _dialog("Rival",Vector2(700,375))
+	var box := _dialog("Rival",Vector2(860,375))
 	box.add_child(_wrap("SET THE QUAY’S TERMS",35,"#edc589"))
 	box.add_child(_wrap("The witnesses agree to one bout. Read their reach before you commit.",23))
 	for id in ["watcher","breaker"]:
 		var rival: Dictionary = voyage.data["enemies"][id]
-		box.add_child(UI.button("%s · %s" % [rival["name"],str(rival["label"]).split(" · ")[0]],func():
+		box.add_child(UI.button("%s · %s" % [rival["name"],str(rival["label"])],func():
 			voyage.set_rival(id)
 			voyage.act("challenge")
 			_close_panel()
@@ -467,7 +446,7 @@ func _choose_rival() -> void:
 func _parry() -> void:
 	if voyage.parry():
 		voyage.exchange = "Parry held · wait for contact"
-	else:
+	elif not voyage.sword_telegraph():
 		voyage.exchange = "Wait for PARRY NOW"
 
 
@@ -529,18 +508,12 @@ func _dialog(name: String, size: Vector2) -> VBoxContainer:
 	_close_panel()
 	if stick != null:
 		stick.cancel()
-	modal_shade = ColorRect.new()
-	modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_shade.color = Color(0.05,0.04,0.075,0.46)
-	modal_shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay.add_child(modal_shade)
-	var pane := _glass(name,(Vector2(1280,720)-size)/2.0,size,0.99)
+	modal_shade = overlay.shade(Color(0.05,0.04,0.075,0.46))
+	var pane := Card.new(size,_glass_look(0.99),16)
+	pane.name = name
+	overlay.add_child(pane)
 	scroll_menu = pane
-	scroll_menu.mouse_filter = Control.MOUSE_FILTER_STOP
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation",16)
-	pane.add_child(content)
-	return content
+	return pane.column
 
 
 func _close_panel() -> void:
@@ -686,8 +659,37 @@ func _leave() -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and voyage != null:
+	if realm == null: return
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_save()
+		_hold.call_deferred()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_save()
+		_back.call_deferred()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and event.is_action("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_back.call_deferred()
+
+
+## The duel is live, so leaving the app has to stop the clock. Any open card already does.
+func _hold() -> void:
+	if stick == null or scroll_menu != null or voyage.step == "unstarted": return
+	var sheet := _dialog("Pause",Vector2(700,330))
+	sheet.add_child(_wrap("VOYAGE PAUSED",36,"#edc589"))
+	sheet.add_child(_wrap("Your place and your guard are saved.",23))
+	sheet.add_child(UI.button("RESUME",_close_panel,64))
+	sheet.add_child(UI.button("SAVE AND TITLE",_leave,58))
+
+
+## Android Back: shut the card, else pause, else go to the title. It never closes the game.
+func _back() -> void:
+	if showing_dice: return
+	if stick == null: _leave()
+	elif scroll_menu != null: _close_panel()
+	else: _hold()
 
 
 func bug_state() -> String:

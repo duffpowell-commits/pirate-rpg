@@ -61,14 +61,8 @@ func run() -> void:
 		live_ticks.clear()
 		live_mark=Time.get_ticks_usec()
 		RenderingServer.frame_post_draw.connect(_sample_live_frame)
-		for i in 34:
-			if not buttons("READ THE FINAL CREDITS").is_empty(): break
-			var reach := text_start("Range ")
-			if not reach.is_empty() and float(reach.split(" ")[1])>1.55:
-				await press_axis(Vector2(0,-1),8)
-			if not buttons("PARRY").is_empty(): await click("PARRY")
-			if not buttons("CUT").is_empty(): await click("CUT")
-			await tick(9)
+		await press_axis(Vector2(0,-1),24)
+		await fight_by_cue("CUT",func(): return not buttons("READ THE FINAL CREDITS").is_empty())
 		RenderingServer.frame_post_draw.disconnect(_sample_live_frame)
 		if live_ticks.size()<12: bad("too few actual rendered duel samples")
 		else: _print_frame_samples("steel_duel",lower,live_ticks)
@@ -115,5 +109,5 @@ func _check_touch_set(label_at:String) -> void:
 		var a:=buttons(title)
 		if a.is_empty(): bad("missing enabled touch action: "+title); continue
 		var box:Rect2=a[0].get_global_rect()
-		if box.size.y<57 or box.size.x<180 or not Rect2(Vector2.ZERO,Vector2(1280,720)).encloses(box): bad("touch target out of 1280x720 viewport: "+title)
-	print("PIRATE NAVY TOUCH · both physical controls >= 57 px high in the 1280x720 game viewport")
+		if box.size.y<57 or box.size.x<180 or not root.get_visible_rect().encloses(box): bad("touch target out of the viewport: "+title)
+	print("PIRATE NAVY TOUCH · both physical controls >= 57 px high in the %s game viewport" % root.get_visible_rect().size)

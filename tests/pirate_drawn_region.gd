@@ -11,6 +11,12 @@ func text_start(prefix: String) -> String:
 	return ""
 
 
+func text_has(part: String) -> bool:
+	for line in root.find_children("*","Label",true,false):
+		if line.is_visible_in_tree() and line.text.contains(part): return true
+	return false
+
+
 func press_axis(value: Vector2, ticks: int) -> void:
 	var start: Vector2 = root.get_final_transform() * Vector2(112.5,597.5)
 	var touch := InputEventScreenTouch.new()
@@ -33,6 +39,16 @@ func press_axis(value: Vector2, ticks: int) -> void:
 	await frames(1)
 
 
+## Crew and quay news waits on a card of its own. Read it the way a player does.
+func read_news() -> void:
+	await tick(6)
+	for card in 6:
+		if buttons("CARRY ON").is_empty() and buttons("HEAR THEM OUT").is_empty(): return
+		await shot("news_card")
+		await click("CARRY ON" if not buttons("CARRY ON").is_empty() else "HEAR THEM OUT")
+		await tick(6)
+
+
 func sail_for(land: String) -> bool:
 	var approach:=RegEx.new()
 	approach.compile("^Bow toward (.+)  ·  ([0-9]+) m  ·  (ahead|right|left)(?: ([0-9]+)°)?")
@@ -52,6 +68,9 @@ func sail_for(land: String) -> bool:
 				await shot("m3_"+land.to_snake_case()+"_encounter")
 				battle_shot=true
 			# Bow bearing exposed by the ship HUD. Fire only after the button lights up.
+			if text_has("TURN OR BRAKE"):
+				await press_axis(Vector2(0.0,-1.0),16)
+				continue
 			var delta := float(fight.get_string(2)) * (-1.0 if fight.get_string(1)=="right" else 1.0)
 			if not buttons("PORT GUNS").is_empty():
 				if not await click("PORT GUNS"): return false
@@ -126,10 +145,7 @@ func run() -> void:
 	var ready:=Voyage.new()
 	ready.create(1,1,[1,1,0,0,1,0],721)
 	ready.act("brief"); ready.roll(); ready.act("challenge")
-	for i in 180:
-		ready.fight_tick(1.0/60,1.03)
-		ready.swing(1.03)
-		if ready.step=="charter": break
+	load("res://scripts/pirate/campaign_runner.gd").new()._duel(ready)
 	ready.act("charter"); ready.act("cast_off")
 	var store:=StateFile.new()
 	store.path="user://pirate_voyage_v1.json"
@@ -153,6 +169,7 @@ func run() -> void:
 			if not await find_mark(path[i]): quit(1); return
 			if not await click(path[i]): quit(1); return
 		if not await click(path[4]): quit(1); return
+		await read_news()
 		if path[0] == "Three Pennies":
 			# The revealed clue names the eastern marker, then two steps waterward.
 			await press_axis(Vector2(1,-0.84).normalized(),51)

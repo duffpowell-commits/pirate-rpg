@@ -1,0 +1,95 @@
+extends Control
+## HUD root for the voyage scenes. The canvas is 1280x720 on a 16:9 screen and wider on a phone
+## (1560x720 at 19.5:9), so nothing may be placed as if the screen were always 1280 across.
+## This frame fills the screen, less any notch or rounded corner, and pins what it is given to
+## the nearest edge. Cards that outgrow the screen scroll inside it.
+
+const UI = preload("res://scripts/ui.gd")
+const SHEET := Vector2(1280,720)
+## Canvas units kept clear on each side: left, top, right, bottom. Tests set this to fake a notch.
+static var pretend := Vector4.ZERO
+var _look_again := 0.0
+var _shout: Label
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fit()
+
+
+func _process(dt: float) -> void:
+	# Turning the phone end for end moves the notch without changing the window size.
+	_look_again -= dt
+	if _look_again <= 0:
+		_look_again = 0.5
+		fit()
+
+
+func fit() -> void:
+	var clear := insets()
+	offset_left = clear.x
+	offset_top = clear.y
+	offset_right = -clear.z
+	offset_bottom = -clear.w
+
+
+static func insets() -> Vector4:
+	if pretend != Vector4.ZERO: return pretend
+	if not (OS.has_feature("android") or OS.has_feature("ios")): return Vector4.ZERO
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if window.x < 1 or safe.size.x < 1: return Vector4.ZERO
+	var tree := Engine.get_main_loop() as SceneTree
+	var k := maxf(0.05,tree.root.get_final_transform().get_scale().x)
+	return Vector4(maxf(0,safe.position.x),maxf(0,safe.position.y),
+		maxf(0,window.x-safe.end.x),maxf(0,window.y-safe.end.y))/k
+
+
+## Place `node` where it sits on the 1280x720 sheet, held to its own side and its own top or bottom.
+func pin(node: Control, at: Vector2, extent: Vector2) -> void:
+	if node.get_parent() == null: add_child(node)
+	var right := at.x >= SHEET.x*0.5
+	var low := at.y >= SHEET.y*0.6
+	node.anchor_left = 1.0 if right else 0.0
+	node.anchor_right = node.anchor_left
+	node.anchor_top = 1.0 if low else 0.0
+	node.anchor_bottom = node.anchor_top
+	node.offset_left = at.x-(SHEET.x if right else 0.0)
+	node.offset_top = at.y-(SHEET.y if low else 0.0)
+	node.offset_right = node.offset_left+extent.x
+	node.offset_bottom = node.offset_top+extent.y
+	# Big text makes a button wider than its slot. It grows into the screen, not off it.
+	if right: node.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	if low: node.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## The one thing to do this second, big enough to catch from the corner of an eye. "" hides it.
+func shout(words: String) -> void:
+	if not is_instance_valid(_shout) or _shout.is_queued_for_deletion():
+		if words.is_empty(): return
+		_shout = UI.label("",42)
+		_shout.name = "Shout"
+		_shout.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_shout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_shout.add_theme_color_override("font_outline_color",Color("16131f"))
+		_shout.add_theme_constant_override("outline_size",14)
+		add_child(_shout)
+		_shout.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_shout.offset_top = 182
+		_shout.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_shout.visible = not words.is_empty()
+	if _shout.text == words: return
+	_shout.text = words
+	var tone := "good" if words.begins_with("OPEN") else ("warn" if words.begins_with("PARRY") else ("info" if words.begins_with("DODGE") else "bad"))
+	_shout.add_theme_color_override("font_color",UI.key(tone).lightened(0.25))
+
+
+## Dim everything, notch strip included.
+func shade(tint: Color) -> ColorRect:
+	var veil := ColorRect.new()
+	veil.color = tint
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,Control.PRESET_MODE_MINSIZE,-400)
+	return veil

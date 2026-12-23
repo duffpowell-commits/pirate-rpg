@@ -27,6 +27,10 @@ var guard_up := 0.0
 var parry_wait := 0.0
 var stagger := 0.0
 var riposte := false
+var braced := 0.0
+var slip := 0.0
+var cuts_left := 0
+var strike_n := 0
 var tricks_spent: Array[int] = []
 var exchange := ""
 var rng := RandomNumberGenerator.new()
@@ -144,17 +148,22 @@ func act(action: String) -> bool:
 			guard_up = 0
 			parry_wait = 0
 			riposte = false
+			braced = 0
+			slip = 0
+			cuts_left = 0
+			strike_n = 0
 			tricks_spent.clear()
 			exchange = ""
 			step = "fight"
 		"charter":
 			if action != "charter": return false
 			step = "cast_off"
-			bounty = 330
+			bounty = 90
 		"cast_off":
 			if action != "cast_off": return false
 			step = "answer"
-			bounty = 660
+			# The first rank up. The rest of the price is earned at sea (nearwater_rules.gd).
+			bounty = 130
 		"answer":
 			if action != "answer": return false
 			step = "ending"
@@ -171,8 +180,39 @@ func sword_telegraph() -> bool:
 	return step == "fight" and stagger <= 0 and danger_clock <= float(rival_profile()["telegraph"])
 
 
+## What beats the blow he is winding up: "parry" or "dodge". Each rival has their own pattern.
+func answer_due() -> String:
+	var order: Array = rival_profile().get("answers",["parry"])
+	return str(order[strike_n % order.size()])
+
+
+## A rival with a set guard blocks every cut. Only a right answer or a trick opens them.
+func rival_open() -> bool:
+	return step == "fight" and stagger > 0 and cuts_left > 0
+
+
+## The one thing worth doing right now, for every duel screen.
+func cue() -> String:
+	if rival_open(): return "OPEN · CUT NOW"
+	if sword_telegraph(): return "%s NOW" % answer_due().to_upper()
+	return ""
+
+
+## A rival who has been opened stumbles in after their own blow, so you needn't chase them.
+func rival_pace() -> float:
+	return float(rival_profile()["pace"])*(float(data["duel"]["stumble"]) if rival_open() else 1.0)
+
+
+func _open_rival(seconds: float) -> void:
+	stagger = maxf(stagger,seconds)
+	cuts_left = int(data["duel"]["cuts_per_opening"])
+
+
 func parry() -> bool:
 	if step != "fight" or parry_wait > 0 or not sword_telegraph():
+		return false
+	if answer_due() != "parry":
+		exchange = "Too heavy to parry · dodge it"
 		return false
 	guard_up = float(rival_profile()["telegraph"]) + 0.08
 	parry_wait = 0.72
@@ -184,6 +224,9 @@ func dodge() -> float:
 		return 0.0
 	evade = 0.32
 	evade_wait = 0.83
+	# A dodge made on the warning covers that blow, however early the thumb was.
+	if sword_telegraph():
+		slip = danger_clock + 0.06
 	return evade
 
 
@@ -196,32 +239,49 @@ func fight_tick(dt: float, distance: float) -> void:
 	parry_wait = maxf(0,parry_wait-elapsed)
 	if stagger > 0:
 		stagger = maxf(0,stagger-elapsed)
+		if stagger <= 0:
+			cuts_left = 0
+			riposte = false
 	else:
 		danger_clock -= elapsed
 	if danger_clock <= 0:
 		danger_clock += float(rival_profile()["cadence"])
-		if distance < float(rival_profile()["reach"]):
-			if guard_up > 0:
-				riposte = true
-				exchange = "Parried · next cut gets +1"
-				stagger = maxf(stagger,0.45)
-			elif evade > 0:
-				exchange = "Dodged · no damage"
-			else:
-				exchange = "Hit · lost 1 guard"
-				vigour = maxi(0,vigour-1)
-				if vigour == 0:
-					step = "challenge"
-					rival_vigour = 0
+		_blow_lands(distance < float(rival_profile()["reach"]))
 	guard_up = maxf(0,guard_up-elapsed)
+	braced = maxf(0,braced-elapsed)
+	slip = maxf(0,slip-elapsed)
 	evade = maxf(0,evade-elapsed)
+
+
+func _blow_lands(in_reach: bool) -> void:
+	var wanted := answer_due()
+	strike_n += 1
+	var slipped := evade > 0 or slip > 0 or not in_reach
+	if in_reach and (braced > 0 or (guard_up > 0 and wanted == "parry")):
+		_open_rival(float(rival_profile()["opening"]))
+		riposte = true
+		exchange = "Parried · they're open, cut twice"
+	elif slipped and wanted == "dodge":
+		_open_rival(float(rival_profile()["opening"]))
+		riposte = true
+		exchange = "They overreached · cut twice"
+	elif slipped:
+		exchange = "Missed you · their guard is still up"
+	else:
+		exchange = "Hit · lost 1 guard"
+		vigour = maxi(0,vigour-1)
+		if vigour == 0:
+			step = "challenge"
+			rival_vigour = 0
+	guard_up = 0
+	slip = 0
 
 
 func _hurt_rival(amount: int) -> void:
 	rival_vigour = maxi(0,rival_vigour-amount)
 	if rival_vigour == 0:
 		step = "charter"
-		bounty = 130
+		bounty = 60
 
 
 func swing(distance: float) -> bool:
@@ -230,8 +290,14 @@ func swing(distance: float) -> bool:
 	var profile := role_profile()
 	swing_wait = float(profile["cooldown"])
 	if distance < float(profile["reach"]):
+		if not rival_open():
+			exchange = "Blocked · " + str(rival_profile().get("teach","their guard is set"))
+			return false
 		var damage := int(profile["damage"]) + (1 if riposte else 0)
 		riposte = false
+		cuts_left -= 1
+		if cuts_left == 0:
+			stagger = minf(stagger,float(data["duel"]["reset"]))
 		_hurt_rival(damage)
 		exchange = "Cut · %d guard taken" % damage
 		return true
@@ -250,6 +316,11 @@ func trick_preview(index: int) -> Dictionary:
 		"pairs":winning_pairs(int(move["target"]),stats[stat]),"label":move["name"],"effect":move["effect"],"strength":move["strength"]}
 
 
+## A brace or a feint-step is a plan for the next blow, so it lasts until that blow comes.
+func _until_blow() -> float:
+	return stagger + maxf(0,danger_clock)
+
+
 func use_trick(index: int) -> Dictionary:
 	var details := trick_preview(index)
 	if details.is_empty():
@@ -259,12 +330,12 @@ func use_trick(index: int) -> Dictionary:
 	result["cost"] = 0
 	if result["passed"]:
 		if index == 3:
-			stagger = maxf(stagger,0.6)
+			_open_rival(0.9)
 		else:
 			match details["effect"]:
-				"stagger": stagger = maxf(stagger,float(details["strength"]))
-				"brace": guard_up = maxf(guard_up,float(details["strength"]))
-				"evasion": evade = maxf(evade,float(details["strength"]))
+				"stagger": _open_rival(float(details["strength"]))
+				"brace": braced = maxf(braced,_until_blow()+float(details["strength"]))
+				"evasion": slip = maxf(slip,_until_blow()+float(details["strength"]))
 				"mend": vigour = mini(6,vigour+int(details["strength"]))
 				"cut": _hurt_rival(int(details["strength"]))
 	else:
@@ -282,7 +353,8 @@ func snapshot() -> Dictionary:
 		"danger_ms":roundi(danger_clock * 1000),"roll":last_roll.duplicate(true),"rng":str(rng.state),
 		"check_kind":check_kind,"guest":guest,"enemy":enemy,"exchange":exchange,"riposte":riposte,
 		"evade_ms":roundi(evade*1000),"evade_wait_ms":roundi(evade_wait*1000),"guard_ms":roundi(guard_up*1000),
-		"parry_wait_ms":roundi(parry_wait*1000),"stagger_ms":roundi(stagger*1000),"tricks":tricks_spent.duplicate()
+		"parry_wait_ms":roundi(parry_wait*1000),"stagger_ms":roundi(stagger*1000),
+		"braced_ms":roundi(braced*1000),"slip_ms":roundi(slip*1000),"cuts_left":cuts_left,"strike_n":strike_n,"tricks":tricks_spent.duplicate()
 	}
 
 
@@ -324,6 +396,10 @@ func restore(raw: Variant) -> bool:
 	guard_up = int(raw.get("guard_ms",0)) / 1000.0
 	parry_wait = int(raw.get("parry_wait_ms",0)) / 1000.0
 	stagger = int(raw.get("stagger_ms",0)) / 1000.0
+	braced = int(raw.get("braced_ms",0)) / 1000.0
+	slip = int(raw.get("slip_ms",0)) / 1000.0
+	cuts_left = maxi(0,int(raw.get("cuts_left",0)))
+	strike_n = maxi(0,int(raw.get("strike_n",0)))
 	tricks_spent.clear()
 	for value in raw.get("tricks",[]):
 		tricks_spent.append(int(value))

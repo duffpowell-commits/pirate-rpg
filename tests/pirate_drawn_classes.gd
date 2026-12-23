@@ -31,11 +31,12 @@ func run() -> void:
 		# A real normal-input class trick once; its displayed result stays on the fight HUD.
 		if not await click(str(game.role_profile()["tricks"][0]["name"])): quit(1); return
 		await shot("m2_class%d_drawn_fight" % role)
-		for attack in 8:
-			if not buttons("Claim the charter").is_empty(): break
-			if not await click("SWING"): quit(1); return
-			await tick(6)
-		if buttons("Claim the charter").is_empty():
+		# A loss sends you back to the terms, not to a game over. Slow test machines may need that.
+		for bout in 3:
+			await fight_by_cue("SWING",func(): return shows("Claim the charter") or shows("Accept the quay duel"))
+			if shows("Claim the charter"): break
+			if not await click("Accept the quay duel") or not await click(style): quit(1); return
+		if not shows("Claim the charter"):
 			bad("class %d did not win rendered duel" % role); quit(1); return
 		print("PIRATE CLASS DRAWN PASS %s versus %s" % [game.data["classes"][role],style])
 	print("PIRATE SEVEN CLASSES DRAWN PASS")

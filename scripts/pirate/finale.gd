@@ -4,6 +4,8 @@ const Story=preload("res://scripts/pirate/finale_rules.gd")
 const UI=preload("res://scripts/ui.gd")
 const File=preload("res://scripts/save_game.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
+const SafeFrame=preload("res://scripts/pirate/safe_frame.gd")
+const Card=preload("res://scripts/pirate/card.gd")
 const SAVE:="user://pirate_finale_v1.json"
 var story:=Story.new()
 var realm:Node3D
@@ -46,6 +48,7 @@ static func enter_from(sea:RefCounted) -> bool:
 	stage.free()
 	if success:
 		before["active_scene"]="finale"
+		before["bounty"]=maxi(int(before.get("bounty",0)),sea.bounty)
 		success=navigator.write(before)
 	navigator.free()
 	return success
@@ -85,9 +88,7 @@ func _ready() -> void:
 	lens.current=true
 	var layer:=CanvasLayer.new()
 	add_child(layer)
-	overlay=Control.new()
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay=SafeFrame.new()
 	overlay.theme=UI.theme()
 	layer.add_child(overlay)
 	_draw()
@@ -115,16 +116,17 @@ func _copy(value:String, points:int, tint:Color=Color("#ffe9bf")) -> Label:
 
 func _button(text:String, at:Vector2, size:Vector2, action:Callable) -> Button:
 	var b:=UI.button(text,action,60)
-	b.position=at
-	b.size=size
-	overlay.add_child(b)
+	overlay.pin(b,at,size)
 	return b
 
 
-func _paper(pos:Vector2, size:Vector2) -> VBoxContainer:
-	var a:=PanelContainer.new()
-	a.position=pos
-	a.size=size
+func _paper(size:Vector2) -> Card:
+	var a:=Card.new(size,_paper_look(),10)
+	overlay.add_child(a)
+	return a
+
+
+func _paper_look() -> StyleBoxFlat:
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("#191826")
 	style.border_color=Color("#b38c54")
@@ -134,12 +136,7 @@ func _paper(pos:Vector2, size:Vector2) -> VBoxContainer:
 	style.content_margin_right=20
 	style.content_margin_top=12
 	style.content_margin_bottom=12
-	a.add_theme_stylebox_override("panel",style)
-	overlay.add_child(a)
-	var b:=VBoxContainer.new()
-	b.add_theme_constant_override("separation",10)
-	a.add_child(b)
-	return b
+	return style
 
 
 func _clear() -> void:
@@ -161,7 +158,12 @@ func _draw() -> void:
 		"ending": _ending(false)
 		"final_credits": _ending(true)
 		_:
-			var header:=_paper(Vector2(24,18),Vector2(751,145))
+			var slate:=PanelContainer.new()
+			slate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			slate.add_theme_stylebox_override("panel",_paper_look())
+			overlay.pin(slate,Vector2(24,18),Vector2(751,145))
+			var header:=VBoxContainer.new()
+			slate.add_child(header)
 			status=_copy("",25,Color("#dfad71"))
 			caption=_copy("",22)
 			beats=_copy("",19)
@@ -170,9 +172,7 @@ func _draw() -> void:
 			header.add_child(beats)
 			_button("PAUSE",Vector2(1055,22),Vector2(190,61),_help)
 			thumb=Stick.new()
-			thumb.position=Vector2(24,508)
-			thumb.size=Vector2(178,178)
-			overlay.add_child(thumb)
+			overlay.pin(thumb,Vector2(24,508),Vector2(178,178))
 			if story.stage=="duel":
 				cast=_drop("voyage_hero",_at(story.rival_foot))
 				for piece in cast.get_children():
@@ -198,7 +198,7 @@ func _draw() -> void:
 
 
 func _choose() -> void:
-	var sheet:=_paper(Vector2(185,104),Vector2(910,495))
+	var sheet:=_paper(Vector2(910,495)).column
 	sheet.add_child(_copy(str(story.storybook["place"]).to_upper(),38,Color("#dfad71")))
 	sheet.add_child(_copy(str(story.storybook["opening"]),24))
 	for route in story.storybook["routes"]:
@@ -212,7 +212,7 @@ func _confirm(route:String) -> void:
 		overlay.remove_child(child)
 		child.queue_free()
 	var details:Dictionary=story.storybook["routes"][route]
-	var sheet:=_paper(Vector2(205,152),Vector2(870,410))
+	var sheet:=_paper(Vector2(870,410)).column
 	sheet.add_child(_copy(str(details["title"]).to_upper(),34,Color("#dfad71")))
 	sheet.add_child(_copy(str(details["stakes"]),25))
 	sheet.add_child(UI.button("STEP ONTO THE PIER",func():
@@ -234,9 +234,11 @@ func _status() -> void:
 		beats.text="Ring · %s %.1f m · %s %.1f m" % ["right" if gap.x>=0 else "left",absf(gap.x),"up" if gap.y<=0 else "down",absf(gap.y)]
 	elif story.stage=="duel":
 		status.text="%s · %d GUARD / %d" % [story.duel.rival_profile()["name"],story.duel.vigour,story.duel.rival_vigour]
-		caption.text="PARRY NOW · watch the gold ring" if story.duel.sword_telegraph() else "Close the distance, then cut or circle."
+		var cue:=story.duel.cue()
+		overlay.shout(cue)
+		caption.text="Their guard blocks every cut: %s." % story.duel.rival_profile()["teach"]
 		beats.text="Range %.1f m · %s" % [story.foot.distance_to(story.rival_foot),story.duel.exchange]
-		guard.disabled=not story.duel.sword_telegraph() or story.duel.parry_wait>0
+		guard.disabled=not story.duel.sword_telegraph() or story.duel.answer_due()!="parry" or story.duel.parry_wait>0
 		dodge.disabled=story.duel.evade_wait>0
 		cut.disabled=story.duel.swing_wait>0
 
@@ -257,14 +259,15 @@ func _physics_process(dt:float) -> void:
 	if story.stage=="duel":
 		var jump:=story.foot-story.rival_foot
 		if jump.length()>1.07 and not story.duel.sword_telegraph():
-			story.rival_foot+=jump.normalized()*minf(jump.length()-1.07,float(story.duel.rival_profile()["pace"])*dt)
+			story.rival_foot+=jump.normalized()*minf(jump.length()-1.07,story.duel.rival_pace()*dt)
 		cast.rotation.y=atan2(jump.x,jump.y)
 		cast.position=_at(story.rival_foot)
 		var was:bool=story.duel.sword_telegraph()
 		story.fight_tick(dt,story.foot.distance_to(story.rival_foot))
+		cast.scale=Vector3.ONE*(0.92 if story.duel.rival_open() else 1.0)
 		hint.position=cast.position
 		hint.visible=story.duel.sword_telegraph()
-		if hint.visible and not was: get_node("/root/Subs").cue("[Slate raises a cut]")
+		if hint.visible and not was: get_node("/root/Subs").cue("[Slate raises a cut]" if story.duel.answer_due()=="parry" else "[Slate winds up a heavy blow]")
 		if story.stage!="duel":
 			scene_hint="The line is still open. You can face the Commodore again."
 			_save()
@@ -283,7 +286,9 @@ func _objective() -> void:
 	var line:=str(route["lines"][story.stage_step])
 	if story.interact(story.current_action()):
 		scene_hint=line
-		get_node("/root/Subs").say(line)
+		# A caption over the parry button is no help once blades are out.
+		if story.stage=="duel": get_node("/root/Subs").clear()
+		else: get_node("/root/Subs").say(line)
 		_save()
 		_draw()
 
@@ -317,8 +322,9 @@ func _strike() -> void:
 func _tricks() -> void:
 	if panel!=null or story.stage!="duel": return
 	thumb.cancel()
-	var box:=_paper(Vector2(205,145),Vector2(870,438))
-	panel=box.get_parent()
+	var sheet:=_paper(Vector2(870,438))
+	panel=sheet
+	var box:=sheet.column
 	box.add_child(_copy("LAST WATCH · CLASS TRICKS",31,Color("#dfad71")))
 	for i in 4:
 		var facts:Dictionary=story.duel.trick_preview(i)
@@ -334,21 +340,18 @@ func _tricks() -> void:
 func _ending(credits:bool) -> void:
 	get_node("/root/Subs").clear()
 	var words:Dictionary=story.storybook["ends"][story.final_id]
-	var sheet:=_paper(Vector2(163,75),Vector2(954,553))
+	# Everything to read scrolls. The way on and the way out stay put under it at any text size.
+	var paper:=_paper(Vector2(954,620))
+	var sheet:=paper.column
 	sheet.add_child(_copy("FINAL CREDITS" if credits else str(words["title"]).to_upper(),38,Color("#dfad71")))
 	sheet.add_child(_copy(str(words["title"]) if credits else str(words["lines"][0]),26))
 	sheet.add_child(_copy(Art.line("pirate_last_word") if credits else str(words["lines"][1]),23))
 	if not credits:
 		var played:Array=story.storybook["routes"][story.route]["lines"]
 		sheet.add_child(_copy(str(played[-1]),19,Color("#dfad71")))
-	var list:=ScrollContainer.new()
-	list.custom_minimum_size=Vector2(883,246)
-	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	sheet.add_child(list)
 	var text:=VBoxContainer.new()
-	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation",11)
-	list.add_child(text)
+	sheet.add_child(text)
 	if credits:
 		for row in story.storybook["credits"]: text.add_child(_copy(row,22))
 	else:
@@ -356,9 +359,9 @@ func _ending(credits:bool) -> void:
 		var names:=story.fates()
 		for who in names: text.add_child(_copy("%s · %s" % [who,names[who]],21))
 	if not credits:
-		sheet.add_child(UI.button("READ THE FINAL CREDITS",func():
+		paper.foot.add_child(UI.button("READ THE FINAL CREDITS",func():
 			if story.review_credits(): _save(); _draw(),64))
-	sheet.add_child(UI.button("SAVE AND TITLE",_exit,58))
+	paper.foot.add_child(UI.button("SAVE AND TITLE",_exit,58))
 
 
 func _help() -> void:
@@ -366,8 +369,9 @@ func _help() -> void:
 	pause=true
 	thumb.cancel()
 	_save()
-	var n:=_paper(Vector2(250,173),Vector2(780,368))
-	panel=n.get_parent()
+	var sheet:=_paper(Vector2(780,368))
+	panel=sheet
+	var n:=sheet.column
 	n.add_child(_copy("THE WATCH IS PAUSED",32,Color("#dfad71")))
 	n.add_child(_copy("Your exact stage and remaining guard are saved.",22))
 	n.add_child(UI.button("RESUME",func(): pause=false; _draw(),64))
@@ -375,13 +379,26 @@ func _help() -> void:
 
 
 func _unhandled_key_input(event:InputEvent) -> void:
-	if event.is_pressed() and event.is_action("ui_cancel"): _help.call_deferred()
+	if event.is_pressed() and event.is_action("ui_cancel"): _back.call_deferred()
 
 
 func _notification(what:int) -> void:
-	if realm!=null and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_WM_GO_BACK_REQUEST]:
+	if realm==null: return
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_save()
 		_help.call_deferred()
+	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		_save()
+		_back.call_deferred()
+
+
+## Android Back: shut the open card, else pause. On a story page it saves and goes to the title.
+func _back() -> void:
+	if panel!=null:
+		pause=false
+		_draw()
+	elif thumb==null: _exit()
+	else: _help()
 
 
 func _save() -> void:
