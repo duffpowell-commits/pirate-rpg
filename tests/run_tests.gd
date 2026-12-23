@@ -1100,13 +1100,16 @@ func leave_window(play: Node) -> void:
 
 ## One finger, down and up, on the glass. It presses whatever is really on top there.
 func finger(at: Vector2) -> void:
-	for down in [true, false]:
-		var touch := InputEventScreenTouch.new()
-		touch.index = 1
-		touch.position = root.get_final_transform() * at
-		touch.pressed = down
-		Input.parse_input_event(touch)
-		for i in 2: await process_frame
+	for down in [true, false]: await thumb(1, at, down)
+
+
+func thumb(index: int, at: Vector2, down: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = root.get_final_transform() * at
+	touch.pressed = down
+	Input.parse_input_event(touch)
+	for i in 2: await process_frame
 
 
 func shown_buttons(from: Node) -> Array[Button]:
@@ -1702,6 +1705,63 @@ func test_salt_back_at_a_crippled_ship_pauses() -> void:
 	check(not play.pause and shown_button(play, "BOARD ·") != null, "Back twice is back to the choice")
 	await leave_window(play)
 	keep(SEA_SAVE, {})
+
+
+## A warning lasts well under a second, so a blade or a gun answers when the thumb lands, not when it
+## lifts. The left thumb is steering the whole time, as it is on a phone.
+func test_salt_fight_buttons_answer_the_thumb_landing() -> void:
+	var duel: RefCounted = duel_with("watcher", 0)
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel.snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "fleet"
+	deck.boarding = true
+	deck.board_state = {"state": duel.snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var battle := Waters.new()
+	battle.open(0, 0, 200)
+	battle.begin("fleet")
+	battle.boat = battle.target + Vector2(12, 0)
+	battle.yaw = PI
+	var tried := 0
+	for view in [["spine", VOYAGE_SAVE, duel.snapshot(), "SWING"], ["nearwater", SEA_SAVE, deck.snapshot(), "CUT"], ["finale", WATCH_SAVE, tale.snapshot(), "CUT"]]:
+		for move in ["PARRY", "DODGE", view[3]]:
+			keep(VOYAGE_SAVE, duel.snapshot())
+			keep(view[1], view[2])
+			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+			var fight: RefCounted = play.story.duel if view[0] == "finale" else (play.board if view[0] == "nearwater" else play.voyage)
+			var rudder: Control = play.thumb if view[0] == "finale" else play.stick
+			var hold := rudder.get_global_rect().get_center()
+			await thumb(0, hold, true)
+			check(rudder._touch == 0, view[0] + ": the left thumb holds the stick")
+			fight.set_rival("watcher")
+			fight.danger_clock = float(fight.rival_profile()["telegraph"]) - 0.05
+			play._physics_process(1.0 / 60.0)
+			var button := shown_button(play, move)
+			check(button != null and not button.disabled, "%s shows %s" % [view[0], move])
+			await thumb(1, button.get_global_rect().get_center(), true)
+			var wait: float = {"PARRY": fight.parry_wait, "DODGE": fight.evade_wait}.get(move, fight.swing_wait)
+			check(wait > 0.0, "%s: %s waits for the thumb to lift" % [view[0], move])
+			await thumb(1, Vector2(700, 300), false)
+			await thumb(0, hold, false)
+			tried += 1
+			await leave_window(play)
+	keep(VOYAGE_SAVE, duel.snapshot())
+	keep(SEA_SAVE, battle.snapshot())
+	var sea = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	sea._physics_process(1.0 / 60.0)
+	var guns: Button = sea.starboard_fire if sea.port_fire.disabled else sea.port_fire
+	check(not guns.disabled, "a broadside bears")
+	await thumb(1, guns.get_global_rect().get_center(), true)
+	check(sea.logbook.guns_wait > 0.0, "the guns wait for the thumb to lift")
+	await thumb(1, Vector2(700, 300), false)
+	await leave_window(sea)
+	check(tried == 9, "three moves in three duels: %d" % tried)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
 ## Pause each kind of play, then open an ordinary card over it, and each time press everything

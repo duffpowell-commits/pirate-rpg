@@ -26,7 +26,7 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 17 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 32 ways, the review's
+6. **Tests.** 18 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 34 ways, the review's
    six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
@@ -44,6 +44,8 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 - Back did nothing at a crippled ship, and the finale's CUT still worked while paused. A second look found that
   CHART, WANTED, TITLE and SEA JOBS could still act behind a card if something other than a finger set them off.
   Now no on-screen button does, under the pause card or any other.
+- Vig played the duel and never landed a parry. The fight buttons only went off when the thumb lifted, which
+  spent part of a 0.6 second warning. Swing, cut, parry, dodge and both broadsides now go off as it lands.
 - The ending test stopped at LARGE while claiming the biggest size. There are four sizes, and HUGE was never
   tried. It now runs all four, all six endings and both canvases, with a finger on the glass.
   Doing that at HUGE also turned up buttons covering their neighbours at sea, in port and in the duel.

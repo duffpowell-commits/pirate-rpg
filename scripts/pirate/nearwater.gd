@@ -244,6 +244,7 @@ func _hud() -> void:
 		board_guard=button("PARRY",Vector2(645,607),Vector2(181,73),_board_parry)
 		board_dash=button("DODGE",Vector2(839,607),Vector2(185,73),_board_evade)
 		board_swing=button("CUT",Vector2(1040,607),Vector2(207,73),_board_cut)
+		canvas.on_touch([board_guard,board_dash,board_swing])
 		button("CLASS TRICKS",Vector2(1000,521),Vector2(247,63),_board_tricks)
 	elif logbook.room>=0:
 		action=button("FIT",Vector2(904,607),Vector2(343,74),_room_fit)
@@ -251,6 +252,7 @@ func _hud() -> void:
 	elif logbook.port<0:
 		port_fire=button("PORT GUNS",Vector2(657,607),Vector2(181,73),func():_fire("port"))
 		starboard_fire=button("STARBOARD",Vector2(853,607),Vector2(183,73),func():_fire("starboard"))
+		canvas.on_touch([port_fire,starboard_fire])
 		dock=button("DOCK",Vector2(1051,607),Vector2(196,73),_dock)
 		action=null
 		boat_button=null

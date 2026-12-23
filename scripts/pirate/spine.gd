@@ -322,6 +322,7 @@ func _hud() -> void:
 		trick_button = UI.button("TRICKS",_tricks,58)
 		for pair in [[parry_button,Vector2(971,536)],[dodge_button,Vector2(1111,536)],[trick_button,Vector2(1111,463)]]:
 			overlay.pin(pair[0],pair[1],Vector2(134,64))
+		overlay.on_touch([action,parry_button,dodge_button])
 	elif voyage.step == "check":
 		action = UI.button("VIEW THE CHECK",_check_button,70)
 	else:

@@ -190,6 +190,7 @@ func _draw() -> void:
 				guard=_button("PARRY",Vector2(650,608),Vector2(184,69),_parry)
 				dodge=_button("DODGE",Vector2(843,608),Vector2(187,69),_dodge)
 				cut=_button("CUT",Vector2(1041,608),Vector2(206,69),_strike)
+				overlay.on_touch([guard,dodge,cut])
 				_button("CLASS TRICKS",Vector2(1014,528),Vector2(233,60),_tricks)
 			else:
 				deck_action=_button("",Vector2(812,606),Vector2(435,75),_objective)

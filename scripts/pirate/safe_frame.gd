@@ -103,6 +103,12 @@ func _make_room() -> void:
 		words.offset_right = maxf(edge,slot.position.x+420.0)
 
 
+## Fight buttons go off as the thumb lands. A warning is about 0.6 s, too short to spend part of it
+## waiting for the thumb to lift. Everything else keeps the usual lift, so a stray touch can slide off.
+func on_touch(buttons: Array) -> void:
+	for b in buttons: b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+
+
 ## The one thing to do this second, big enough to catch from the corner of an eye. "" hides it.
 func shout(words: String) -> void:
 	if not is_instance_valid(_shout) or _shout.is_queued_for_deletion():
