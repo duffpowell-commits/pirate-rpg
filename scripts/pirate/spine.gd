@@ -407,7 +407,13 @@ func _shore_button() -> String:
 	return "Follow the Three Waters" if voyage.step=="answer" and not _thin_proof() else str(PHASE_BUTTON.get(voyage.step,"Continue"))
 
 
+## A card is up (the pause card too): nothing under it may act, however it was pressed.
+func _held() -> bool:
+	return scroll_menu != null or showing_dice
+
+
 func _interact() -> void:
+	if _held(): return
 	if hero.position.distance_to(mark_position) >= 2.65:
 		return
 	var before: String = voyage.step
@@ -444,6 +450,7 @@ func _choose_rival() -> void:
 
 
 func _parry() -> void:
+	if _held(): return
 	if voyage.parry():
 		voyage.exchange = "Parry held · wait for contact"
 	elif not voyage.sword_telegraph():
@@ -451,6 +458,7 @@ func _parry() -> void:
 
 
 func _dodge() -> void:
+	if _held(): return
 	var dash: float = voyage.dodge()
 	if dash <= 0.0: return
 	evade_motion = dash
@@ -460,6 +468,7 @@ func _dodge() -> void:
 
 
 func _tricks() -> void:
+	if _held(): return
 	if voyage.step != "fight":
 		return
 	var panel := _dialog("Tricks",Vector2(840,570))
@@ -484,6 +493,7 @@ func _tricks() -> void:
 
 
 func _swing() -> void:
+	if _held(): return
 	if voyage.swing_wait > 0.0:
 		return
 	var before: String = voyage.step
@@ -646,6 +656,7 @@ func _save() -> void:
 
 
 func _sail() -> void:
+	if _held(): return
 	leaving_for_sea=true
 	_save()
 	get_tree().root.set_meta("nearwater_role",voyage.class_choice)

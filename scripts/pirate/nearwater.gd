@@ -234,7 +234,7 @@ func _hud() -> void:
 		chart_control.expand_icon=true
 		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_book)
 		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
-		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,454),Vector2(204,60),_show_signature)
+		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,452),Vector2(204,60),_show_signature)
 	else:
 		return_button=null
 		job_button=null
@@ -452,19 +452,27 @@ func _camera(blend:float) -> void:
 	camera.look_at(pos+dir*2.1+Vector3(0,0.8,0))
 
 
+## Paused, or reading a card: nothing under it may act, however it was pressed.
+func _held() -> bool:
+	return pause or panel!=null
+
+
 func _dock() -> void:
+	if _held(): return
 	if logbook.arrive(_sea_destination()):
 		_save()
 		_scene()
 
 
 func _cast() -> void:
+	if _held(): return
 	if logbook.foot.distance_to(Vector2(0,5.05))<=2.6 and logbook.cast_off():
 		_save()
 		_scene()
 
 
 func _fire(side:String) -> void:
+	if _held(): return
 	var origin:=driver.global_position+Vector3(0,0.78,0)
 	var finish:=at(logbook.target)+Vector3(0,0.46,0)
 	if logbook.fire(side):
@@ -476,6 +484,7 @@ func _fire(side:String) -> void:
 
 
 func _land() -> void:
+	if _held(): return
 	var port:int=logbook.port
 	var beat:int=logbook.stories[port]
 	if port>0 and beat<3:
@@ -533,6 +542,7 @@ func _choice() -> void:
 
 
 func _log() -> void:
+	if pause: return
 	var text: PackedStringArray=[]
 	for i in 4:
 		var p:Dictionary=logbook.port_data(i)
@@ -554,6 +564,7 @@ func _finish() -> void:
 
 
 func _deck() -> void:
+	if pause: return
 	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
 	var vessel_file:=StateFile.new()
 	vessel_file.path="user://pirate_voyage_v1.json"
@@ -593,7 +604,8 @@ func _notification(what:int) -> void:
 		_back.call_deferred()
 
 
-## Android Back: shut the card you are reading, else pause.
+## Android Back: shut the card you are reading, else pause. A crippled ship's card can't be shut
+## without a choice, so there it pauses, and the choice comes back after.
 func _back() -> void:
 	if panel!=null and (pause or logbook.capture.is_empty()):
 		pause=false
@@ -639,6 +651,7 @@ func _crew_word() -> bool:
 
 
 func _shipyard() -> void:
+	if pause: return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
 	var sheet:=_wide("ABOARD YOUR SHIP","Ship purse: %d silver. Spend winnings aboard before you return them to shore." % logbook.ship_purse())
 	if not logbook.standing().is_empty(): sheet.add_child(label("They know your name here: prices are %s." % ("a silver kinder" if logbook.price(5)<5 else "a silver steeper"),20))
@@ -658,12 +671,14 @@ func _shipyard() -> void:
 
 
 func _room_leave() -> void:
+	if _held(): return
 	logbook.room=-1
 	_save()
 	_scene()
 
 
 func _room_fit() -> void:
+	if _held(): return
 	if logbook.room_foot.distance_to(Vector2(0,-1.4))<=1.75 and logbook.fit_room(logbook.room):
 		Art.cue(self,"fit")
 		get_node("/root/Subs").cue("[Fitting slots home]")
@@ -716,6 +731,7 @@ func _sync_job_mark() -> void:
 
 
 func _jobs() -> void:
+	if pause: return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
 	if logbook.port<0 and job_button.text==str(logbook.data["rites"]["name"]):
 		if not logbook.knot_tide(): logbook.notice("Ease off the sail to knot the tide.")
@@ -843,12 +859,14 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 
 
 func _board_parry() -> void:
+	if _held(): return
 	if board.parry():
 		board.exchange="Parry held · wait for contact"
 		_save()
 
 
 func _board_evade() -> void:
+	if _held(): return
 	if board.dodge()>0:
 		var aim: Vector2=stick.axis
 		board_dodge=Vector3(aim.x,0,aim.y).normalized() if aim.length()>0.15 else (driver.position-board_enemy.position).normalized()
@@ -856,6 +874,7 @@ func _board_evade() -> void:
 
 
 func _board_cut() -> void:
+	if _held(): return
 	if board.swing_wait>0.0: return
 	var direction:=board_enemy.position-driver.position
 	driver.rotation.y=atan2(direction.x,direction.z)
@@ -871,6 +890,7 @@ func _board_cut() -> void:
 
 
 func _board_tricks() -> void:
+	if _held(): return
 	if board.step!="fight": return
 	var sheet:=_wide("DECK TRICKS","Two honest dice and the listed stat. A miss costs a guard point, never your last.")
 	for i in 4:
@@ -894,9 +914,6 @@ func _board_done() -> void:
 func _pause_help() -> void:
 	if realm==null or stick==null: return
 	if pause: return
-	if not logbook.capture.is_empty() and not logbook.boarding:
-		_save()
-		return
 	pause=true
 	var sheet:=_modal("VOYAGE PAUSED","Your exact ship or room position is saved.")
 	sheet.add_child(UI.button("RESUME",func(): pause=false; _close(),61))
@@ -983,6 +1000,7 @@ func _sync_coasts() -> void:
 
 
 func _world_chart() -> void:
+	if pause: return
 	if logbook.battle!="" or logbook.capture!="": return
 	var note:=_wide("THE THREE WATERS","Follow actual harbor lights. Fast travel only from one visited mooring to another.")
 	note.add_child(Art.picture("textures","deck_chart_paper",Vector2(805,108)))
@@ -1002,6 +1020,7 @@ func _world_chart() -> void:
 
 
 func _crew_book() -> void:
+	if pause: return
 	if logbook.battle!="" or logbook.capture!="": return
 	var sheet:=_wide("WHO'S STILL ABOARD","Pick one mate for a matching check. A mate never fights in your stead.")
 	if logbook.crew.is_empty(): sheet.add_child(label("No one aboard. Meet people ashore.",22))
@@ -1054,6 +1073,7 @@ func _captain_stats() -> Array:
 
 
 func _show_shore_check() -> void:
+	if pause: return
 	var facts:Dictionary=logbook.shore_facts(captain_sheet)
 	if facts.is_empty(): return
 	var d:Dictionary=logbook.port_data(logbook.port)
@@ -1105,6 +1125,7 @@ func _last_watch_note() -> void:
 
 
 func _show_signature() -> void:
+	if pause: return
 	var shown:Dictionary=logbook.signature_facts(captain_sheet)
 	if shown.is_empty(): return
 	var readout:="%d / 36 · 2d6 + %d stat + %d mate, target %d. A miss costs %d silver and the chance." % [shown["pairs"],shown["bonus"],shown["crew"],shown["target"],shown["cost"]]

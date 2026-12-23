@@ -909,6 +909,9 @@ func restore(raw: Variant) -> bool:
 			visited.append(place)
 	reputation=int(raw.get("rep",0))
 	bounty=int(raw.get("bounty",0))
+	# Versions 1 and 2 kept no price at sea, but a finished chapter had earned its poster.
+	for chapter in data["bounty"]["floor"]:
+		if stories[int(chapter)]>=3: bounty=maxi(bounty,int(data["bounty"]["floor"][chapter]))
 	shore_rolls=raw.get("shore_rolls",{})
 	signature_rolls=raw.get("signature_rolls",{})
 	chart_aids=raw.get("chart_aids",{})

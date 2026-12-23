@@ -10,6 +10,7 @@ const SHEET := Vector2(1280,720)
 static var pretend := Vector4.ZERO
 var _look_again := 0.0
 var _shout: Label
+var _held: Array = []        # what pin() placed, for _make_room
 
 
 func _ready() -> void:
@@ -19,6 +20,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	_make_room()
 	# Turning the phone end for end moves the notch without changing the window size.
 	_look_again -= dt
 	if _look_again <= 0:
@@ -50,7 +52,7 @@ static func insets() -> Vector4:
 func pin(node: Control, at: Vector2, extent: Vector2) -> void:
 	if node.get_parent() == null: add_child(node)
 	var right := at.x >= SHEET.x*0.5
-	var low := at.y >= SHEET.y*0.6
+	var low := at.y >= SHEET.y*0.635
 	node.anchor_left = 1.0 if right else 0.0
 	node.anchor_right = node.anchor_left
 	node.anchor_top = 1.0 if low else 0.0
@@ -59,9 +61,46 @@ func pin(node: Control, at: Vector2, extent: Vector2) -> void:
 	node.offset_top = at.y-(SHEET.y if low else 0.0)
 	node.offset_right = node.offset_left+extent.x
 	node.offset_bottom = node.offset_top+extent.y
+	node.set_meta("slot",Rect2(at,extent))
+	_held.append(node)
+	if not node.minimum_size_changed.is_connected(_make_room): node.minimum_size_changed.connect(_make_room)
+	_make_room.call_deferred()
 	# Big text makes a button wider than its slot. It grows into the screen, not off it.
 	if right: node.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	if low: node.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## Big text again: a wide button shoves the ones beside it along instead of covering them, and the
+## words at top left give up the width.
+func _make_room() -> void:
+	if not is_inside_tree(): return
+	var placed: Array[Rect2] = []
+	var row: Array[Control] = []
+	_held = _held.filter(func(node): return is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent() == self)
+	for node in _held:
+		if node is Button and node.visible: row.append(node)
+	row.sort_custom(func(a,b): return a.get_meta("slot").end.x > b.get_meta("slot").end.x)
+	for b in row:
+		if b.anchor_left < 0.5: continue
+		var slot: Rect2 = b.get_meta("slot")
+		var need := b.get_combined_minimum_size()
+		var tall := maxf(slot.size.y,need.y)
+		var wide := maxf(slot.size.x,need.x)
+		var top := size.y+slot.end.y-SHEET.y-tall if b.anchor_top > 0.5 else slot.position.y
+		var right := size.x+slot.end.x-SHEET.x
+		for other in placed:
+			var beside := minf(top+tall,other.end.y)-maxf(top,other.position.y)
+			if beside > tall*0.4 and right > other.position.x-8.0 and right-wide < other.end.x: right = other.position.x-8.0
+		placed.append(Rect2(right-wide,top,wide,tall))
+		b.offset_right = right-size.x
+		b.offset_left = b.offset_right-wide
+	for words in _held:
+		if words is Button or not words is PanelContainer: continue
+		var slot: Rect2 = words.get_meta("slot")
+		var edge := slot.end.x
+		for other in placed:
+			if other.position.y < words.position.y+words.size.y: edge = minf(edge,other.position.x-10.0)
+		words.offset_right = maxf(edge,slot.position.x+420.0)
 
 
 ## The one thing to do this second, big enough to catch from the corner of an eye. "" hides it.

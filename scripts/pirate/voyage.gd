@@ -158,22 +158,27 @@ func act(action: String) -> bool:
 		"charter":
 			if action != "charter": return false
 			step = "cast_off"
-			bounty = 90
+			_post(90)
 		"cast_off":
 			if action != "cast_off": return false
 			step = "answer"
 			# The first rank up. The rest of the price is earned at sea (nearwater_rules.gd).
-			bounty = 130
+			_post(130)
 		"answer":
 			if action != "answer": return false
 			step = "ending"
-			bounty = 1000
+			_post(1000)
 		"ending":
 			if action != "credits": return false
 			step = "credits"
 		_:
 			return false
 	return true
+
+
+## A posted price only goes up. Saves from before the sea counted it can already be past these.
+func _post(price: int) -> void:
+	bounty = maxi(bounty,price)
 
 
 func sword_telegraph() -> bool:
@@ -281,7 +286,7 @@ func _hurt_rival(amount: int) -> void:
 	rival_vigour = maxi(0,rival_vigour-amount)
 	if rival_vigour == 0:
 		step = "charter"
-		bounty = 60
+		_post(60)
 
 
 func swing(distance: float) -> bool:

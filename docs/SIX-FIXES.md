@@ -15,17 +15,19 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    eight. You can hear each one out once, which buys four more steps. The four who value firm control
    don't just leave: they take up to three silver and add 30 to your bounty.
 2. **Endings.** The words scroll; READ THE FINAL CREDITS and SAVE AND TITLE stay put under them at
-   every text size. Other cards scroll too if big text outgrows the screen.
+   every text size, SMALL to HUGE. Other cards scroll too if big text outgrows the screen.
 3. **Back and pause.** Android Back shuts the open card, or pauses. It never closes the game. The first
-   duel pauses when the app loses focus.
+   duel pauses when the app loses focus. A crippled ship's choice pauses too, and comes back after.
+   While paused, nothing under the card can act.
 4. **Wide phones.** Buttons are pinned to their own edge, cards are centred, and notches are kept clear
-   (`scripts/pirate/safe_frame.gd`, `card.gd`).
+   (`scripts/pirate/safe_frame.gd`, `card.gd`). At LARGE and HUGE a longer button moves its neighbour
+   along instead of covering it.
 5. **Fights.** A rival's set guard blocks every cut. The right answer to the warning opens them for two
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 13 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 20 ways, the review's
-   six first, and every break must turn a test red.
+6. **Tests.** 17 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 30 ways, the review's
+   six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
 - Kind mates leave a feared captain and hard mates leave a loved one, after a warning.
@@ -34,9 +36,20 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
 - Mashing CUT now always loses a duel. A lost duel still only sends you back to try again.
 - The Crown Ledger's hint now matches its rule (close in, but not under 8 m).
 
+## After Codex's review of `9c11b0b` (Dec 23)
+Codex found three gaps (PR #4, comment 8004970622), all real:
+- An old deck save lost bounty at its next step (330 fell to 130). A price now only goes up, and sea saves
+  from versions 1 and 2, which kept no price, get back what their finished chapters earned. Tested on saves
+  written by the old builds themselves (`tests/saves/`).
+- Back did nothing at a crippled ship, and the finale's CUT still worked while paused.
+- The ending test stopped at LARGE while claiming the biggest size. There are four sizes, and HUGE was never
+  tried. It now runs all four, all six endings and both canvases, with a finger on the glass.
+  Doing that at HUGE also turned up buttons covering their neighbours at sea, in port and in the duel.
+
 ## Checked and not checked
 - Checked: rule tests, all drawn runs, whole voyages by touch at a 19.5:9 canvas for all seven classes,
-  largest text included. Duels and sea fights against careless and half-careful bots.
+  HUGE text included. Duels and sea fights against careless and half-careful bots.
+- **Notch: only pretended.** The tests give the layout a made-up notch. Nobody has seen what a real phone reports.
 - Not checked: a real phone, an iPhone, sound by ear, real frame rates.
 
 ## Left alone on purpose (from the same review, not blocking)

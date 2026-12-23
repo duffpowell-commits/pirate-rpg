@@ -281,7 +281,13 @@ func _physics_process(dt:float) -> void:
 		left_to_save=0.9
 
 
+## Paused, or reading a card: nothing under it may act, however it was pressed.
+func _held() -> bool:
+	return pause or panel!=null
+
+
 func _objective() -> void:
+	if _held(): return
 	var route:Dictionary=story.storybook["routes"][story.route]
 	var line:=str(route["lines"][story.stage_step])
 	if story.interact(story.current_action()):
@@ -294,11 +300,13 @@ func _objective() -> void:
 
 
 func _parry() -> void:
+	if _held(): return
 	if story.parry(): story.duel.exchange="Parry held."
 	_save()
 
 
 func _dodge() -> void:
+	if _held(): return
 	if story.dodge()<=0: return
 	var direction:Vector2=thumb.axis
 	escape_vector=direction.normalized() if direction.length()>0.10 else (story.foot-story.rival_foot).normalized()
@@ -306,6 +314,7 @@ func _dodge() -> void:
 
 
 func _strike() -> void:
+	if _held(): return
 	if story.duel.swing_wait>0: return
 	var facing:=story.rival_foot-story.foot
 	hero.rotation.y=atan2(facing.x,facing.y)
@@ -320,8 +329,9 @@ func _strike() -> void:
 
 
 func _tricks() -> void:
-	if panel!=null or story.stage!="duel": return
+	if _held() or story.stage!="duel": return
 	thumb.cancel()
+	overlay.shade(Color(0.03,0.03,0.06,0.48))
 	var sheet:=_paper(Vector2(870,438))
 	panel=sheet
 	var box:=sheet.column
@@ -369,6 +379,7 @@ func _help() -> void:
 	pause=true
 	thumb.cancel()
 	_save()
+	overlay.shade(Color(0.03,0.03,0.06,0.48))
 	var sheet:=_paper(Vector2(780,368))
 	panel=sheet
 	var n:=sheet.column

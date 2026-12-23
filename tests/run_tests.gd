@@ -14,14 +14,18 @@ var bad := 0
 
 
 func _initialize() -> void:
+	Engine.max_fps = 0   # nothing here is drawn, so don't wait for a 60 fps clock
 	await process_frame   # autoloads are ready after the first frame
+	var only := PackedStringArray()   # -- --only=test_a,test_b runs just those; it can never print ALL PASS
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="): only = arg.trim_prefix("--only=").split(",")
 	for m in get_method_list():
-		if m.name.begins_with("test_"):
+		if m.name.begins_with("test_") and (only.is_empty() or only.has(m.name)):
 			n += 1
 			var before := bad
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
-	print("ALL PASS (%d)" % n if bad == 0 else "FAILED %d of %d" % [bad, n])
+	print(("ALL PASS (%d)" if only.is_empty() else "PART PASS (%d)") % n if bad == 0 else "FAILED %d of %d" % [bad, n])
 	quit(1 if bad > 0 else 0)
 
 
@@ -1079,6 +1083,32 @@ func strike(screen: SubViewport) -> void:
 	for i in 2: await process_frame
 
 
+## The same scene on the root window, where a finger can reach it. Put it away with leave_window().
+func in_window(scene: String, canvas: Vector2i) -> Node:
+	root.size = canvas
+	var play: Node = load(scene).instantiate()
+	root.add_child(play)
+	for i in 4: await process_frame
+	return play
+
+
+func leave_window(play: Node) -> void:
+	play.queue_free()
+	for i in 2: await process_frame
+	root.size = Vector2i(64, 64)
+
+
+## One finger, down and up, on the glass. It presses whatever is really on top there.
+func finger(at: Vector2) -> void:
+	for down in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.index = 1
+		touch.position = root.get_final_transform() * at
+		touch.pressed = down
+		Input.parse_input_event(touch)
+		for i in 2: await process_frame
+
+
 func shown_buttons(from: Node) -> Array[Button]:
 	var found: Array[Button] = []
 	for b in from.find_children("*", "Button", true, false):
@@ -1132,9 +1162,9 @@ func test_salt_name_changes_ports_prices_and_foes() -> void:
 
 func test_salt_bounty_brings_hunters_jobs_and_recruits() -> void:
 	var cheap := Waters.new()
-	cheap.restore(finished_sea(0, 0).snapshot())
+	cheap.open(0, 0, 0)
 	var dear := Waters.new()
-	dear.restore(finished_sea(0, 5000).snapshot())
+	dear.open(0, 0, 5000)
 	check(dear.foe_plates("ledger_hunter") > cheap.foe_plates("ledger_hunter"), "a big price brings a tougher hunter")
 	check(dear.foe_cadence("ledger_hunter") < cheap.foe_cadence("ledger_hunter"), "and one that fires faster")
 	check(cheap.heat("fleet") == 0 and dear.heat("fleet") == 3, "ordinary crews for a small name, three steps for a legend")
@@ -1223,10 +1253,12 @@ func test_salt_mates_argue_leave_and_turn() -> void:
 
 func test_salt_endings_reachable_at_every_text_size() -> void:
 	var settings: Node = root.get_node("Settings")
+	var taps := 0
+	check(settings.TEXT_NAMES[-1] == "HUGE" and settings.TEXT_NAMES.size() == settings.TEXT_SCALES.size(), "the biggest size is in the list")
 	var captain := Sword.new()
 	captain.create(0, 0, [1, 1, 1, 0, 0, 0], 9)
 	for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
-		for size in 3:
+		for size in settings.TEXT_NAMES.size():
 			settings.values["text_size"] = size
 			for ending in ["charter_loved", "charter_feared", "crossing_loved", "crossing_feared", "yield_loved", "yield_feared"]:
 				var tale := LastWatch.new()
@@ -1241,19 +1273,26 @@ func test_salt_endings_reachable_at_every_text_size() -> void:
 					tale.duel.step = "charter"
 				check(tale.resolve() and tale.final_id == ending, "reach " + ending)
 				keep(WATCH_SAVE, tale.snapshot())
-				var set_up := await stage("res://scenes/pirate/finale.tscn", canvas)
-				var where := "%s, text %d, %s" % [ending, size, canvas]
-				var glass := Rect2(Vector2.ZERO, Vector2(canvas))
+				var play := await in_window("res://scenes/pirate/finale.tscn", canvas)
+				var where := "%s, %s text, %s" % [ending, settings.TEXT_NAMES[size], canvas]
+				var glass := root.get_visible_rect()
+				check(glass.size.is_equal_approx(Vector2(canvas)), "the canvas really is " + str(canvas))
 				for page in ["ending", "final_credits"]:
 					var needed: Array = ["READ THE FINAL CREDITS", "SAVE AND TITLE"] if page == "ending" else ["SAVE AND TITLE"]
 					for prefix in needed:
-						var b := shown_button(set_up[1], prefix)
+						var b := shown_button(play, prefix)
 						check(b != null and glass.encloses(b.get_global_rect()) and b.size.y >= 48, "%s on screen: %s %s" % [prefix, where, b.get_global_rect() if b != null else "missing"])
 					if page == "ending":
-						shown_button(set_up[1], "READ THE FINAL CREDITS").pressed.emit()
-						for i in 3: await process_frame
-						check(set_up[1].story.stage == "final_credits", "the button opens the credits: " + where)
-				await strike(set_up[0])
+						await finger(shown_button(play, "READ THE FINAL CREDITS").get_global_rect().get_center())
+						for i in 2: await process_frame
+						check(play.story.stage == "final_credits", "a finger on it opens the credits: " + where)
+				await finger(shown_button(play, "SAVE AND TITLE").get_global_rect().get_center())
+				for i in 6: await process_frame
+				check(current_scene != null and current_scene.scene_file_path == "res://scenes/title.tscn", "a finger on SAVE AND TITLE leaves: " + where)
+				unload_current_scene()
+				taps += 1
+				await leave_window(play)
+	check(taps == 2 * settings.TEXT_NAMES.size() * 6, "every size, ending and canvas was touched: %d" % taps)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 	keep(WATCH_SAVE, {})
 
@@ -1295,9 +1334,43 @@ func test_salt_controls_reach_the_edges_of_a_wide_phone() -> void:
 	tale.pick("steel")
 	keep(WATCH_SAVE, tale.snapshot())
 	var moored: RefCounted = finished_sea()
+	var boarded := Waters.new()
+	boarded.open(0)
+	boarded.capture = "fleet"
+	boarded.boarding = true
+	boarded.board_state = {"state": game.snapshot(), "hero": [0, 2], "foe": [0, -1.8], "dash": [0, 0]}
+	var fighting := Waters.new()
+	fighting.open(0, 0, 200)
+	fighting.begin("fleet")
+	fighting.boat = fighting.target + Vector2(12, 0)
 	# scene, sea save, the buttons that belong under the right thumb
 	var views := [["spine", {}, ["SWING", "DODGE", "TITLE"]], ["nearwater", at_sea.snapshot(), ["DOCK", "SEA JOBS", "RETURN TO DECK"]],
 		["nearwater", moored.snapshot(), ["CAST OFF", "CREW BOOK", "READ THE LAST WATCH"]], ["finale", {}, ["PAUSE", "SET DOWN THE RECEIPT"]]]
+	# Every size of text: a longer button may not cover its neighbour or leave the screen.
+	var settings: Node = root.get_node("Settings")
+	views.append(["nearwater", boarded.snapshot(), ["CUT"]])
+	views.append(["nearwater", fighting.snapshot(), ["DOCK"]])
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+			for view in views:
+				if not view[1].is_empty(): keep(SEA_SAVE, view[1])
+				var set_up := await stage("res://scenes/pirate/%s.tscn" % view[0], canvas)
+				for i in 2: await process_frame
+				var where := "%s, %s text, %s" % [view[0], settings.TEXT_NAMES[size], canvas]
+				var there := shown_buttons(set_up[1])
+				for i in there.size():
+					var box := there[i].get_global_rect()
+					check(Rect2(Vector2.ZERO, canvas).grow(0.5).encloses(box) and box.size.y >= 48, "%s on screen: %s %s" % [there[i].text, where, box])
+					for j in range(i + 1, there.size()):
+						var shared := box.intersection(there[j].get_global_rect())
+						check(shared.size.x < 1.0 or shared.size.y < 5.0, "%s and %s overlap: %s %s" % [there[i].text, there[j].text, where, shared])
+				for plate in set_up[1].find_children("*", "PanelContainer", true, false):
+					for b in there:
+						if plate.is_visible_in_tree(): check(not plate.get_global_rect().grow(-2).intersects(b.get_global_rect()), "%s covers the words: %s" % [b.text, where])
+				await strike(set_up[0])
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+	views.resize(4)
 	for notch in [Vector4.ZERO, Vector4(60, 0, 60, 20)]:
 		SafeFrame.pretend = notch
 		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(1280, 960)]:
@@ -1311,6 +1384,16 @@ func test_salt_controls_reach_the_edges_of_a_wide_phone() -> void:
 				for prefix in view[2]:
 					var b := shown_button(set_up[1], prefix)
 					check(b != null and safe.end.x - b.get_global_rect().end.x <= 40.0, "%s by the right edge: %s %s" % [prefix, where, b.get_global_rect() if b != null else "missing"])
+				# A new screen throws the old buttons away. The frame has to let go of them too.
+				if view[0] == "finale": set_up[1]._draw()
+				else: set_up[1]._hud()
+				for i in 3: await process_frame
+				var frame: Control = set_up[1].canvas if view[0] == "nearwater" else set_up[1].overlay
+				var stray := Button.new()
+				frame.pin(stray, Vector2(900, 300), Vector2(90, 60))
+				stray.free()
+				for i in 2: await process_frame
+				check(frame._held.size() > 0 and frame._held.all(func(n): return is_instance_valid(n) and n.get_parent() == frame), "the frame only keeps what is on it: " + where)
 				if view[0] == "nearwater" and view[2][0] == "DOCK":
 					set_up[1]._jobs()
 					for i in 3: await process_frame
@@ -1417,7 +1500,10 @@ func test_salt_no_safe_standoff_at_sea() -> void:
 				if sailing:
 					sailed_lost += lost
 					sailed_won += int(won)
-				else: parked_lost += lost
+				else:
+					parked_lost += lost
+					# Not an average: no single approach may be the safe one.
+					check(lost >= 2, "%s: parking at bearing %d is free, lost %d" % [id, bearing * 45, lost])
 		check(parked_lost >= 16, "%s: parking costs at least two planks a fight, got %.1f" % [id, parked_lost / 8.0])
 		check(sailed_won == 8 and sailed_lost <= 12, "%s: a captain who sails wins with the hull mostly whole: won %d, lost %.1f" % [id, sailed_won, sailed_lost / 8.0])
 
@@ -1512,3 +1598,190 @@ func test_salt_dock_and_cut_buttons_work_in_the_real_scenes() -> void:
 	check(play.story.duel.rival_vigour < full, "the CUT button hurts the Commodore: %d of %d" % [play.story.duel.rival_vigour, full])
 	await strike(set_up[0])
 	keep(WATCH_SAVE, {})
+
+
+# ---- Codex's review of 9c11b0b (PR #4, comment 8004970622) ----
+
+func old_save(name: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/saves/%s.json" % name))
+
+
+## tests/saves/ holds what the older builds themselves wrote (README there). None may cost a player anything.
+func test_salt_real_old_saves_keep_what_was_earned() -> void:
+	# The deck: every later step of the opening, from every step an old build could have saved.
+	for step in ["fight", "charter", "cast_off", "answer"]:
+		var raw := old_save("deck_" + step)
+		var game := Sword.new()
+		check(game.restore(raw) and game.step == step and game.bounty == int(raw["bounty"]), "the old deck save loads at " + step)
+		duel_out(game)
+		var high: int = maxi(game.bounty, int(raw["bounty"]))
+		for action in ["charter", "cast_off", "answer"]:
+			if game.act(action):
+				check(game.bounty >= high, "%s from an old %s save pulled the price from %d to %d" % [action, step, high, game.bounty])
+				high = game.bounty
+	for version in [1, 2, 3, 4, 5]:
+		for place in ["ashore", "battle"]:
+			var where := "version %d, %s" % [version, place]
+			var raw := old_save("sea_v%d_%s" % [version, place])
+			check(int(raw["nearwater"]) == version, where + " is the real thing")
+			var sea := Waters.new()
+			check(sea.restore(raw), where + " loads")
+			var chapters := {1: 130, 3: 330}
+			for port in chapters:
+				if int(raw["stories"][port]) >= 3: check(sea.bounty >= chapters[port], "%s keeps the price of chapter %d: %d" % [where, port, sea.bounty])
+			check(sea.bounty >= int(raw.get("bounty", 0)) and sea.reputation == int(raw["rep"]) and sea.silver == int(raw["silver"]), where + " keeps price, name and silver")
+			check(sea.crew.size() == raw["crew"].size() and sea.quarrels.is_empty(), where + " keeps the crew, and nobody is cross yet")
+			sea.sync_bounty(660)
+			check(sea.bounty >= 660, where + " takes the old deck price")
+			if place == "battle":
+				check(sea.battle == "fleet" and sea.battle_hp == int(raw["battle_hp"]), where + " is still mid-fight")
+				for tick in 3600:
+					if sea.battle.is_empty(): break
+					Bot.battle_tick(sea, 1.0 / 60.0)
+				check(sea.capture == "fleet", where + " can still be won")
+			var again := Waters.new()
+			check(again.restore(JSON.parse_string(JSON.stringify(sea.snapshot()))) and int(again.snapshot()["nearwater"]) == Waters.SAVE_VERSION and again.bounty == sea.bounty, where + " saves on as the new version")
+
+
+func test_salt_a_volley_in_the_air_survives_a_save() -> void:
+	for id in ["fleet", "monster"]:
+		var sea := Waters.new()
+		sea.open(0, 0, 130)
+		sea.begin(id)
+		sea.boat = sea.target + Vector2(14, 0)
+		for tick in 600:
+			sea.steer(1.0 / 60.0, 0.4, 0.6)
+			if sea.volley_incoming(): break
+		check(sea.volley_incoming(), id + " has its guns laid")
+		var cold := Waters.new()
+		check(cold.restore(JSON.parse_string(JSON.stringify(sea.snapshot()))), "restore mid-warning")
+		check(cold.volley_incoming() and cold.aim_spot.distance_to(sea.aim_spot) < 0.01 and is_equal_approx(cold.foe_yaw, sea.foe_yaw), "same warning, same ring, same heading")
+		var before: int = sea.hull
+		for tick in 120:
+			for ship in [sea, cold]: ship.steer(1.0 / 60.0, 0.0, 0.6)
+			check(cold.hull == sea.hull and cold.volley_set == sea.volley_set, "%s tick %d plays out the same" % [id, tick])
+		check(cold.target.distance_to(sea.target) < 0.05, "and the foe is in the same water")
+		check(sea.enemy_wait > 0 and before >= sea.hull, "the volley came down")
+
+
+func same_save(path: String, before: Dictionary) -> bool:
+	var now := kept(path)
+	for stamp in ["_saved_at"]:
+		now.erase(stamp)
+		before.erase(stamp)
+	return JSON.stringify(now) == JSON.stringify(before)
+
+
+func test_salt_back_at_a_crippled_ship_pauses() -> void:
+	var sea := Waters.new()
+	sea.open(0, 0, 200)
+	sea.capture = "fleet"
+	sea.target = sea.boat + Vector2(9, 0)
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	check(shown_button(play, "BOARD ·") != null, "the choice is up")
+	for way in [Node.NOTIFICATION_WM_GO_BACK_REQUEST, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		play.propagate_notification(way)
+		for i in 3: await process_frame
+		check(play.pause and shown_button(play, "RESUME") != null and shown_button(play, "SAVE AND TITLE") != null, "it pauses and offers the title")
+		check(shown_button(play, "BOARD ·") == null, "with the choice put away")
+		var state := JSON.stringify(play.logbook.snapshot())
+		var file := kept(SEA_SAVE)
+		for tick in 60: play._physics_process(1.0 / 60.0)
+		check(JSON.stringify(play.logbook.snapshot()) == state and same_save(SEA_SAVE, file), "nothing moves while it's paused")
+		var resume := shown_button(play, "RESUME")
+		if resume != null: await finger(resume.get_global_rect().get_center())
+		play._physics_process(1.0 / 60.0)
+		for i in 3: await process_frame
+		check(not play.pause and play.logbook.capture == "fleet" and shown_button(play, "BOARD ·") != null, "RESUME brings the same choice back")
+	play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	for i in 3: await process_frame
+	play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	for i in 3: await process_frame
+	play._physics_process(1.0 / 60.0)
+	check(not play.pause and shown_button(play, "BOARD ·") != null, "Back twice is back to the choice")
+	await leave_window(play)
+	keep(SEA_SAVE, {})
+
+
+## Pause each kind of play, then press everything under the card, by finger and by its own handler.
+func test_salt_paused_means_paused() -> void:
+	var duel: RefCounted = duel_with("watcher", 0)
+	duel._open_rival(5.0)
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel.snapshot())
+	tale.pick("steel")
+	var walking: Dictionary = tale.snapshot()
+	walking["foot"] = [tale.marker().x, tale.marker().y]
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	tale.rival_foot = tale.foot + Vector2(0, -1.0)
+	tale.duel._open_rival(5.0)
+	var fighting: Dictionary = tale.snapshot()
+	var battle := Waters.new()
+	battle.open(0, 0, 200)
+	battle.begin("fleet")
+	battle.boat = battle.target + Vector2(12, 0)
+	battle.yaw = PI
+	var mouth := Waters.new()
+	mouth.open(0)
+	mouth.boat = mouth.harbours[1] + Vector2(1, 1)
+	var ashore := Waters.new()
+	ashore.open(0)
+	ashore.arrive(0)
+	ashore.port = 1
+	ashore.stories[1] = 1
+	ashore.foot = ashore.marker()
+	var leaving := Waters.new()
+	leaving.open(0)
+	leaving.arrive(0)
+	leaving.foot = Vector2(0, 5)
+	var fitting := Waters.new()
+	fitting.open(0)
+	fitting.arrive(0)
+	fitting.silver = 9
+	fitting.take_room(0)
+	fitting.room_foot = Vector2(0, -1.4)
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "fleet"
+	deck.boarding = true
+	deck.board_state = {"state": duel.snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var sea_acts := ["_fire:port", "_dock", "_cast", "_land", "_room_fit", "_room_leave", "_board_parry", "_board_evade", "_board_cut", "_board_tricks",
+		"_jobs", "_shipyard", "_world_chart", "_crew_book", "_log", "_deck", "_show_shore_check", "_show_signature"]
+	var watch_acts := ["_objective", "_parry", "_dodge", "_strike", "_tricks"]
+	var views := [["finale", WATCH_SAVE, fighting, watch_acts], ["finale", WATCH_SAVE, walking, watch_acts],
+		["spine", VOYAGE_SAVE, duel.snapshot(), ["_swing", "_parry", "_dodge", "_tricks", "_interact", "_sail"]]]
+	for sea in [battle, mouth, ashore, leaving, fitting, deck]: views.append(["nearwater", SEA_SAVE, sea.snapshot(), sea_acts])
+	for view in views:
+		keep(VOYAGE_SAVE, duel.snapshot())
+		keep(view[1], view[2])
+		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+		play._physics_process(1.0 / 60.0)
+		play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		for i in 3: await process_frame
+		var where: String = view[0] + (" " + str(view[2].get("battle", "")) + str(view[2].get("stage", "")))
+		var resume := shown_button(play, "RESUME")
+		check(resume != null, where + " pauses on Back")
+		var rules: RefCounted = play.get("story") if play.get("story") != null else (play.get("logbook") if play.get("logbook") != null else play.voyage)
+		var state := JSON.stringify(rules.snapshot())
+		var blade: String = JSON.stringify(play.board.snapshot()) if view[0] == "nearwater" else ""
+		var file := kept(view[1])
+		var spots: Array[Vector2] = []
+		for b in shown_buttons(play):
+			if not b.text in ["RESUME", "SAVE AND TITLE"]: spots.append(b.get_global_rect().get_center())
+		check(spots.size() > 0, where + " still has its controls on screen")
+		for spot in spots: await finger(spot)
+		for act in view[3]:
+			var parts: PackedStringArray = act.split(":")
+			if parts.size() > 1: play.call(parts[0], parts[1])
+			else: play.call(parts[0])
+		for tick in 60: play._physics_process(1.0 / 60.0)
+		check(JSON.stringify(rules.snapshot()) == state, where + ": a paused press changed the game")
+		if view[0] == "nearwater": check(JSON.stringify(play.board.snapshot()) == blade, where + ": a paused press changed the deck fight")
+		check(same_save(view[1], file), where + ": a paused press changed the save")
+		check(shown_button(play, "RESUME") != null and not root.get_node("Loader").busy(), where + " is still paused")
+		root.get_node("Loader")._path = ""
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
