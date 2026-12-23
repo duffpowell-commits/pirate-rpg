@@ -1103,6 +1103,14 @@ func finger(at: Vector2) -> void:
 	for down in [true, false]: await thumb(1, at, down)
 
 
+func steer(index: int, at: Vector2) -> void:
+	var drag := InputEventScreenDrag.new()
+	drag.index = index
+	drag.position = root.get_final_transform() * at
+	Input.parse_input_event(drag)
+	for i in 2: await process_frame
+
+
 func thumb(index: int, at: Vector2, down: bool) -> void:
 	var touch := InputEventScreenTouch.new()
 	touch.index = index
@@ -1738,6 +1746,8 @@ func test_salt_fight_buttons_answer_the_thumb_landing() -> void:
 			var hold := rudder.get_global_rect().get_center()
 			await thumb(0, hold, true)
 			check(rudder._touch == 0, view[0] + ": the left thumb holds the stick")
+			await steer(0, hold + Vector2(40, 0))
+			check(rudder.axis.x > 0.3, view[0] + ": and is pushing it")
 			fight.set_rival("watcher")
 			fight.danger_clock = float(fight.rival_profile()["telegraph"]) - 0.05
 			play._physics_process(1.0 / 60.0)
@@ -1756,8 +1766,15 @@ func test_salt_fight_buttons_answer_the_thumb_landing() -> void:
 	sea._physics_process(1.0 / 60.0)
 	var guns: Button = sea.starboard_fire if sea.port_fire.disabled else sea.port_fire
 	check(not guns.disabled, "a broadside bears")
+	var helm: Vector2 = sea.stick.get_global_rect().get_center()
+	await thumb(0, helm, true)
+	await steer(0, helm + Vector2(20, -40))
+	check(sea.stick.axis.length() > 0.3, "the left thumb is steering")
+	check(not guns.disabled, "a broadside still bears")
 	await thumb(1, guns.get_global_rect().get_center(), true)
 	check(sea.logbook.guns_wait > 0.0, "the guns wait for the thumb to lift")
+	check(sea.stick._touch == 0 and sea.stick.axis.length() > 0.3, "firing doesn't let go of the helm")
+	await thumb(0, helm, false)
 	await thumb(1, Vector2(700, 300), false)
 	await leave_window(sea)
 	check(tried == 9, "three moves in three duels: %d" % tried)
