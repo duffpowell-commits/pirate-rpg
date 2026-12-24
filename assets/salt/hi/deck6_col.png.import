@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/deck6_col.png-1eb08ea7d3b2fa80801e60c75a6cac2
 
 [params]
 
-compress/mode=1
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.85

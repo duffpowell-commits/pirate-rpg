@@ -2,6 +2,7 @@ extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
 const Voyage = preload("res://scripts/pirate/voyage.gd")
+const Planks = preload("res://scripts/salt/planks.gd")
 const SAVE_VERSION := 6
 const PORTS := 12
 const FIRST_REGION_END := 4
@@ -593,8 +594,13 @@ func walk_room(dt: float, direction: Vector2) -> void:
 func walk(dt: float, direction: Vector2) -> void:
 	if port<0: return
 	foot+=direction.limit_length()*4.4*clampf(dt,0,0.08)
-	foot=Vector2(clampf(foot.x,-7.7,7.7),clampf(foot.y,-8.8,6.4))
+	foot=_on_shore(Vector2(clampf(foot.x,-7.7,7.7),clampf(foot.y,-8.8,6.4)))
 	line_left=maxf(0,line_left-dt)
+
+
+## Tinwake Cut is the same carved quay the first chapter walks, so it has the same edges here.
+func _on_shore(at: Vector2) -> Vector2:
+	return Planks.keep(at,Art.catalog()["voyage"]["world"].get("port_walk",[])) if port==0 else at
 
 
 func marker() -> Vector2:
@@ -897,7 +903,7 @@ func restore(raw: Variant) -> bool:
 	class_choice=clampi(int(raw.get("role",0)),0,6)
 	origin_choice=clampi(int(raw.get("origin",0)),0,4)
 	boat=point(raw["boat"])
-	foot=point(raw["foot"])
+	foot=_on_shore(point(raw["foot"]))
 	yaw=float(raw.get("yaw",PI))
 	speed=float(raw.get("speed",0))
 	for i in PORTS:

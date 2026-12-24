@@ -252,8 +252,6 @@ func _check_model_scale(f: String, root: Node3D, sk: Skeleton3D) -> void:
 	check(toe_i < 0 or toe.z > foot.z, f + " faces +Z like the mannequin")
 
 
-## Texture imports are explicit: colour maps are sRGB and never normal maps; only *_n / *_normal
-## files may be normal maps. (Godot's "detect" setting can flip a colour map to a normal map.)
 ## Every person the game can show, in both sets of models, with every piece the look asks for.
 func test_salt_carved_people_are_whole() -> void:
 	var Look = load("res://scripts/salt/look.gd")
@@ -278,6 +276,24 @@ func test_salt_carved_people_are_whole() -> void:
 	for named in ["watcher", "breaker", "high_seal", "hunter"]:
 		check(looks.has(load("res://scripts/salt/duel.gd").look_of(named)), "%s has a look" % named)
 	check(load("res://scripts/salt/duel.gd").look_of("high_seal") == "commodore", "Slate is the commodore")
+
+
+## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
+## cuff runs from inside the sleeve to inside the fist and bends with both. (The commodore's overlap.)
+func test_salt_hands_are_joined_to_sleeves() -> void:
+	for set_name in ["hi", "lo"]:
+		var body: Node3D = (load("res://assets/salt/%s/captain.glb" % set_name) as PackedScene).instantiate()
+		var piece: MeshInstance3D = body.find_child("body_body", true, false)
+		var parts: Array = piece.mesh.surface_get_arrays(0)
+		var each: int = parts[Mesh.ARRAY_BONES].size() / parts[Mesh.ARRAY_VERTEX].size()
+		for side in ["l", "r"]:
+			var shared := 0
+			for v in parts[Mesh.ARRAY_VERTEX].size():
+				var pull := {}
+				for k in each: pull[str(piece.skin.get_bind_name(parts[Mesh.ARRAY_BONES][v * each + k]))] = parts[Mesh.ARRAY_WEIGHTS][v * each + k]
+				if pull.get("lowerarm_" + side, 0.0) > 0.1 and pull.get("hand_" + side, 0.0) > 0.1: shared += 1
+			check(shared >= 8, "%s: the captain's %s sleeve and hand are joined (%d points)" % [set_name, side, shared])
+		body.free()
 
 
 ## The arms follow the fight's clock and never touch it.
@@ -361,6 +377,49 @@ func test_salt_old_saves_open_on_the_carved_places() -> void:
 		await strike(got[0])
 
 
+## Sailing back to Tinwake Cut puts you on the same carved quay, so it has the same edges as chapter one.
+func test_salt_coming_back_to_the_first_port_stays_on_the_planks() -> void:
+	var room: Array = load("res://scripts/pirate_assets.gd").catalog()["voyage"]["world"]["port_walk"]
+	var wide := float(room[0][1])
+	for spot in [Vector2(7.7, -8.8), Vector2(-7.7, -8.8), Vector2(7.7, 6.4), Vector2(-7.7, 2.0)]:
+		var sea := Waters.new()
+		sea.open(0)
+		sea.port = 0
+		sea.foot = spot                    # where the older, wider shore let you save
+		var raw: Dictionary = sea.snapshot()
+		check(raw["foot"] == [spot.x, spot.y], "the old save holds %s" % spot)
+		var back := Waters.new()
+		check(back.restore(raw), "and it opens")
+		check(absf(back.foot.x) <= wide and back.foot.y >= float(room[0][0]), "standing on the quay, at %s" % back.foot)
+		for push in [Vector2(1, -1), Vector2(-1, -1), Vector2(1, 0), Vector2(-1, 1)]:
+			for step in 120: back.walk(0.05, push)
+			check(absf(back.foot.x) <= wide + 0.001 and back.foot.y >= float(room[0][0]) - 0.001, "and can't be walked off it: %s" % back.foot)
+		for goal in [back.marker(), Vector2(0, 4.9)]:
+			for step in 240: back.walk(0.05, (goal - back.foot) * 4.0)
+			check(back.in_reach(goal), "the mark and the gangplank are both in reach: %s" % goal)
+	# The plain shores keep the room they had.
+	var far := Waters.new()
+	far.open(0)
+	far.port = 1
+	for step in 200: far.walk(0.05, Vector2(1, -1).normalized())
+	check(far.foot.is_equal_approx(Vector2(7.7, -8.8)), "Knucklemere is as wide as before: %s" % far.foot)
+
+
+## A phone unpacks plain pictures to four bytes a dot. The carved set stays squeezed in video memory.
+func test_salt_carved_pictures_stay_small_in_memory() -> void:
+	for set_name in ["hi", "lo"]:
+		var held := 0
+		for path: String in _files("res://assets/salt/" + set_name, [".png.import"]):
+			var picture: Texture2D = load(path.trim_suffix(".import"))
+			var cfg := ConfigFile.new()
+			cfg.load(path)
+			check(int(cfg.get_value("params", "compress/mode", 0)) in [2, 4], "%s is squeezed in video memory" % path)
+			held += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
+		check(held < 48_000_000, "the whole %s set holds %d MB" % [set_name, held / 1_000_000])
+
+
+## Texture imports are explicit: colour maps are sRGB and never normal maps; only *_n / *_normal
+## files may be normal maps. (Godot's "detect" setting can flip a colour map to a normal map.)
 func test_texture_imports_explicit() -> void:
 	for path: String in _files("res://assets", [".png.import", ".jpg.import", ".jpeg.import", ".webp.import"]):
 		var cfg := ConfigFile.new()

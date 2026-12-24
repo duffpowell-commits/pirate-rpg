@@ -11,6 +11,7 @@ const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const Duel = preload("res://scripts/salt/duel.gd")
 const Weather = preload("res://scripts/salt/weather.gd")
+const Planks = preload("res://scripts/salt/planks.gd")
 ## Who is standing at the mark, step by step. Their looks: assets/pirate.json "people".
 const AT_THE_MARK := {"unstarted":"harbour_keeper","brief":"harbour_keeper","check":"harbour_keeper","challenge":"challenge_person","charter":"challenge_person","cast_off":"captain"}
 const SAVE_PATH := "user://pirate_voyage_v1.json"
@@ -176,16 +177,8 @@ func _recast() -> void:
 
 func _limit(p: Vector3) -> Vector3:
 	var at := Vector3(clampf(p.x,-world_limit.x,world_limit.x),0,clampf(p.z,-world_limit.y,world_limit.y))
-	# The carved places have walls: half the room there is to walk, from the far end to the near one.
-	var room: Array = map_data.get(scene_kind+"_walk",[])
-	if room.is_empty(): return at
-	at.z = clampf(at.z,float(room[0][0]),float(room[-1][0]))
-	for i in range(1,room.size()):
-		if at.z <= float(room[i][0]):
-			var wide := remap(at.z,float(room[i-1][0]),float(room[i][0]),float(room[i-1][1]),float(room[i][1]))
-			at.x = clampf(at.x,-wide,wide)
-			break
-	return at
+	var feet := Planks.keep(Vector2(at.x,at.z),map_data.get(scene_kind+"_walk",[]))
+	return Vector3(feet.x,0,feet.y)
 
 
 func _camera(t: float) -> void:
