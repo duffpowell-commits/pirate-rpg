@@ -1783,6 +1783,19 @@ func test_salt_warnings_and_captions_cover_nothing() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
+## The name under the icon and in the browser tab, without moving anybody's saves. The package id is what
+## a phone goes by, so it never changes.
+func test_salt_goes_by_its_own_name() -> void:
+	check(ProjectSettings.get_setting("application/config/name") == "Salt & Articles", "the game says its name")
+	var preset := ConfigFile.new()
+	check(preset.load("res://export_presets.cfg") == OK, "the phone preset opens")
+	check(preset.get_value("preset.0.options", "package/name") == "Salt & Articles", "so does the phone icon")
+	check(preset.get_value("preset.0.options", "package/unique_name") == "com.duffpowell.piraterpg", "the package id stays put")
+	check(OS.get_user_data_dir().ends_with("app_userdata/Pirate RPG"), "saves stay where they were: " + OS.get_user_data_dir())
+	for name in DirAccess.get_files_at("res://scripts/pirate"):
+		if name.get_extension() == "gd": check(not FileAccess.get_file_as_string("res://scripts/pirate/" + name).contains("Pirate RPG"), name + " still uses the working name")
+
+
 ## A browser has only the font inside the game, so a mark that font can't draw shows as an empty box.
 func test_salt_every_mark_can_be_drawn_in_a_browser() -> void:
 	var face := ThemeDB.fallback_font

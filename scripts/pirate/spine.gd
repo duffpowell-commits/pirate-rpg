@@ -651,7 +651,7 @@ func _ending_panel() -> void:
 	if voyage.step=="ending":
 		panel.add_child(UI.button("READ THE CREDITS",func(): voyage.act("credits"); _save(); _hud(),63))
 	else:
-		panel.add_child(_wrap("Pirate RPG  ·  3i’d Fox Studios",25))
+		panel.add_child(_wrap("Salt & Articles  ·  3i’d Fox Studios",25))
 	panel.add_child(UI.button("RETURN TO TITLE",_leave,56))
 
 

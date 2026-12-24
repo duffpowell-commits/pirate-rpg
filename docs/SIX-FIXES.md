@@ -26,7 +26,7 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 21 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 36 ways, the review's
+6. **Tests.** 22 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 36 ways, the review's
    six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
@@ -73,3 +73,5 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 - The marks beside a chosen origin and class drew as empty boxes in a browser. Every mark in the game is now one
   its own font can draw, and a test reads all the scripts and words for any that isn't.
 - At HUGE text SIGN AND WALK was cut off by the card. It and BACK TO TITLE now stay under the choices.
+- The phone icon and the browser tab said Pirate RPG, the working name. They say Salt & Articles now. The package id
+  and the save folder keep their old names on purpose, so nothing already installed or saved is lost.
