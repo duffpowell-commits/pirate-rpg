@@ -55,8 +55,8 @@ func clear() -> void:
 
 ## Move a save this build can't read out of the way instead of writing over it.
 func set_aside() -> void:
-	for file in [path, path + ".tmp"]:
-		if FileAccess.file_exists(file): DirAccess.rename_absolute(ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(path + ".kept"))
+	for end in ["", ".tmp"]:
+		if FileAccess.file_exists(path + end): DirAccess.rename_absolute(ProjectSettings.globalize_path(path + end), ProjectSettings.globalize_path(path + ".kept" + end))
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.

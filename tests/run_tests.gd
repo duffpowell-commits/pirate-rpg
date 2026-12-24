@@ -1824,6 +1824,13 @@ func test_salt_a_save_survives_a_kill() -> void:
 	check(int(file.read().get("islands", 0)) == 12, "a cut-off file falls back to the finished one beside it")
 	file.clear()
 	check(not file.exists() and file.read().is_empty(), "clearing takes both")
+	for end in ["", ".tmp"]:
+		var part := FileAccess.open(file.path + end, FileAccess.WRITE)
+		part.store_string("old" + end)
+		part.close()
+	file.set_aside()
+	check(FileAccess.get_file_as_string(file.path + ".kept") == "old" and FileAccess.get_file_as_string(file.path + ".kept.tmp") == "old.tmp", "setting aside keeps both files")
+	for end in [".kept", ".kept.tmp"]: wipe_file(file.path + end)
 	file.free()
 
 
