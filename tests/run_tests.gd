@@ -2057,6 +2057,87 @@ func test_salt_new_game_asks_before_ending_a_voyage() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
 
 
+## Godot's license, and those of the parts inside it, ask for their words to travel with every copy of the game.
+func test_salt_the_licenses_come_with_the_game() -> void:
+	for row in LastWatch.new().storybook["credits"]:
+		check(not str(row).to_lower().contains("private"), "the last credits don't call a public game private: " + str(row))
+	var settings: Node = root.get_node("Settings")
+	for canvas in [Vector2i(1560, 720), Vector2i(1280, 720)]:
+		for text_size in 4:
+			settings.values["text_size"] = text_size
+			var where := "%s at text size %d" % [canvas, text_size]
+			var play = await in_window("res://scenes/title.tscn", canvas)
+			for name in ["SETTINGS", "CREDITS"]:
+				var next := shown_button(play, name)
+				if next == null: check(false, where + ": no " + name); continue
+				next.pressed.emit()
+				for i in 3: await process_frame
+			var words := shown_text(play)
+			check(words.contains("Godot Engine") and words.contains(Engine.get_license_text().strip_edges()), where + ": Godot's notice is there whole")
+			check(done_is_in_reach(play, canvas), where + ": the credits can be shut")
+			var more := shown_button(play, "OTHER LICENSES")
+			check(more != null, where + ": and the way to the rest")
+			if more != null and text_size in [0, 3]:
+				more.pressed.emit()
+				for i in 3: await process_frame
+				words = shown_text(play)
+				var missing := []
+				for part in Engine.get_copyright_info():
+					if not words.contains(str(part["name"])): missing.append(part["name"])
+				for kind in Engine.get_license_info():
+					if not words.contains(str(Engine.get_license_info()[kind]).strip_edges()): missing.append(kind)
+				check(missing.is_empty(), where + ": every part and every license: %s" % [missing])
+				check(done_is_in_reach(play, canvas), where + ": the licenses can be shut")
+			await leave_window(play)
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+
+
+## Settings is longer than a phone. A thumb landing on its buttons has to scroll it, and must not press them.
+func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
+	var settings: Node = root.get_node("Settings")
+	var before: Dictionary = settings.values.duplicate(true)
+	for text_size in [1, 3]:
+		settings.values["text_size"] = text_size
+		var play = await in_window("res://scenes/title.tscn", Vector2i(1560, 720))
+		shown_button(play, "SETTINGS").pressed.emit()
+		for i in 3: await process_frame
+		var kept: Dictionary = settings.values.duplicate(true)
+		var scroll: ScrollContainer = shown_button(play, "CREDITS").get_parent().get_parent()
+		var glass := scroll.get_global_rect()
+		# Starting on whichever button is lowest in view, like a thumb does.
+		for turn in 14:
+			var under: Array = shown_buttons(scroll).filter(func(b): return glass.encloses(b.get_global_rect()))
+			var from: Vector2 = under[-1].get_global_rect().get_center() if not under.is_empty() else glass.get_center()
+			await thumb(1, from, true)
+			for step in 10:
+				var slide := InputEventScreenDrag.new()
+				slide.index = 1
+				slide.position = root.get_final_transform() * (from - Vector2(0, 18 * (step + 1)))
+				slide.relative = Vector2(0, -18)
+				Input.parse_input_event(slide)
+				await process_frame
+			await thumb(1, from - Vector2(0, 180), false)
+			for i in 6: await process_frame
+			if glass.encloses(shown_button(play, "CREDITS").get_global_rect()): break
+		check(glass.encloses(shown_button(play, "CREDITS").get_global_rect()), "text size %d: swiping gets to CREDITS, at %s of %s" % [text_size, shown_button(play, "CREDITS").get_global_rect(), glass])
+		check(settings.values == kept, "text size %d: and changes nothing on the way" % text_size)
+		if glass.encloses(shown_button(play, "CREDITS").get_global_rect()):
+			await finger(shown_button(play, "CREDITS").get_global_rect().get_center())
+			for i in 3: await process_frame
+			check(shown_button(play, "OTHER LICENSES") != null, "text size %d: a tap still opens it" % text_size)
+		await leave_window(play)
+	settings.values = before
+
+
+## The newest sheet's DONE is on the glass, whole.
+func done_is_in_reach(under: Node, canvas: Vector2i) -> bool:
+	var sheets := get_nodes_in_group("sheet").filter(func(one): return under.is_ancestor_of(one) and not one.is_queued_for_deletion())
+	if sheets.is_empty(): return false
+	for button in sheets[-1].find_children("*", "Button", true, false):
+		if button.text == "DONE": return Rect2(Vector2.ZERO, canvas).encloses(button.get_global_rect())
+	return false
+
+
 ## The update offer and the dev menu both cover the screen while the fight runs on underneath.
 func test_salt_nothing_pops_up_over_a_fight() -> void:
 	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())

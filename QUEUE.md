@@ -1,4 +1,4 @@
 # Salt & Articles
-- NOW: get the whole M0 to M7 voyage, with its fixes, onto `main`. Fixes and checks: docs/SIX-FIXES.md.
-- NEXT: the longer story, once Duff answers its open questions. Then the art pass, when he lifts its hold.
+- NOW: the locked art goes into the game, in its own pull request. The first public test build went up Dec 24, 2026.
+- NEXT: the longer story, once Duff answers its open questions.
 - LATER: a real phone, iPhone, sound and frame rate check.
