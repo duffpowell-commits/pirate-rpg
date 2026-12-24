@@ -73,6 +73,7 @@ func _ready() -> void:
 	add_child(realm)
 	_drop("voyage_finale",Vector3.ZERO)
 	hero=_drop("voyage_hero",_at(story.foot))
+	Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 	hero.rotation.y=PI
 	hint=_drop("voyage_marker",Vector3.ZERO)
 	add_child(Weather.new("storm"))

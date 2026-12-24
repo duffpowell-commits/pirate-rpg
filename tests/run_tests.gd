@@ -318,6 +318,43 @@ func test_salt_every_class_wears_its_own() -> void:
 	Look.force = ""
 
 
+## The captain keeps their class on wherever they walk after chapter one: boarding a ship, ashore, below, and the last pier.
+func test_salt_captain_stays_dressed() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for role in [1, 6]:                 # 2, the navigator, is the captain as carved
+			var game := duel_with("watcher", role)
+			keep(VOYAGE_SAVE, game.snapshot())
+			var kit: String = game.role_profile()["asset"]
+			for place in ["boarding", "port", "room"]:
+				var sea := Waters.new()
+				sea.open(role)
+				sea.port = 1
+				if place == "room": sea.port = -1; sea.room = 0
+				if place == "boarding": sea.port = -1; sea.boarding = true
+				keep(SEA_SAVE, sea.snapshot())
+				var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+				play.logbook.port = sea.port; play.logbook.room = sea.room; play.logbook.boarding = sea.boarding
+				play._scene()
+				check(wears(play.driver, kit), "%s: %s is still %s in the %s" % [set_name, role, kit, place])
+				await leave_window(play)
+			var tale = load("res://scripts/pirate/finale_rules.gd").new()
+			check(tale.begin(finished_sea(), game.snapshot()), "the last watch opens")
+			keep(WATCH_SAVE, tale.snapshot())
+			var pier = await in_window("res://scenes/pirate/finale.tscn", Vector2i(1560, 720))
+			check(wears(pier.hero, kit), "%s: %s is still %s on the last pier" % [set_name, role, kit])
+			await leave_window(pier)
+	Look.force = ""
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
+
+
+func wears(who: Node3D, asset: String) -> bool:
+	var own := false
+	for piece in who.find_children("*", "MeshInstance3D", true, false): if str(piece.name) == "blade_gear" and piece.is_visible_in_tree(): own = true
+	return own and who.get("_gear") == asset
+
+
 ## Every ship that sails has its carved hull, in both sets, about the size of the plain one it replaced.
 func test_salt_ships_are_carved() -> void:
 	var Look = load("res://scripts/salt/look.gd")
@@ -362,15 +399,22 @@ func test_salt_beasts_are_carved_and_dive() -> void:
 	sea.target = sea.boat + Vector2(6, -7)
 	keep(SEA_SAVE, sea.snapshot())
 	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
-	for up in [true, false]:
+	# It changes with the rules on the same frame, down and up again, not a moment later.
+	for up in [true, false, true, false]:
 		play.logbook.enemy_wait = 3.5 if up else 1.0
-		for i in 80:
-			play.logbook.enemy_wait = 3.5 if up else 1.0
-			await physics_frame
-		check(play.logbook.surfaced() == up, "the rules say it is %s" % ("up" if up else "under"))
-		var box: AABB = play.target_model.find_children("*", "MeshInstance3D", true, false)[0].get_aabb()
-		var top: float = play.target_model.position.y + box.end.y
-		check(top > 0.9 if up else top < -0.1, "and it %s, its back at %.2f" % ["shows" if up else "is out of sight", top])
+		play._physics_process(0.016)
+		play.logbook.enemy_wait = 3.5 if up else 1.0
+		for later in 2:
+			check(play.logbook.surfaced() == up, "the rules say it is %s" % ("up" if up else "under"))
+			var box: AABB = play.target_model.find_children("*", "MeshInstance3D", true, false)[0].get_aabb()
+			var top: float = play.target_model.position.y + box.end.y
+			var wake: float = (play.open_sea._paint.get_shader_parameter("below") as Vector4).w
+			var when := "at once" if later == 0 else "and later"
+			if up: check(play.target_model.visible and top > 0.4 and wake == 0.0, "it shows %s, its back at %.2f" % [when, top])
+			else: check(not play.target_model.visible and wake == 1.0, "it is out of sight %s, all but the pale wake (%.2f)" % [when, wake])
+			for i in 40:
+				play.logbook.enemy_wait = 3.5 if up else 1.0
+				await physics_frame
 	await leave_window(play)
 
 
