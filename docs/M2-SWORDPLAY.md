@@ -1,0 +1,13 @@
+# M2 Swordplay and dice
+## What this pass is
+The first voyage remains playable through the same ending. Seven class kits have weapon, reach, cooldown, damage and pace in the catalog; each weapon is a separately swappable placeholder scene. Every class gets three named once-per-bout tricks and can swing, parry a telegraph for a riposte, or dodge with recovery. Berrit’s short cadence and Pell’s long reach ask for different spacing. A loss returns to a visible choice to retry the quay bout and does not auto-win it.
+The player can choose Talk, Sneak, or Climb at the clerk instead of being given the outcome by the game. The optional dock spotter Tern Low grants +1 Sneak or +2 Climb and does not join combat. Only one spotter can contribute. Fight uses the common bonus policy; tricks display their precise distribution before commitment and are single-use. A failed combat roll cannot end play by itself. No dice changes the result of a normal sword swing, dodge or parry.
+Plain title New Game now keeps the old campaign until the player actually signs the creator; leaving without signing does not discard it.
+
+## Proof at this milestone
+- Godot 4.8 scripts/headless: existing 22 checks, 20 creator-to-credits seeds, exact opening save RNG, M2 rule tests. The honest test samples talk, sneak, climb, fight 10,000 times each without and with the spotter; real sampler and displayed exact distribution agree to the tolerance. Per-run counts are in the test output. Also verify displayed dice and one-use behavior for all 21 unique tricks and the shared Feint.
+- The normal drawn flow uses the title, UI, touch stick and a cold deck Continue; a second drawn harness uses honestly reachable pre-duel saves for each class, real controls, both enemies, a chosen class trick and screenshots of the odds and resulting fight. These proofs are rendered emulator/cloud evidence, not a physical phone evaluation.
+- Still M3+ scope: no sea battles/monsters, no second walkable island, no crew recruitment stories, no full artwork or audio, no measured human campaign duration. Tern is a temporary harbour spotter, not a full crew arc. Never count them against the eight-member recruitment/story floor.
+
+### Starter camera test safeguard
+The camera smoke check still demands a rendered world-space speed below 2× the hero's top speed. At process_frame the camera position is from the preceding render update, so the test divides that distance by that update’s actual delta, not the next frame’s. Deliberately uneven 14/55 FPS reproduced a false red on the same fixture camera; paired timestamps kept the original bound. No camera gameplay was changed by this test fix.

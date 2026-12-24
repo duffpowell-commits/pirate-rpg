@@ -1,0 +1,2538 @@
+{
+  "palette": {
+    "menu_paper": "e4c99b",
+    "menu_ink": "292128",
+    "sea": "216267",
+    "hull": "a55041",
+    "sail": "f7dfad",
+    "outline": "201d27",
+    "islet": "385a58",
+    "sand": "b38967",
+    "water": "376d70",
+    "rail": "753a3d",
+    "rock": "51596b",
+    "region0": "6f8c6b",
+    "region1": "438287",
+    "region2": "a57a50",
+    "hair": "40242c",
+    "face": "deb48f",
+    "coat": "315868",
+    "rival": "933f44",
+    "npc": "407f63",
+    "gold": "f5cb79",
+    "lichen": "426960",
+    "linen": "a2a899",
+    "foam": "d5ddba",
+    "basalt": "394454",
+    "terracotta": "a2674c",
+    "signal": "d4a04c"
+  },
+  "models": {
+    "title_diorama": "res://scenes/pirate/title_diorama.tscn",
+    "voyage_hero": "res://scenes/pirate/spine_sailor.tscn",
+    "voyage_port": "res://scenes/pirate/spine_port.tscn",
+    "voyage_deck": "res://scenes/pirate/spine_deck.tscn",
+    "voyage_marker": "res://scenes/pirate/spine_marker.tscn",
+    "weapon_duelist": "res://scenes/pirate/weapon_duelist.tscn",
+    "weapon_gunner": "res://scenes/pirate/weapon_gunner.tscn",
+    "weapon_navigator": "res://scenes/pirate/weapon_navigator.tscn",
+    "weapon_tide_witch": "res://scenes/pirate/weapon_tide_witch.tscn",
+    "weapon_surgeon": "res://scenes/pirate/weapon_surgeon.tscn",
+    "weapon_silver_tongue": "res://scenes/pirate/weapon_silver_tongue.tscn",
+    "weapon_rigger": "res://scenes/pirate/weapon_rigger.tscn",
+    "nearwater_ship": "res://scenes/pirate/nearwater_ship.tscn",
+    "nearwater_enemy": "res://scenes/pirate/nearwater_cutter.tscn",
+    "nearwater_monster": "res://scenes/pirate/nearwater_wake.tscn",
+    "nearwater_knucklemere": "res://scenes/pirate/nearwater_knucklemere.tscn",
+    "nearwater_caulk": "res://scenes/pirate/nearwater_caulk.tscn",
+    "nearwater_pennies": "res://scenes/pirate/nearwater_pennies.tscn",
+    "nearwater_room": "res://scenes/pirate/nearwater_room.tscn",
+    "nearwater_hull_ketch": "res://scenes/pirate/nearwater_ketch.tscn",
+    "nearwater_hull_packet": "res://scenes/pirate/nearwater_packet.tscn",
+    "nearwater_drake": "res://scenes/pirate/nearwater_drake.tscn",
+    "nearwater_lantern": "res://scenes/pirate/nearwater_lantern.tscn",
+    "nearwater_coil": "res://scenes/pirate/nearwater_coil.tscn",
+    "nearwater_moorglass": "res://scenes/pirate/nearwater_moorglass.tscn",
+    "nearwater_spare_lantern": "res://scenes/pirate/nearwater_spare_lantern.tscn",
+    "nearwater_ashbell": "res://scenes/pirate/nearwater_ashbell.tscn",
+    "nearwater_hushcairn": "res://scenes/pirate/nearwater_hushcairn.tscn",
+    "nearwater_pigeon_ravel": "res://scenes/pirate/nearwater_pigeon_ravel.tscn",
+    "nearwater_silk_mud": "res://scenes/pirate/nearwater_silk_mud.tscn",
+    "nearwater_black_salt": "res://scenes/pirate/nearwater_black_salt.tscn",
+    "nearwater_skelffin": "res://scenes/pirate/nearwater_skelffin.tscn",
+    "voyage_finale": "res://scenes/pirate/finale_set.tscn"
+  },
+  "textures": {
+    "paper": "",
+    "deck_chart_paper": "res://assets/pirate/chart_paper.svg"
+  },
+  "icons": {
+    "app": "res://icon.svg",
+    "deck_chart_icon": "res://assets/pirate/chart_compass.svg"
+  },
+  "portraits": {
+    "crew": "",
+    "Tern Low": "res://assets/pirate/tern_low.svg",
+    "Sada Lean": "res://assets/pirate/sada_lean.svg",
+    "Iven Chalk": "res://assets/pirate/iven_chalk.svg",
+    "Eda Sill": "res://assets/pirate/eda_sill.svg",
+    "Pip Salter": "res://assets/pirate/pip_salter.svg",
+    "Hali Reed": "res://assets/pirate/hali_reed.svg",
+    "Lav Wint": "res://assets/pirate/lav_wint.svg",
+    "Moss Cress": "res://assets/pirate/moss_cress.svg"
+  },
+  "sounds": {
+    "click": "res://assets/audio/click.wav",
+    "cut": "res://assets/audio/whoosh.wav",
+    "broadside": "res://assets/audio/hit_heavy.wav",
+    "fit": "res://assets/audio/good.wav",
+    "read": "res://assets/audio/click.wav"
+  },
+  "dialogue": {
+    "place_port": "Tinwake Cut",
+    "place_deck": "Deck of the Oar Tax",
+    "navy": "The Measured Fleet",
+    "harbour_keeper": "Iven Chalk",
+    "challenge_person": "Berrit Rook",
+    "captain": "Sada Lean",
+    "sea": "The Salt Lattice",
+    "brief": "A tide put your name on their manifest. I can get it off, but the clerk charges for every letter.",
+    "check": "Choose how to reach the clerk. Each approach shows its own odds and price.",
+    "pass": "The clerk turns the page. “Hinged end. Somebody taught you.”",
+    "fail": "The clerk keeps the coin. “That was a good answer. It just wasn’t the answer.”",
+    "challenge": "The quay has one other witness: Berrit. Give them the public duel they asked for. Winning takes the seal, not their life.",
+    "fight": "Their guard stops every cut. Give the answer the warning names, then cut while they’re open.",
+    "charter": "Berrit hands you the seal with two fingers. “Don’t mistake a sealed paper for a dry boat.”",
+    "cast_off": "Sada has the gangway down. Three towns saw you sign your own name today. Two have sent invoices.",
+    "answer": "The Measured Fleet wants the old name back. Answer on your own deck, where their clerk can hear you before dusk.",
+    "ending": "They mail the wanted poster to the ship. The tide tears the last corner away, but your name holds.",
+    "credits": "End of the first voyage. These waters chart the road ahead.",
+    "fight_focus": "Commit one measured feint. On a miss, lose 1 guard. No roll ends the fight by itself.",
+    "sneak_pass": "You slide through between bell strikes. The clerk makes room on the bench.",
+    "sneak_fail": "The gate chain sings. The keeper charges three coin to leave it unlocked.",
+    "climb_pass": "You land on the clerk’s walk. The beam only complained once.",
+    "climb_fail": "A rung gives. The clerk throws down a rope and charges two coin for the work.",
+    "pirate_last_word": "Every berth has a name, even the ones they leave empty."
+  },
+  "cameo": {
+    "three_eyed_fox": {
+      "enabled": false,
+      "site": "unassigned"
+    }
+  },
+  "voyage": {
+    "stats": [
+      "Brawn",
+      "Deft",
+      "Wits",
+      "Charm",
+      "Nerve",
+      "Sea Sense"
+    ],
+    "origins": [
+      {
+        "name": "Chain Yard",
+        "stats": [
+          2,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "opening": "You learned the weight of a chain from the end nobody wanted."
+      },
+      {
+        "name": "Breakwater Ward",
+        "stats": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          2
+        ],
+        "opening": "You grew up listening for two bells: the gate, and the sea coming over it."
+      },
+      {
+        "name": "Scrap Ledger",
+        "stats": [
+          0,
+          0,
+          2,
+          1,
+          0,
+          0
+        ],
+        "opening": "Your first honest job was counting how many boats the navy pretended it owned."
+      },
+      {
+        "name": "Limebank Loft",
+        "stats": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        "opening": "Pulley work gives you good hands and a lasting grudge against stairs."
+      },
+      {
+        "name": "Candle Ferry",
+        "stats": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          1
+        ],
+        "opening": "Passengers taught you to keep a light on and an opinion to yourself."
+      }
+    ],
+    "classes": [
+      "Duelist",
+      "Gunner",
+      "Navigator",
+      "Tide witch",
+      "Surgeon",
+      "Silver tongue",
+      "Rigger"
+    ],
+    "regions": [
+      "Nearwater",
+      "Far Sound",
+      "Morrow Reaches"
+    ],
+    "islands": [
+      [
+        "Tinwake Cut",
+        0,
+        0.11,
+        0.72
+      ],
+      [
+        "Knucklemere",
+        0,
+        0.17,
+        0.44
+      ],
+      [
+        "Caulk Key",
+        0,
+        0.27,
+        0.66
+      ],
+      [
+        "Three Pennies",
+        0,
+        0.31,
+        0.35
+      ],
+      [
+        "Moorglass",
+        1,
+        0.39,
+        0.56
+      ],
+      [
+        "Spare Lantern",
+        1,
+        0.48,
+        0.38
+      ],
+      [
+        "Ashbell Reach",
+        1,
+        0.52,
+        0.78
+      ],
+      [
+        "Hushcairn",
+        1,
+        0.62,
+        0.53
+      ],
+      [
+        "Pigeon Ravel",
+        2,
+        0.69,
+        0.24
+      ],
+      [
+        "Silk Mud",
+        2,
+        0.73,
+        0.68
+      ],
+      [
+        "Black Salt Stair",
+        2,
+        0.82,
+        0.43
+      ],
+      [
+        "Skelffin",
+        2,
+        0.87,
+        0.72
+      ]
+    ],
+    "ranks": [
+      [
+        0,
+        "Deckhand"
+      ],
+      [
+        130,
+        "Quay Name"
+      ],
+      [
+        330,
+        "Free Captain"
+      ],
+      [
+        660,
+        "Fleet Trouble"
+      ],
+      [
+        1000,
+        "Legend"
+      ]
+    ],
+    "check": {
+      "target": 10,
+      "stat": 3,
+      "cost": 2
+    },
+    "world": {
+      "port_span": [
+        11,
+        13
+      ],
+      "deck_span": [
+        4.1,
+        10
+      ],
+      "port_landmark": [
+        0,
+        -3.8
+      ],
+      "deck_landmark": [
+        0,
+        -5.6
+      ],
+      "duel_spawn": [
+        1.2,
+        -1.0
+      ]
+    },
+    "check_profiles": {
+      "talk": {
+        "target": 10,
+        "stat": 3,
+        "cost": 2,
+        "label": "Talk · the clerk’s question",
+        "prompt": "Tell the clerk which end of a chain the sea gets first."
+      },
+      "sneak": {
+        "target": 9,
+        "stat": 1,
+        "cost": 3,
+        "label": "Sneak · the tide gate",
+        "prompt": "Cross behind the weighhouse when the dock bell masks your steps."
+      },
+      "climb": {
+        "target": 10,
+        "stat": 0,
+        "cost": 2,
+        "label": "Climb · the hauling beam",
+        "prompt": "Pull up to the clerk’s walk on the salt-stiff mooring line."
+      },
+      "fight": {
+        "target": 9,
+        "stat": 4,
+        "cost": 1,
+        "label": "Feint · the opening move",
+        "prompt": "Sell the first step and leave the blade where they aren’t looking."
+      }
+    },
+    "guest": {
+      "name": "Tern Low",
+      "bonuses": {
+        "sneak": 1,
+        "climb": 2
+      },
+      "line": "I know the beams. Let me spot for you. I don’t join a duel."
+    },
+    "enemies": {
+      "watcher": {
+        "name": "Berrit Rook",
+        "vigour": 6,
+        "cadence": 1.62,
+        "telegraph": 0.62,
+        "reach": 1.95,
+        "pace": 1.4,
+        "label": "Measure guard · parry the strike, then cut",
+        "answers": [
+          "parry"
+        ],
+        "opening": 1.25,
+        "teach": "parry the strike to open them"
+      },
+      "breaker": {
+        "name": "Pell Stave",
+        "vigour": 7,
+        "cadence": 2.05,
+        "telegraph": 0.75,
+        "reach": 2.5,
+        "pace": 1.12,
+        "label": "Long guard · too heavy to parry, so dodge",
+        "answers": [
+          "dodge"
+        ],
+        "opening": 1.7,
+        "teach": "dodge the heavy blow to open them"
+      },
+      "high_seal": {
+        "name": "Commodore Ness Slate",
+        "label": "A deliberate first step; watch the exposed heel before advancing.",
+        "vigour": 12,
+        "cadence": 1.5,
+        "telegraph": 0.62,
+        "reach": 1.85,
+        "pace": 2.7,
+        "answers": [
+          "parry",
+          "parry",
+          "dodge"
+        ],
+        "opening": 1.4,
+        "teach": "parry the quick cuts, dodge the heavy one"
+      },
+      "hunter": {
+        "name": "Bounty captain",
+        "vigour": 7,
+        "cadence": 1.7,
+        "telegraph": 0.64,
+        "reach": 2.1,
+        "pace": 1.6,
+        "answers": [
+          "dodge",
+          "parry"
+        ],
+        "opening": 1.45,
+        "label": "Paid by the head · a heavy blow, then a quick one",
+        "teach": "dodge the heavy blow, parry the quick one"
+      }
+    },
+    "combat_profiles": [
+      {
+        "weapon": "basket blade",
+        "reach": 1.9,
+        "cooldown": 0.42,
+        "damage": 1,
+        "pace": 1.0,
+        "tricks": [
+          {
+            "name": "Second intention",
+            "effect": "stagger",
+            "strength": 0.9,
+            "stat": 1,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Hand on the rail",
+            "effect": "brace",
+            "strength": 0.55,
+            "stat": 4,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Narrow cut",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 1,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_duelist"
+      },
+      {
+        "weapon": "ironwood cutter",
+        "reach": 1.56,
+        "cooldown": 0.54,
+        "damage": 2,
+        "pace": 0.91,
+        "tricks": [
+          {
+            "name": "Crowd the guard",
+            "effect": "cut",
+            "strength": 1,
+            "stat": 0,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Turn the barrel",
+            "effect": "stagger",
+            "strength": 0.75,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Brace the shoulder",
+            "effect": "brace",
+            "strength": 0.65,
+            "stat": 0,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_gunner"
+      },
+      {
+        "weapon": "marking sabre",
+        "reach": 2.08,
+        "cooldown": 0.53,
+        "damage": 1,
+        "pace": 1.19,
+        "tricks": [
+          {
+            "name": "Read the swing",
+            "effect": "stagger",
+            "strength": 1.1,
+            "stat": 2,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Find the gap",
+            "effect": "evasion",
+            "strength": 0.66,
+            "stat": 5,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Cut across",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 2,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_navigator"
+      },
+      {
+        "weapon": "tideglass blade",
+        "reach": 1.73,
+        "cooldown": 0.51,
+        "damage": 1,
+        "pace": 1.05,
+        "tricks": [
+          {
+            "name": "Silt cloud",
+            "effect": "stagger",
+            "strength": 1.2,
+            "stat": 5,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Brine stitch",
+            "effect": "mend",
+            "strength": 2,
+            "stat": 5,
+            "target": 11,
+            "cost": 1
+          },
+          {
+            "name": "Glass eddy",
+            "effect": "evasion",
+            "strength": 0.6,
+            "stat": 4,
+            "target": 9,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_tide_witch"
+      },
+      {
+        "weapon": "clean knife",
+        "reach": 1.44,
+        "cooldown": 0.36,
+        "damage": 1,
+        "pace": 1.02,
+        "tricks": [
+          {
+            "name": "Bind the scrape",
+            "effect": "mend",
+            "strength": 2,
+            "stat": 2,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Sleeve press",
+            "effect": "brace",
+            "strength": 0.78,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Split stitching",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 2,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_surgeon"
+      },
+      {
+        "weapon": "hollow floret",
+        "reach": 1.8,
+        "cooldown": 0.46,
+        "damage": 1,
+        "pace": 1.08,
+        "tricks": [
+          {
+            "name": "False surrender",
+            "effect": "stagger",
+            "strength": 1.18,
+            "stat": 3,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Borrow a breath",
+            "effect": "brace",
+            "strength": 0.72,
+            "stat": 3,
+            "target": 9,
+            "cost": 1
+          },
+          {
+            "name": "Last word",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 4,
+            "target": 11,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_silver_tongue"
+      },
+      {
+        "weapon": "yard-cleaver",
+        "reach": 2.25,
+        "cooldown": 0.64,
+        "damage": 2,
+        "pace": 0.82,
+        "tricks": [
+          {
+            "name": "Throw a line",
+            "effect": "stagger",
+            "strength": 1.3,
+            "stat": 0,
+            "target": 11,
+            "cost": 1
+          },
+          {
+            "name": "Rigging leap",
+            "effect": "evasion",
+            "strength": 0.76,
+            "stat": 1,
+            "target": 10,
+            "cost": 1
+          },
+          {
+            "name": "Cleat split",
+            "effect": "cut",
+            "strength": 2,
+            "stat": 0,
+            "target": 10,
+            "cost": 1
+          }
+        ],
+        "asset": "weapon_rigger"
+      }
+    ],
+    "nearwater": {
+      "ports": [
+        {
+          "name": "Tinwake Cut",
+          "art": "voyage_port",
+          "at": [
+            0,
+            0
+          ],
+          "entry": "The gold mark is the gangplank. Leave by the same way you came."
+        },
+        {
+          "name": "Knucklemere",
+          "art": "nearwater_knucklemere",
+          "at": [
+            -19,
+            -28
+          ],
+          "entry": "A cold mill holds back the water. Let Tern lead you up to its crooked beam.",
+          "guest": "Tern Low",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              0,
+              -5
+            ]
+          ],
+          "labels": [
+            "Ask at the mill",
+            "Read the tally beam",
+            "Return the tally"
+          ],
+          "lines": [
+            "The miller says the numbers are flood depth. Tern recognises her brother’s debt marks.",
+            "Three names, three weights. A fourth hook wears the clerk’s seal. No fourth worker was counted.",
+            "Tern rolls the tally in sailcloth. “Carry it where people can see, and I’ll carry your lines.”"
+          ],
+          "share": "Hang the true names above the mill door",
+          "keep": "Keep the tally away from the crowds"
+        },
+        {
+          "name": "Caulk Key",
+          "art": "nearwater_caulk",
+          "at": [
+            19,
+            -52
+          ],
+          "entry": "A red roof says shipwright. Sada has work on the boards and a dispute on her hands.",
+          "guest": "Sada Lean",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -4,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "labels": [
+            "Meet the shipwright",
+            "Pick up the hull brace",
+            "Settle the berth fee"
+          ],
+          "lines": [
+            "Sada wants her brother’s shop put to use, even if the Fleet gets a receipt for every plank.",
+            "The brace is an old nursery door. A date is scratched on the side that faces the floor.",
+            "“Leave the little date on the inside,” Sada says, “so nobody can decide it’s worthless.”"
+          ],
+          "share": "Pay the berth crew before giving orders",
+          "keep": "Claim the berth with your new charter"
+        },
+        {
+          "name": "Three Pennies",
+          "art": "nearwater_pennies",
+          "at": [
+            -6,
+            -82
+          ],
+          "entry": "Iven is waiting at the stone steps. The Pennies face the sea; one wears the shadow alone.",
+          "guest": "Iven Chalk",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -4
+            ],
+            [
+              3,
+              -5
+            ]
+          ],
+          "labels": [
+            "Talk at the stone steps",
+            "Read the lone penny",
+            "Bring Iven the copper rubbing"
+          ],
+          "lines": [
+            "Iven says his aunt left a purse somewhere dry. He knows where the waves used to go, not where they go now.",
+            "The eastern penny has a notch under the rim. The other two notch marks face the sun.",
+            "His aunt kept a second ledger in the cache, but Iven asks you to keep it open this time."
+          ],
+          "share": "Split the purse and leave the ledger open",
+          "keep": "Take the purse and lock the ledger up"
+        },
+        {
+          "name": "Moorglass",
+          "art": "nearwater_moorglass",
+          "at": [
+            24,
+            -110
+          ],
+          "entry": "The harbour light's never out. It just keeps looking at the wrong boats.",
+          "labels": [
+            "Ask about the false lights",
+            "Turn the harbour shutters",
+            "Return to the pilot"
+          ],
+          "lines": [
+            "The harbour light's never out. It just keeps looking at the wrong boats.",
+            "One lens goes back twenty years. The other goes directly to the Fleet. There’s your technological advance.",
+            "Get paper for everybody, and I’ll put the lens back. Sell the passage and you don't need me for the rest."
+          ],
+          "share": "Mark the passage on every cutter's chart",
+          "keep": "Sell one unlisted passage",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "glass",
+            "lens"
+          ],
+          "steps": [
+            "Read the blue glass",
+            "Shutter the brass lens"
+          ],
+          "guest": "Eda Sill",
+          "speaker": "Eda Sill",
+          "region": 1,
+          "dig": {
+            "name": "Blue lens at low water",
+            "clue": "Find the blue lens behind the cistern, not the bright light in the glass.",
+            "at": [
+              -5.2,
+              -5.7
+            ],
+            "reward": 6
+          }
+        },
+        {
+          "name": "Spare Lantern",
+          "art": "nearwater_spare_lantern",
+          "at": [
+            -8,
+            -135
+          ],
+          "entry": "My trade's returning the same copy with a slightly different face.",
+          "labels": [
+            "Ask whose letter was seized",
+            "Read the laundry copy",
+            "Give Pip the leaf"
+          ],
+          "lines": [
+            "My trade's returning the same copy with a slightly different face.",
+            "Lamp requisition: one. Lamp returned: one. That is my mother's letter under three lamps’ worth of ink.",
+            "Burn it here if you mean it. Read it out if you must. Don't put me on the poster afterward."
+          ],
+          "share": "Burn the names, collect the dues",
+          "keep": "Read the seizure letter on the quay",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -3
+            ],
+            [
+              -2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "stamp",
+            "leaf"
+          ],
+          "steps": [
+            "Lift the brass stamp",
+            "Pin the letter under the rope"
+          ],
+          "guest": "Pip Salter",
+          "speaker": "Pip Salter",
+          "region": 1,
+          "dig": {
+            "name": "The line at rest",
+            "clue": "Read the knot lower than the laundry. Dig at its sheltered foot.",
+            "at": [
+              5.0,
+              -5.3
+            ],
+            "reward": 7
+          }
+        },
+        {
+          "name": "Ashbell Reach",
+          "art": "nearwater_ashbell",
+          "at": [
+            22,
+            -161
+          ],
+          "entry": "Pay to ring, pay to stop ringing. Either way some fellow in clean boots owns the noise.",
+          "labels": [
+            "Listen to tender Dolle",
+            "Find the clapper",
+            "Ring the repaired bell"
+          ],
+          "lines": [
+            "Pay to ring, pay to stop ringing. Either way some fellow in clean boots owns the noise.",
+            "It only fits the short bell. Somebody repaired it before we learned to call waiting a tradition.",
+            "I used to hear that in my kitchen. Look at them looking up."
+          ],
+          "share": "Post the price: zero",
+          "keep": "Charge the Fleet by its own measure",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              1,
+              -5
+            ]
+          ],
+          "sequence": [
+            "iron",
+            "short"
+          ],
+          "steps": [
+            "Fit the short iron",
+            "Ring the lower bell"
+          ],
+          "guest": "",
+          "speaker": "Dolle",
+          "region": 1,
+          "dig": {
+            "name": "Change for the bell",
+            "clue": "The short bell’s bottom beam used to keep a tender's private change.",
+            "at": [
+              -5.2,
+              -5.4
+            ],
+            "reward": 5
+          }
+        },
+        {
+          "name": "Hushcairn",
+          "art": "nearwater_hushcairn",
+          "at": [
+            -8,
+            -180
+          ],
+          "entry": "Don't stand on that stone. The man under it was always the first to stand up.",
+          "labels": [
+            "Ask Hali about the sleeping stone",
+            "Restore the boat names",
+            "Close the fever ledger"
+          ],
+          "lines": [
+            "Don't stand on that stone. The man under it was always the first to stand up.",
+            "They'll ask how many sick people came in without tags. Number their boats, not their bodies.",
+            "I can mend a guard as well as a child. You set which one needs to wait."
+          ],
+          "share": "Keep bodies out of the ledger",
+          "keep": "Claim the beds under your charter",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              -1,
+              -5
+            ]
+          ],
+          "sequence": [
+            "low",
+            "center",
+            "high"
+          ],
+          "steps": [
+            "Set the low name",
+            "Set the middle name",
+            "Set the high name"
+          ],
+          "guest": "Hali Reed",
+          "speaker": "Hali Reed",
+          "region": 1
+        },
+        {
+          "name": "Pigeon Ravel",
+          "art": "nearwater_pigeon_ravel",
+          "at": [
+            24,
+            -204
+          ],
+          "entry": "The pigeons can't carry letters any faster. The fellow who loses letters can. That’s his gift.",
+          "labels": [
+            "Speak to dispatch keeper Linch",
+            "Read the loft's dispatch tags",
+            "Send the surviving copy"
+          ],
+          "lines": [
+            "The pigeons can't carry letters any faster. The fellow who loses letters can. That’s his gift.",
+            "Three lanes work. The original doesn't come back; choose who's worth believing you.",
+            "Fold the one that matters. The flock won't tell us what they chose to carry."
+          ],
+          "share": "Give the civilians the message line",
+          "keep": "Keep the Fleet's stamped copy",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "old",
+            "red"
+          ],
+          "steps": [
+            "Read the oldest undelivered tag",
+            "Tie the red line"
+          ],
+          "guest": "",
+          "speaker": "Linch",
+          "region": 2,
+          "dig": {
+            "name": "The oldest never sent",
+            "clue": "Find the pigeon tag with no cancelled postage; its loft's foot is still red.",
+            "at": [
+              5.0,
+              -6.2
+            ],
+            "reward": 7
+          }
+        },
+        {
+          "name": "Silk Mud",
+          "art": "nearwater_silk_mud",
+          "at": [
+            -10,
+            -223
+          ],
+          "entry": "Don't step on the green. It makes an awful noise and nobody gets a nice souvenir.",
+          "labels": [
+            "Ask who owns the canvas",
+            "Read the uncut contract",
+            "Return the bolt and its bill"
+          ],
+          "lines": [
+            "Don't step on the green. It makes an awful noise and nobody gets a nice souvenir.",
+            "The merchant put our wages in a lock, then advertised the lock as a benefit.",
+            "Cut this cloth and it goes back to wind. Show the paper to the person paying and we might have a roof."
+          ],
+          "share": "Make the signatures public",
+          "keep": "Keep one private leverage copy",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -3
+            ],
+            [
+              -3,
+              -5
+            ]
+          ],
+          "sequence": [
+            "dry",
+            "ink"
+          ],
+          "steps": [
+            "Take the dry-bank plank",
+            "Read the signature under the rack"
+          ],
+          "guest": "Lav Wint",
+          "speaker": "Lav Wint",
+          "region": 2,
+          "dig": {
+            "name": "Dry-bank bolt",
+            "clue": "Use the corner farthest from the green; the board beneath it has no water mark.",
+            "at": [
+              -5.2,
+              -6.0
+            ],
+            "reward": 5
+          }
+        },
+        {
+          "name": "Black Salt Stair",
+          "art": "nearwater_black_salt",
+          "at": [
+            22,
+            -248
+          ],
+          "entry": "Not halfway up, see? Halfway back down, coming the other way.",
+          "labels": [
+            "Meet the stormwright",
+            "Trace the patent bolt",
+            "Read the patent at the stairs"
+          ],
+          "lines": [
+            "Not halfway up, see? Halfway back down, coming the other way.",
+            "That’s the shape a bolt wants to be when someone's trying not to get thrown off a boat.",
+            "This much I will give away. I won't charge the next child for these stairs."
+          ],
+          "share": "Open the free school at the left rail",
+          "keep": "Keep the patent as bargaining weight",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              -3,
+              -3
+            ],
+            [
+              2,
+              -6
+            ]
+          ],
+          "sequence": [
+            "groove",
+            "upper"
+          ],
+          "steps": [
+            "Trace the lower weather groove",
+            "Pin the upper tide mark"
+          ],
+          "guest": "Moss Cress",
+          "speaker": "Moss Cress",
+          "region": 2,
+          "dig": {
+            "name": "Second wind groove",
+            "clue": "Look directly below the upper rail where the stormwright cut two channels.",
+            "at": [
+              5.0,
+              -6.2
+            ],
+            "reward": 6
+          }
+        },
+        {
+          "name": "Skelffin",
+          "art": "nearwater_skelffin",
+          "at": [
+            -8,
+            -272
+          ],
+          "entry": "Ships with no bunk on the register still sit this far out.",
+          "labels": [
+            "Ask why the seats are empty",
+            "Raise the unlisted ship flag",
+            "Address the last watch"
+          ],
+          "lines": [
+            "Ships with no bunk on the register still sit this far out.",
+            "Put a red mark where the Fleet should be. Leave the empty places as big as the names.",
+            "They're going to read that as a refusal whether they like us or not."
+          ],
+          "share": "Keep an open seat for each ship",
+          "keep": "Bar the seats before the Fleet arrives",
+          "spots": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              -4
+            ],
+            [
+              -2,
+              -5
+            ]
+          ],
+          "sequence": [
+            "mark",
+            "hoist"
+          ],
+          "steps": [
+            "Chalk the empty berths",
+            "Hoist the warning"
+          ],
+          "guest": "",
+          "speaker": "Soss",
+          "region": 2
+        }
+      ],
+      "fleet": {
+        "at": [
+          15,
+          -45
+        ],
+        "name": "The Measured Fleet cutter",
+        "hp": 6,
+        "cadence": 3.0,
+        "label": "Line up a broadside. The cutter must be off your left or right rail, not ahead.",
+        "first": 2.2,
+        "hold": 13.0,
+        "pace": 2.6,
+        "reach": 24.0,
+        "side": "navy",
+        "expects": 145,
+        "captain": "watcher"
+      },
+      "monster": {
+        "at": [
+          -8,
+          -72
+        ],
+        "name": "Brine Ravel",
+        "hp": 5,
+        "cadence": 3.6,
+        "label": "Wait for the pale wake to surface. The shots can’t reach it under the water.",
+        "first": 3.6,
+        "hold": 5.0,
+        "pace": 3.0,
+        "reach": 24.0
+      },
+      "treasure": {
+        "at": [
+          4.8,
+          -7.0
+        ],
+        "label": "From Iven’s far step, head east to the tall pale stone. Take two more steps toward the water. Dig where the long shadow points."
+      },
+      "tutorial": [
+        "Drag the stick toward the gold marker. The action lights up in reach.",
+        "Read the target and cost, then choose whether to roll. You’ll see both dice.",
+        "Move into blade reach. Use the PARRY NOW cue, or dodge before the blow reaches you.",
+        "Once aboard, Nearwater is off the bow. Push up to sail; steer left or right.",
+        "Approach the harbour shown under HEADING. Dock lights up within four metres."
+      ],
+      "name": "Nearwater",
+      "notices": {
+        "fleet_block": "The Measured Fleet is blocking the fairway.",
+        "wake_block": "The pale wake is blocking the Pennies.",
+        "fleet_win": "The cutter withdraws. Its drifting crate holds a real hull brace.",
+        "wake_win": "Brine Ravel sinks beneath the wash. The Pennies are clear.",
+        "treasure_found": "A copper purse and a salt-stained ledger. Iven reads the names aloud.",
+        "return_deck": "Back to the Oar Tax"
+      },
+      "hulls": [
+        {
+          "name": "Oar Tax Cutter",
+          "cost": 0,
+          "hp": 8,
+          "speed": 10.6,
+          "turn": 1.65,
+          "guns": 1.0,
+          "silhouette": 1.0,
+          "art": "nearwater_ship"
+        },
+        {
+          "name": "Limebank Ketch",
+          "cost": 7,
+          "hp": 11,
+          "speed": 9.1,
+          "turn": 1.48,
+          "guns": 0.89,
+          "silhouette": 1.23,
+          "art": "nearwater_hull_ketch"
+        },
+        {
+          "name": "Copper Packet",
+          "cost": 12,
+          "hp": 14,
+          "speed": 8.0,
+          "turn": 1.2,
+          "guns": 0.79,
+          "silhouette": 1.47,
+          "art": "nearwater_hull_packet"
+        }
+      ],
+      "rooms": [
+        {
+          "name": "Captain’s cabin",
+          "fitting": "Brass wall lamp",
+          "cost": 2,
+          "hint": "A lantern steadies the watch: gain one boarding guard."
+        },
+        {
+          "name": "Chart room",
+          "fitting": "Weighted chart rail",
+          "cost": 2,
+          "hint": "A weighted rail keeps charts flat: less drift through rough water."
+        },
+        {
+          "name": "Cargo hold",
+          "fitting": "Cross braces",
+          "cost": 3,
+          "hint": "A second layer of timber gives the hull two more points."
+        },
+        {
+          "name": "Galley",
+          "fitting": "Locked stove rail",
+          "cost": 2,
+          "hint": "The galley feeds the watch: one plank patched when you take berth."
+        },
+        {
+          "name": "Crew quarters",
+          "fitting": "Rope bunks",
+          "cost": 2,
+          "hint": "An extra watch on the ropes makes your broadside reload quicker."
+        },
+        {
+          "name": "Bilge deck",
+          "fitting": "Hand pump and grate",
+          "cost": 3,
+          "hint": "A dry bilge keeps the ship from taking chop damage."
+        }
+      ],
+      "contracts": {
+        "drake": {
+          "category": "monster",
+          "name": "Chalkback Drake",
+          "label": "Its armored ridge sheds close shots. Keep the target more than 13 m away.",
+          "at": [
+            28,
+            -80
+          ],
+          "hp": 6,
+          "cadence": 3.6,
+          "pattern": "far",
+          "art": "nearwater_drake",
+          "first": 2.4,
+          "hold": 7.0,
+          "pace": 2.2,
+          "reach": 22.0,
+          "fame": 200,
+          "pay": 3
+        },
+        "lantern": {
+          "category": "monster",
+          "name": "The Wicker Beacon",
+          "label": "It floats on a wide beam; close to 14 m to put a side shot through it.",
+          "at": [
+            -30,
+            -59
+          ],
+          "hp": 6,
+          "cadence": 3.4,
+          "pattern": "near",
+          "art": "nearwater_lantern",
+          "first": 2.4,
+          "hold": 17.0,
+          "pace": 2.4,
+          "reach": 22.0
+        },
+        "coil": {
+          "category": "monster",
+          "name": "Hingewake Coil",
+          "label": "After a cut, the skin hardens on that side. Alternate port and starboard.",
+          "at": [
+            14,
+            -94
+          ],
+          "hp": 6,
+          "cadence": 3.8,
+          "pattern": "alternate",
+          "art": "nearwater_coil",
+          "first": 2.4,
+          "hold": 11.0,
+          "pace": 3.0,
+          "reach": 22.0,
+          "fame": 330,
+          "pay": 4
+        },
+        "courier": {
+          "category": "ship",
+          "name": "Threadpost Courier",
+          "label": "Light patrol cutter: turn quickly and protect your short side.",
+          "at": [
+            20,
+            -15
+          ],
+          "hp": 6,
+          "cadence": 2.6,
+          "pattern": "any",
+          "art": "nearwater_enemy",
+          "first": 1.9,
+          "hold": 11.0,
+          "pace": 3.8,
+          "reach": 24.0,
+          "side": "rival",
+          "captain": "watcher"
+        },
+        "assay": {
+          "category": "ship",
+          "name": "Salt Assay Barge",
+          "label": "A heavy assay ship. It turns slowly, but bring more spare planks.",
+          "at": [
+            -29,
+            -74
+          ],
+          "hp": 8,
+          "cadence": 3.8,
+          "pattern": "any",
+          "art": "nearwater_hull_packet",
+          "first": 2.4,
+          "hold": 15.0,
+          "pace": 1.5,
+          "reach": 24.0,
+          "side": "rival",
+          "captain": "breaker",
+          "fame": 330,
+          "pay": 5
+        },
+        "ebb_thread": {
+          "category": "curse",
+          "name": "Ebb Thread",
+          "label": "The rudder drags. Sail to the split marker and cut the thread at rest.",
+          "at": [
+            28,
+            -34
+          ]
+        },
+        "glass_debt": {
+          "category": "curse",
+          "name": "Glass Debt",
+          "label": "Reload drags. Reach the glass buoy and pay with the marked slip, not silver.",
+          "at": [
+            -33,
+            -45
+          ]
+        },
+        "wake_shadow": {
+          "category": "curse",
+          "name": "Wake Shadow",
+          "label": "The hull pulls slowly. At the crossing beacon, turn to face the tide and break it.",
+          "at": [
+            9,
+            -89
+          ]
+        },
+        "bell_scrap": {
+          "category": "hunt",
+          "name": "The Bell Scrap",
+          "label": "A brass shard faces north. Reach its buoy then point your bow north for the dredge.",
+          "at": [
+            -12,
+            -48
+          ],
+          "reward": 7,
+          "pattern": "north",
+          "note": "Who borrows the evening bell? No gate, no lock. Lay the clapper where the north wind sleeps."
+        },
+        "brine_packet": {
+          "category": "hunt",
+          "name": "The Low Brine Packet",
+          "label": "The paper only reaches the surface in quiet water. Stop at the mark and wait for the low tide.",
+          "at": [
+            29,
+            -58
+          ],
+          "reward": 7,
+          "pattern": "tide",
+          "note": "Who keeps a letter dry in three days of rain? The bottom does, until the tide leaves it at the door."
+        },
+        "candle_deed": {
+          "category": "hunt",
+          "name": "The Candle Deed",
+          "label": "Take a rubbing at the north buoy first. Then use the south mark to find the deed.",
+          "at": [
+            4,
+            -93
+          ],
+          "via": [
+            9,
+            -64
+          ],
+          "reward": 8,
+          "pattern": "two",
+          "note": "Of the pair of tallow marks, the first knows the street; the second keeps the door."
+        }
+      },
+      "outcomes": {
+        "sink": "Sink · fear rises, basic salvage only",
+        "rob": "Rob · take a floating spare and two silver",
+        "board": "Board · earn more by winning a live deck duel"
+      },
+      "storms": [
+        {
+          "name": "The Tin Squall",
+          "at": [
+            -20,
+            -31
+          ],
+          "radius": 9.0,
+          "wind": [
+            -1.28,
+            0.28
+          ],
+          "kind": "gust",
+          "text": "Steer against the lee. The wheel pulls to port."
+        },
+        {
+          "name": "Glasswater Chop",
+          "at": [
+            23,
+            -73
+          ],
+          "radius": 10.0,
+          "wind": [
+            0.45,
+            0.86
+          ],
+          "kind": "swell",
+          "text": "The swell leans east. Slow down or lose planks."
+        }
+      ],
+      "boarding": {
+        "title": "THE OTHER DECK",
+        "choices": [
+          {
+            "id": "sink",
+            "label": "SINK · FEARED / NO SILVER"
+          },
+          {
+            "id": "rob",
+            "label": "ROB · 2 SILVER"
+          },
+          {
+            "id": "board",
+            "label": "BOARD · FIGHT FOR 4 SILVER"
+          }
+        ],
+        "prompt": "She can’t outrun you. Two silver is already on the rail. The captain behind it is still holding a blade."
+      },
+      "rites": {
+        "name": "KNOT THE TIDE",
+        "note": "Catch a single knot in one squall. It stills the ship for six seconds, not the whole sea; the knot needs quiet water before it works again.",
+        "keel": "A tide witch can knot the tide when moving slowly inside a storm. No dice or hidden odds."
+      },
+      "chapters": {
+        "treasure_title": "INKED CHART",
+        "chart_key": "• ship · ◊ harbour · × mark · dotted wakes are storms",
+        "untied": "The tide is untied. Your ship rolls again."
+      },
+      "mates": {
+        "Eda Sill": {
+          "skill": "climb",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "The chart was sold under my name. Pilot it yourself.",
+          "port": 4,
+          "fate_aboard": "Eda Sill keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Eda Sill takes a berth elsewhere, using their own name.",
+          "fame": 370,
+          "argues": "I chart rocks for a living, Captain. Lately I’ve been drawing you."
+        },
+        "Pip Salter": {
+          "skill": "sneak",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "Put someone else on the dais. I've had my photograph.",
+          "port": 5,
+          "fate_aboard": "Pip Salter keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Pip Salter takes a berth elsewhere, using their own name.",
+          "fame": 385,
+          "argues": "I didn’t come to sea to hold the collection plate."
+        },
+        "Hali Reed": {
+          "skill": "fight",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "A hospital isn't a fort. I won't take orders on its beds.",
+          "port": 7,
+          "fate_aboard": "Hali Reed keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Hali Reed takes a berth elsewhere, using their own name.",
+          "fame": 460,
+          "argues": "I patch them up and you send me more. One of us has to stop."
+        },
+        "Lav Wint": {
+          "skill": "talk",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "When you barter my work, you can stitch your own sails.",
+          "port": 9,
+          "fate_aboard": "Lav Wint keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Lav Wint takes a berth elsewhere, using their own name.",
+          "fame": 770,
+          "argues": "Another free sail? Next week I’ll be stitching you a halo."
+        },
+        "Moss Cress": {
+          "skill": "climb",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "I'm not closing the school. You'll have to say it to the class yourself.",
+          "port": 10,
+          "fate_aboard": "Moss Cress keeps a standing berth and a clean page in the log.",
+          "fate_ashore": "Moss Cress takes a berth elsewhere, using their own name.",
+          "fame": 785,
+          "argues": "Kindness is lovely. It has never once held a mast up in a gale."
+        },
+        "Tern Low": {
+          "skill": "talk",
+          "bonus": 1,
+          "lean": 1,
+          "leaves": "My brother’s tally won’t hang from your guns.",
+          "port": 1,
+          "fate_aboard": "Tern Low keeps a berth and their own name in the book.",
+          "fate_ashore": "Tern Low steps ashore with every receipt that is theirs.",
+          "fame": 160,
+          "argues": "My brother’s tally is up on that wall because of you. So is your name now. Tell me they mean the same thing."
+        },
+        "Sada Lean": {
+          "skill": "fight",
+          "bonus": 2,
+          "lean": -1,
+          "leaves": "Call the next plank a favour and see who brings it.",
+          "port": 2,
+          "fate_aboard": "Sada Lean keeps a berth and their own name in the book.",
+          "fate_ashore": "Sada Lean steps ashore with every receipt that is theirs.",
+          "fame": 205,
+          "argues": "You gave away the berth fee, the good rope and my lunch. Who is steering this charity?"
+        },
+        "Iven Chalk": {
+          "skill": "sneak",
+          "bonus": 2,
+          "lean": 1,
+          "leaves": "I have another ledger; mine stays open.",
+          "port": 3,
+          "fate_aboard": "Iven Chalk keeps a berth and their own name in the book.",
+          "fate_ashore": "Iven Chalk steps ashore with every receipt that is theirs.",
+          "fame": 235,
+          "argues": "My ledger stays open. Yours keeps losing pages. Talk to me before I read it out."
+        }
+      },
+      "sectors": [
+        "Nearwater",
+        "Far Sound",
+        "Morrow Reaches"
+      ],
+      "sea_bounds": [
+        -62,
+        62,
+        -290,
+        13
+      ],
+      "watch": {
+        "vane_brokers": {
+          "gate": 7,
+          "category": "ship",
+          "name": "Vane Brokers’ Toll",
+          "at": [
+            7,
+            -172
+          ],
+          "hp": 7,
+          "cadence": 3.2,
+          "pattern": "any",
+          "label": "Get in behind its canvas. Their public marks can be bought instead of burned.",
+          "art": "nearwater_hull_ketch",
+          "pay": 5,
+          "first": 2.2,
+          "hold": 12.0,
+          "pace": 2.8,
+          "reach": 24.0,
+          "side": "rival",
+          "expects": 390,
+          "captain": "breaker"
+        },
+        "underlined_patrol": {
+          "gate": 9,
+          "category": "ship",
+          "name": "The Underlined Patrol",
+          "at": [
+            5,
+            -215
+          ],
+          "hp": 7,
+          "cadence": 3.2,
+          "pattern": "far",
+          "label": "Its close arc covers the gunwales. Stay beyond thirteen meters or get its paper inspected.",
+          "art": "nearwater_enemy",
+          "pay": 8,
+          "first": 2.2,
+          "hold": 8.0,
+          "pace": 2.2,
+          "reach": 24.0,
+          "side": "navy",
+          "expects": 690,
+          "captain": "watcher"
+        },
+        "ledger_hunter": {
+          "gate": 11,
+          "category": "ship",
+          "name": "The Crown Ledger",
+          "at": [
+            5,
+            -261
+          ],
+          "hp": 8,
+          "cadence": 3.0,
+          "pattern": "range_band",
+          "label": "The bounty captain hangs back past 20 m and shells you. Close in, but not under 8 m.",
+          "art": "nearwater_hull_packet",
+          "pay": 0,
+          "first": 2.2,
+          "hold": 21.5,
+          "pace": 2.8,
+          "reach": 26.0,
+          "side": "navy",
+          "expects": 765,
+          "captain": "hunter"
+        }
+      },
+      "signatures": [
+        [
+          {
+            "id": "0-moment-1",
+            "port": 1,
+            "name": "Tern’s Unbalanced Blade",
+            "line": "Master a practice blade on the timber that stole Tern's tally, then return the agreed grip.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "crew",
+            "kind": "fight",
+            "stat": 0,
+            "target": 8
+          },
+          {
+            "id": "0-moment-2",
+            "port": 3,
+            "name": "A Witness Holds the Sheath",
+            "line": "Invite the shadowed stone’s keeper to watch an unarmed exchange. Agree which hand holds the sheath.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "love",
+            "kind": "fight",
+            "stat": 0,
+            "target": 9
+          },
+          {
+            "id": "0-moment-3",
+            "port": 4,
+            "name": "Beat Against the Lens",
+            "line": "Read the bronze shutter’s cadence and teach the pilot when to withdraw safely.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "guard",
+            "kind": "fight",
+            "stat": 0,
+            "target": 10
+          },
+          {
+            "id": "0-moment-4",
+            "port": 7,
+            "name": "The Chair Instead of a Cut",
+            "line": "Make the bickering orderlies settle who stands by the sleeping bed.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "love",
+            "kind": "fight",
+            "stat": 0,
+            "target": 8
+          },
+          {
+            "id": "0-moment-5",
+            "port": 11,
+            "name": "Last Courtesy",
+            "line": "Offer the Commodore’s runner a protective pace along the unmarked plank before the watch changes.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "guard",
+            "kind": "fight",
+            "stat": 0,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "1-moment-1",
+            "port": 1,
+            "name": "Shotless Shakedown",
+            "line": "Read old recoil marks and recover the mill’s stored balance weights without risking its good wood.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "coin",
+            "kind": "fight",
+            "stat": 1,
+            "target": 8
+          },
+          {
+            "id": "1-moment-2",
+            "port": 2,
+            "name": "Sealed Practice Lane",
+            "line": "Mark the precise safe angle of the practice cannon on the shop shutter so the yard stops losing boards.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "guard",
+            "kind": "fight",
+            "stat": 1,
+            "target": 9
+          },
+          {
+            "id": "1-moment-3",
+            "port": 5,
+            "name": "Toll on Chalk",
+            "line": "Identify which instrument made the tagged dents and enter the actual repair bill.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "bounty",
+            "kind": "fight",
+            "stat": 1,
+            "target": 10
+          },
+          {
+            "id": "1-moment-4",
+            "port": 8,
+            "name": "The Marked Flag Sling",
+            "line": "Set a short pulley counterweight so the red dispatch line won't slip again.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "repair",
+            "kind": "fight",
+            "stat": 1,
+            "target": 8
+          },
+          {
+            "id": "1-moment-5",
+            "port": 10,
+            "name": "A Pent Rail",
+            "line": "Proof the ancient practice rail from its linen mark so the stormwright can square the bolts.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "guard",
+            "kind": "fight",
+            "stat": 1,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "2-moment-1",
+            "port": 2,
+            "name": "Mismatched Compass Roses",
+            "line": "Lay two caulk keys beside the compass to prove the chart's north mark was copied upside down.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "coin",
+            "kind": "climb",
+            "stat": 5,
+            "target": 8
+          },
+          {
+            "id": "2-moment-2",
+            "port": 3,
+            "name": "The Penny Behind the Sun",
+            "line": "Read the old landing not from the brightest coin but from what its shadow reveals.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "coin",
+            "kind": "climb",
+            "stat": 5,
+            "target": 9
+          },
+          {
+            "id": "2-moment-3",
+            "port": 4,
+            "name": "Sleeper Channel’s Margin",
+            "line": "Reconcile the false lens with the unchanged shoals and add the result to the chart.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "clue",
+            "kind": "climb",
+            "stat": 5,
+            "target": 10
+          },
+          {
+            "id": "2-moment-4",
+            "port": 8,
+            "name": "Wind Comes Down the Loft",
+            "line": "Mark the post that turns the flock before a hanging cloth can fool them.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "guard",
+            "kind": "climb",
+            "stat": 5,
+            "target": 8
+          },
+          {
+            "id": "2-moment-5",
+            "port": 11,
+            "name": "The Return Buoy Names Us",
+            "line": "Read the departing ships against the sea margin before the Fleet owns the tide on paper.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "bounty",
+            "kind": "climb",
+            "stat": 5,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "3-moment-1",
+            "port": 3,
+            "name": "The Bell Under the Ditch",
+            "line": "Ask the water to take back one sour echo. Keep the tide's other names in the book.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "coin",
+            "kind": "climb",
+            "stat": 5,
+            "target": 8
+          },
+          {
+            "id": "3-moment-2",
+            "port": 5,
+            "name": "Leave One Lamp Asleep",
+            "line": "Tell the unreturned lamp's flame which name it doesn't have to hold anymore.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "love",
+            "kind": "climb",
+            "stat": 5,
+            "target": 9
+          },
+          {
+            "id": "3-moment-3",
+            "port": 7,
+            "name": "Cold Stone, Warm Hands",
+            "line": "Tap the ledger's cold corner to let one bedside fever take a quieter turn.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "repair",
+            "kind": "climb",
+            "stat": 5,
+            "target": 10
+          },
+          {
+            "id": "3-moment-4",
+            "port": 9,
+            "name": "Canvas Full of Weather",
+            "line": "Set a still circle under the bolt before the wet work knots up again.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "guard",
+            "kind": "climb",
+            "stat": 5,
+            "target": 8
+          },
+          {
+            "id": "3-moment-5",
+            "port": 10,
+            "name": "The Storm Wrote Twice",
+            "line": "Listen for the second cut beneath the rail. It explains which groove the cache keeps.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "clue",
+            "kind": "climb",
+            "stat": 5,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "4-moment-1",
+            "port": 1,
+            "name": "The Millwright’s Bad Wrist",
+            "line": "Teach the millwright how to hold the tally without taking the debt into his good hand.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "crew",
+            "kind": "fight",
+            "stat": 2,
+            "target": 8
+          },
+          {
+            "id": "4-moment-2",
+            "port": 2,
+            "name": "Heat the Stitching Water",
+            "line": "Fix the seam that keeps washing grit into Sada’s hands before she takes another watch.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "repair",
+            "kind": "fight",
+            "stat": 2,
+            "target": 9
+          },
+          {
+            "id": "4-moment-3",
+            "port": 6,
+            "name": "Quiet Room Behind the Kiln",
+            "line": "Mark a cool place for the burned work crews and convince the tender it belongs to them.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "love",
+            "kind": "fight",
+            "stat": 2,
+            "target": 10
+          },
+          {
+            "id": "4-moment-4",
+            "port": 7,
+            "name": "Fever and Number Tags",
+            "line": "Show Hali which chalk belongs to a boat, not to the patient in its bed.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "crew",
+            "kind": "fight",
+            "stat": 2,
+            "target": 8
+          },
+          {
+            "id": "4-moment-5",
+            "port": 11,
+            "name": "Eight Hands for the Night",
+            "line": "Write down who will take first care if the Navy signal keeps the watch out past dawn.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "guard",
+            "kind": "fight",
+            "stat": 2,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "5-moment-1",
+            "port": 1,
+            "name": "A Debt in the Miller's Hand",
+            "line": "Get the miller to pay for the overwritten line before he sees who has the matching copy.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "coin",
+            "kind": "talk",
+            "stat": 3,
+            "target": 8
+          },
+          {
+            "id": "5-moment-2",
+            "port": 5,
+            "name": "Bargain for the Blank Line",
+            "line": "Ask why the registrar put the letter under their own name. His answer is the useful part.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "bounty",
+            "kind": "talk",
+            "stat": 3,
+            "target": 9
+          },
+          {
+            "id": "5-moment-3",
+            "port": 6,
+            "name": "Price of the Lower Bell",
+            "line": "Collect a written fee from the clerk rather than promising a discount the harbor must cover.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "fear",
+            "kind": "talk",
+            "stat": 3,
+            "target": 10
+          },
+          {
+            "id": "5-moment-4",
+            "port": 8,
+            "name": "Receipts That Fold Twice",
+            "line": "Get the folded oldest tag entered under the names that actually wrote it.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "love",
+            "kind": "talk",
+            "stat": 3,
+            "target": 8
+          },
+          {
+            "id": "5-moment-5",
+            "port": 9,
+            "name": "A Canvas Without a Lock",
+            "line": "Read two badly signed invoices aloud and set the merchant a choice they cannot quietly ignore.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "coin",
+            "kind": "talk",
+            "stat": 3,
+            "target": 9
+          }
+        ],
+        [
+          {
+            "id": "6-moment-1",
+            "port": 2,
+            "name": "A New Knot From Old Rope",
+            "line": "Re-rig the work line so the yard stops losing the brace every time a cart crosses.",
+            "at": [
+              1.85,
+              -1.5
+            ],
+            "effect": "repair",
+            "kind": "sneak",
+            "stat": 1,
+            "target": 8
+          },
+          {
+            "id": "6-moment-2",
+            "port": 4,
+            "name": "Between Two Lights",
+            "line": "Climb the hidden inner rail to see why the lantern shines straight into the tax office.",
+            "at": [
+              -3.0,
+              -1.8
+            ],
+            "effect": "clue",
+            "kind": "sneak",
+            "stat": 1,
+            "target": 9
+          },
+          {
+            "id": "6-moment-3",
+            "port": 6,
+            "name": "The Hook With No Receipt",
+            "line": "Secure a short bell’s loose hook and bring its stamped weight down for the keeper.",
+            "at": [
+              2.25,
+              -2.0
+            ],
+            "effect": "coin",
+            "kind": "sneak",
+            "stat": 1,
+            "target": 10
+          },
+          {
+            "id": "6-moment-4",
+            "port": 8,
+            "name": "The Loft’s Left-Hand Line",
+            "line": "Free the old line from the cross brace and place the right tag on the route it should have had.",
+            "at": [
+              -2.05,
+              -1.55
+            ],
+            "effect": "guard",
+            "kind": "sneak",
+            "stat": 1,
+            "target": 8
+          },
+          {
+            "id": "6-moment-5",
+            "port": 10,
+            "name": "Lower Rather Than Higher",
+            "line": "Climb below the pale rail, take the weather rub on its far edge and give Moss an honest copy.",
+            "at": [
+              1.78,
+              -2.6
+            ],
+            "effect": "crew",
+            "kind": "sneak",
+            "stat": 1,
+            "target": 9
+          }
+        ]
+      ],
+      "signature_effects": {
+        "coin": "Three silver enter the ship purse.",
+        "repair": "Two planks are restored, up to the hull maximum.",
+        "guard": "The next broadside that reaches this hull loses one point to the fitting.",
+        "clue": "The useful clue is written into the port’s persistent chart margin.",
+        "love": "The port tips one step toward loved.",
+        "fear": "The port tips one step toward feared.",
+        "bounty": "The deed adds 25 to the public bounty.",
+        "crew": "A held berth gets one extra mark of trust; if no mate is selected, note one silver."
+      },
+      "factions": [
+        {
+          "origin": 0,
+          "ports": [
+            2
+          ],
+          "group": "Caulk Key Yard Hands",
+          "delta": -1,
+          "line": "Sada recognises the Chain Yard grip on the brace; a yard witness will hear you out."
+        },
+        {
+          "origin": 1,
+          "ports": [
+            3,
+            4
+          ],
+          "group": "Breakwater Pilots",
+          "delta": -1,
+          "line": "The pilots know which two bells you listened for growing up. Their steward steps forward."
+        },
+        {
+          "origin": 2,
+          "ports": [
+            8
+          ],
+          "group": "Ravel Register Keepers",
+          "delta": 1,
+          "line": "The register keeper knows the Scrap Ledger trained you. They check your figures before agreeing."
+        },
+        {
+          "origin": 3,
+          "ports": [
+            5
+          ],
+          "group": "Lamp Fold Pulleymen",
+          "delta": -1,
+          "line": "The Spare Lantern workers remember who climbed the Limebank rigging. The rope keeper hands you the copy."
+        },
+        {
+          "origin": 4,
+          "ports": [
+            11
+          ],
+          "group": "Skelffin Lamp Tenders",
+          "delta": -1,
+          "line": "The lamp tenders recognise Candle Ferry in how you lay out the names. One offers to stand close."
+        }
+      ],
+      "sea_fight": {
+        "gun_range": 22.0,
+        "warning": 1.3,
+        "splash": 3.4,
+        "rest_speed": 1.2,
+        "rest_planks": 2,
+        "min_plates": 2
+      },
+      "bounty": {
+        "story": {
+          "3": 135,
+          "7": 240,
+          "11": 130
+        },
+        "story_other": 15,
+        "floor": {
+          "1": 130,
+          "3": 330,
+          "7": 660,
+          "11": 925
+        },
+        "sink": 30,
+        "rob": 15,
+        "board": 20,
+        "monster": 20,
+        "watch": 30,
+        "parley": 10,
+        "heat_steps": [
+          60,
+          160,
+          320
+        ],
+        "heat_cadence": 0.07
+      },
+      "standing": {
+        "mark": 3,
+        "loved": {
+          "parley": {
+            "talk": -1,
+            "climb": -1,
+            "fight": 1,
+            "sneak": 1
+          },
+          "price": -1,
+          "navy_plates": -1,
+          "rival_plates": 1,
+          "rob": 0,
+          "line": "LOVED · kinder talk and prices. Navy crews drag their feet, rival crews try their luck."
+        },
+        "feared": {
+          "parley": {
+            "talk": 1,
+            "climb": 1,
+            "fight": -1,
+            "sneak": -1
+          },
+          "price": 1,
+          "navy_plates": 1,
+          "rival_plates": -1,
+          "rob": 2,
+          "line": "FEARED · folk step aside and rivals pay up. Prices climb and the navy sends more."
+        },
+        "plain": "No name either way yet. What you share, keep, sink and spare will settle it.",
+        "turn": {
+          "loved": "Word has gone round. The ports have started calling you loved.",
+          "feared": "Word has gone round. The ports have started calling you feared.",
+          "": "The ports have stopped arguing about you. For now."
+        }
+      },
+      "drift": {
+        "argue": 4,
+        "leave": 8,
+        "trust": 4,
+        "theft": 3,
+        "theft_bounty": 30,
+        "warn": "%s wants a word. Leave it, and they may not stay.",
+        "left": "%s packs and leaves the ship.",
+        "turned": "%s leaves in the night with %d silver, and sells your heading to the navy.",
+        "heard": "%s stays. They heard you out, and you heard them.",
+        "seasoned": "%s has read your poster twice. They sign on sharper than their usual."
+      }
+    },
+    "finale": {
+      "place": "The Last Watch",
+      "opening": "Past Skelffin, Commodore Ness Slate lays one register on an empty pier. 'I will settle this with a name that can be audited.' For the first time the unanswered lights are ours.",
+      "choice_open": "Decide what to risk before you leave the gangplank.",
+      "routes": {
+        "words": {
+          "title": "Bring the witnesses up",
+          "stakes": "Find three witnesses on the actual pier, or leave this attempt unsigned. No war result for a promise alone.",
+          "actions": [
+            "wake_keeper",
+            "compare_register",
+            "answer_witnesses"
+          ],
+          "points": [
+            [
+              -2.9,
+              0.2
+            ],
+            [
+              2.75,
+              -2.9
+            ],
+            [
+              0,
+              -5.4
+            ]
+          ],
+          "labels": [
+            "Ask the keeper to testify",
+            "Compare the two registers",
+            "Open the charter in public"
+          ],
+          "lines": [
+            "Soss carries two entries, one for every empty berth. Neither one lets the Fleet say nobody was there.",
+            "The Navy register charges every ship three times. The second page holds the written proof the first refuses to carry.",
+            "The keeper reads the charge and the red correction together. The Fleet can keep a lie, or a harbour, but not both."
+          ],
+          "result": "charter"
+        },
+        "water": {
+          "title": "Open the channel under their keel",
+          "stakes": "Walk the lower slip to release the gates in order while the wrong channel stays dark.",
+          "actions": [
+            "find_shutters",
+            "lift_false_chain",
+            "raise_home_lamp"
+          ],
+          "points": [
+            [
+              3.2,
+              0.0
+            ],
+            [
+              -3.05,
+              -3.25
+            ],
+            [
+              0,
+              -5.4
+            ]
+          ],
+          "labels": [
+            "Turn the lower slip's shutter",
+            "Lift the marked channel chain",
+            "Raise the Home Lamp"
+          ],
+          "lines": [
+            "An unlit float came loose in the night. Follow the scrap of white cloth, not the widest wake.",
+            "You lift the mark with the copper notch. The ferries can take a channel the Fleet refuses to mark on its chart.",
+            "The lamp rises over Skelffin. The Fleet recognizes the route too late; there is no one left aboard for it to board."
+          ],
+          "result": "crossing"
+        },
+        "steel": {
+          "title": "Meet the Commodore on the boards",
+          "stakes": "Take the public duel. A loss will not settle the war or erase the voyage, but you must return to the line.",
+          "actions": [
+            "set_receipt",
+            "take_guard"
+          ],
+          "points": [
+            [
+              -1.65,
+              -0.9
+            ],
+            [
+              0,
+              -3.8
+            ]
+          ],
+          "labels": [
+            "Set down the receipt",
+            "Walk to the duel line"
+          ],
+          "lines": [
+            "Nobody claims the receipt for the burnt lamps. The Commodore moves it so you won't step on the names.",
+            "The Commodore pulls a pin loose from the warehouse board. 'No crown on this floor. No hiding under it, either.'"
+          ],
+          "result": "yield"
+        }
+      },
+      "ends": {
+        "charter_loved": {
+          "title": "The Berth With No Lock",
+          "lines": [
+            "A week later somebody paints the revised price of the harbour on the front of the register. Zero.",
+            "Soss asks you to sign the empty line. You leave it blank, and everyone still reads it correctly."
+          ]
+        },
+        "charter_feared": {
+          "title": "The Crown Pays in Names",
+          "lines": [
+            "The Fleet signs while your ship is still in sight. Merchants call it an agreement and lock their doors.",
+            "The keeper turns the new register around. Your name lies where the old stamp used to be."
+          ]
+        },
+        "crossing_loved": {
+          "title": "A Watch for Everybody",
+          "lines": [
+            "Open-water crews set their own lantern hours. Strangers share the station and learn which cup not to take.",
+            "You have to ask which of six small boats is yours. One says it was, before you gave the room away."
+          ]
+        },
+        "crossing_feared": {
+          "title": "The Iron Register",
+          "lines": [
+            "The Navy sails out, the quays wait, and a copy of your signal reaches every island unasked.",
+            "Somebody took a rowboat past the wrong buoy once. The next morning it had a name and was on the list."
+          ]
+        },
+        "yield_loved": {
+          "title": "The Last Receipt",
+          "lines": [
+            "Ness folds the old levy under the lamp before anybody gets to call it an execution.",
+            "Next year somebody tries to charge to read the note. They are laughed off the dock."
+          ]
+        },
+        "yield_feared": {
+          "title": "Your Seal on the Water",
+          "lines": [
+            "Slate surrenders in public. Your crew take a register, a bell, and the right to decide what a signature buys.",
+            "You leave the harbour before the celebration. From the sea it sounds exactly like the old signal."
+          ]
+        }
+      },
+      "credits": [
+        "An original private voyage by 3i’d Fox Studios.",
+        "World, names, text and playable draft: the studio team.",
+        "Free and internal placeholder sources are listed in the repository."
+      ],
+      "last_line": "Every berth has a name, even the ones they leave empty."
+    },
+    "duel": {
+      "cuts_per_opening": 2,
+      "reset": 0.2,
+      "stumble": 3.0
+    }
+  }
+}
