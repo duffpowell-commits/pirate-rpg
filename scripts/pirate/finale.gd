@@ -420,7 +420,7 @@ func _save() -> void:
 	if story.stage=="unopened": return
 	var book:=File.new()
 	book.path=SAVE
-	book.write(story.snapshot())
+	if not book.write(story.snapshot()): StuckSave.missed(self)
 	book.free()
 
 

@@ -1873,6 +1873,29 @@ func test_salt_a_voyage_it_cannot_read_is_never_replaced() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
 
 
+func test_salt_a_save_that_fails_says_so() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	keep(SEA_SAVE, finished_sea().snapshot())
+	var subs: Node = root.get_node("Subs")
+	for view in [["spine", VOYAGE_SAVE], ["nearwater", SEA_SAVE]]:
+		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+		var before := FileAccess.get_file_as_bytes(view[1])
+		# A folder where the temp file goes: the write can't even start.
+		var tmp := ProjectSettings.globalize_path(view[1] + ".tmp")
+		DirAccess.make_dir_absolute(tmp)
+		subs.clear()
+		root.set_meta("missed_save", 0)
+		for i in 5: play._save()
+		for i in 3: await process_frame
+		check(subs.showing().begins_with("That didn't save") and subs._queue.is_empty(), view[0] + ": told once: " + subs.showing())
+		check(FileAccess.get_file_as_bytes(view[1]) == before, view[0] + ": and the old save stands")
+		DirAccess.remove_absolute(tmp)
+		await leave_window(play)
+	subs.clear()
+	root.set_meta("missed_save", 0)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+
+
 func wipe_file(path: String) -> void:
 	if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

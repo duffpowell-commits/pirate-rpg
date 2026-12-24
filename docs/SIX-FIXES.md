@@ -26,7 +26,7 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 27 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 40 ways, the review's
+6. **Tests.** 28 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 40 ways, the review's
    six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
@@ -88,3 +88,4 @@ A reviewer who hadn't seen the earlier notes read all of it at `61e4fbe`. No cra
 - Ship cards say what they pay, the two watch ships pay the 5 and 8 they were always meant to, a mend can't cost
   guard, and two class moments that did nothing now pay silver.
 - The build video showed the starter template's test character. It now shows a Salt duel and a ship fight.
+- A save that fails now says so on screen, once a minute at most.

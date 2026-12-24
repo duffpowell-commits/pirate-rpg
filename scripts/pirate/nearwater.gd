@@ -624,7 +624,7 @@ func _save() -> void:
 		logbook.board_state={"state":board.snapshot(),"hero":[driver.position.x,driver.position.z],"foe":[board_enemy.position.x,board_enemy.position.z],"dash":[board_dodge.x,board_dodge.z]}
 	var file:=StateFile.new()
 	file.path=SAVE
-	file.write(logbook.snapshot())
+	if not file.write(logbook.snapshot()): StuckSave.missed(self)
 	file.free()
 
 

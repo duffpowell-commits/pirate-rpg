@@ -32,6 +32,15 @@ static func caught(from: Node, path: String, raw: Dictionary, took: bool) -> boo
 	return true
 
 
+## A save that didn't take. The old one is safe, but the player should know, once a minute at most.
+static func missed(from: Node) -> void:
+	var root := from.get_tree().root
+	var now := Time.get_ticks_msec()
+	if now < int(root.get_meta("missed_save", 0)): return
+	root.set_meta("missed_save", now + 60000)
+	root.get_node("Subs").tell("That didn't save. Is this device out of space?")
+
+
 func _ready() -> void:
 	path = str(get_tree().root.get_meta("stuck_save", ""))
 	again = str(get_tree().root.get_meta("stuck_scene", "res://scenes/title.tscn"))

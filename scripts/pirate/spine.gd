@@ -689,7 +689,7 @@ func _save() -> void:
 		snapshot["world_position"] = [hero.position.x,hero.position.z]
 	if is_instance_valid(actor):
 		snapshot["opponent_position"] = [actor.position.x,actor.position.z]
-	f.write(snapshot)
+	if not f.write(snapshot): StuckSave.missed(self)
 	f.free()
 
 
