@@ -8,3 +8,8 @@
 Both share one 65-bone humanoid skeleton (UE5 mannequin names). UAL2 is loaded as clip library
 `ual2/` on top of UAL1's mannequin. Neither pack has a kick or side-step strafe clips.
 List every new model or clip pack here.
+
+## assets/salt (Dec 24, 2026)
+The captain, Commodore Slate, the storm deck, the frost harbour, sky and sea: carved in code by the studio
+(no bought or generated models). `assets/salt/clips.res` holds 22 clips copied from the two CC0 Quaternius
+libraries above. Rebuild steps: docs/ART_SALT.md.

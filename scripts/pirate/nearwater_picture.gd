@@ -1,5 +1,6 @@
 extends Node3D
 const Art = preload("res://scripts/pirate_assets.gd")
+const Look = preload("res://scripts/salt/look.gd")
 @export var style := "ship"
 @export var furnished := false
 @export var room_index := 0
@@ -176,9 +177,6 @@ func shape(mesh: PrimitiveMesh, at: Vector3, extent: Vector3, tone: String) -> N
 	piece.mesh=mesh
 	piece.scale=extent
 	piece.position=at
-	var mat:=StandardMaterial3D.new()
-	mat.albedo_color=Art.color(tone)
-	mat.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
-	piece.material_override=mat
+	piece.material_override = Look.plain(tone)
 	add_child(piece)
 	return piece

@@ -30,3 +30,8 @@ Branch `claude/salt-six-fixes` off `bf944e9`, draft PR into `codex/pirate-full`.
 for what changed, the choices made, what is still open and what was not checked. Codex reviews the change, then Vig
 plays the exact build. Rule files, workflows, signing and art are untouched. Sea saves are version 6; versions 1 to 5
 still load. After touching duel, sea, crew, ending or layout code, run `python3 tools/pirate_mutants.py`.
+
+### The locked look (Claude, Dec 24, 2026)
+The finished carved pieces are in: the captain, Commodore Slate, your deck, Tinwake Cut and the last pier. Read
+[the art guide](ART_SALT.md) for where each plays, the stand-ins, and how to rebuild. Rules, odds, story, names and
+saves are untouched. After touching a fight, run `test_salt_sword_work_follows_the_rules`.

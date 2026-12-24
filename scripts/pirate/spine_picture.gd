@@ -1,6 +1,7 @@
 extends Node3D
 ## Replace any packed scene in the catalogue to change a staging piece without editing the voyage.
 const Art = preload("res://scripts/pirate_assets.gd")
+const Look = preload("res://scripts/salt/look.gd")
 @export_enum("port","deck","sailor","marker") var kind := "port"
 var blade: Node3D
 
@@ -77,10 +78,7 @@ func shape(mesh: PrimitiveMesh, at: Vector3, extent: Vector3, tone: String) -> N
 	item.mesh = mesh
 	item.scale = extent
 	item.position = at
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Art.color(tone)
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	item.material_override = mat
+	item.material_override = Look.plain(tone)
 	item.set_meta("tone",tone)
 	add_child(item)
 	return item
@@ -91,7 +89,10 @@ func _marker() -> void:
 	ring.inner_radius = 0.84
 	ring.outer_radius = 1.06
 	var band := shape(ring,Vector3(0,0.095,0),Vector3.ONE,"gold") as MeshInstance3D
-	var paint: StandardMaterial3D = band.material_override
+	# A mark has to read before anything carved does, so it keeps its own glow.
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Art.color("gold")
 	paint.emission_enabled = true
 	paint.emission = Art.color("gold")
 	paint.emission_energy_multiplier = 0.35
+	band.material_override = paint

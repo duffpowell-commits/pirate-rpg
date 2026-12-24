@@ -7,12 +7,16 @@ const StuckSave=preload("res://scripts/pirate/stuck_save.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame=preload("res://scripts/pirate/safe_frame.gd")
 const Card=preload("res://scripts/pirate/card.gd")
+const Duel=preload("res://scripts/salt/duel.gd")
+const Weather=preload("res://scripts/salt/weather.gd")
 const SAVE:="user://pirate_finale_v1.json"
 var story:=Story.new()
 var realm:Node3D
 var lens:Camera3D
 var hero:Node3D
 var cast:Node3D
+var bout:RefCounted
+var sight:=Vector3.ZERO
 var hint:Node3D
 var overlay:Control
 var thumb:Control
@@ -71,20 +75,7 @@ func _ready() -> void:
 	hero=_drop("voyage_hero",_at(story.foot))
 	hero.rotation.y=PI
 	hint=_drop("voyage_marker",Vector3.ZERO)
-	var sun:=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-49,-28,0)
-	sun.shadow_enabled=not get_node("/root/Settings").get_value("low_graphics")
-	sun.light_energy=0.83
-	add_child(sun)
-	var sea:=WorldEnvironment.new()
-	var e:=Environment.new()
-	e.background_mode=Environment.BG_COLOR
-	e.background_color=Color("#57677e")
-	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color=Color("#dfcfac")
-	e.ambient_light_energy=0.62
-	sea.environment=e
-	add_child(sea)
+	add_child(Weather.new("storm"))
 	lens=Camera3D.new()
 	lens.fov=57
 	add_child(lens)
@@ -146,6 +137,8 @@ func _clear() -> void:
 	for child in overlay.get_children():
 		overlay.remove_child(child)
 		child.queue_free()
+	if bout!=null: bout.finish()
+	bout=null
 	if is_instance_valid(cast):
 		cast.queue_free()
 		cast=null
@@ -178,18 +171,10 @@ func _draw() -> void:
 			overlay.pin(thumb,Vector2(24,508),Vector2(178,178))
 			if story.stage=="duel":
 				cast=_drop("voyage_hero",_at(story.rival_foot))
-				for piece in cast.get_children():
-					if piece is MeshInstance3D and piece.get_meta("tone","")=="coat" and piece.material_override is StandardMaterial3D:
-						var m:=piece.material_override.duplicate() as StandardMaterial3D
-						m.albedo_color=Art.color("rival")
-						piece.material_override=m
-				var grip:=Art.asset("models",str(story.duel.role_profile()["asset"])) as PackedScene
-				if grip!=null and hero.get("blade") is Node3D:
-					hero.blade.hide()
-					var h:=grip.instantiate() as Node3D
-					hero.add_child(h)
-					h.position=Vector3(0.51,0.86,0.09)
-					hero.blade=h
+				Duel.wear(cast,Duel.look_of(story.duel.enemy))
+				Duel.recolour(cast,"rival")
+				Duel.arm(hero,str(story.duel.role_profile()["asset"]))
+				bout=Duel.new(hero,cast)
 				guard=_button("PARRY",Vector2(650,608),Vector2(184,69),_parry)
 				dodge=_button("DODGE",Vector2(843,608),Vector2(187,69),_dodge)
 				cut=_button("CUT",Vector2(1041,608),Vector2(206,69),_strike)
@@ -248,8 +233,11 @@ func _status() -> void:
 
 
 func _camera(alpha:float) -> void:
-	lens.position=lens.position.lerp(hero.position+Vector3(0,4.1,6.45),alpha)
-	lens.look_at(hero.position+Vector3(0,0.97,-2.58),Vector3.UP)
+	var from:Vector3=bout.eye() if bout!=null else hero.position+Vector3(0,4.1,6.45)
+	var look:Vector3=bout.look() if bout!=null else hero.position+Vector3(0,0.97,-2.58)
+	lens.position=lens.position.lerp(from,alpha if bout==null else alpha*0.45)
+	sight=look if alpha>=1.0 else sight.lerp(look,minf(1.0,alpha*1.6))
+	lens.look_at(sight,Vector3.UP)
 
 
 func _physics_process(dt:float) -> void:
@@ -268,7 +256,7 @@ func _physics_process(dt:float) -> void:
 		cast.position=_at(story.rival_foot)
 		var was:bool=story.duel.sword_telegraph()
 		story.fight_tick(dt,story.foot.distance_to(story.rival_foot))
-		cast.scale=Vector3.ONE*(0.92 if story.duel.rival_open() else 1.0)
+		if bout!=null: bout.tick(story.duel)
 		hint.position=cast.position
 		hint.visible=story.duel.sword_telegraph()
 		if hint.visible and not was: get_node("/root/Subs").cue("[Slate raises a cut]" if story.duel.answer_due()=="parry" else "[Slate winds up a heavy blow]")
@@ -322,10 +310,7 @@ func _strike() -> void:
 	if story.duel.swing_wait>0: return
 	var facing:=story.rival_foot-story.foot
 	hero.rotation.y=atan2(facing.x,facing.y)
-	if hero.get("blade") is Node3D:
-		var swipe:=create_tween()
-		swipe.tween_property(hero.blade,"rotation:y",1.12,0.09)
-		swipe.tween_property(hero.blade,"rotation:y",0.0,0.15)
+	Duel.cut(hero,self)
 	Art.cue(self,"cut")
 	story.strike(facing.length())
 	_save()

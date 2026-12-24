@@ -1,4 +1,4 @@
 # Salt & Articles
-- NOW: get the whole M0 to M7 voyage, with its fixes, onto `main`. Fixes and checks: docs/SIX-FIXES.md.
-- NEXT: the longer story, once Duff answers its open questions. Then the art pass, when he lifts its hold.
+- NOW: the locked look in the first ten minutes and the last fight (docs/ART_SALT.md).
+- NEXT: the rest of the art list (docs/ART_SALT.md), in the order Duff okays. The longer story, once he answers its open questions.
 - LATER: a real phone, iPhone, sound and frame rate check.

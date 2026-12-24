@@ -9,6 +9,9 @@ const Voyage = preload("res://scripts/pirate/voyage.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
+const Duel=preload("res://scripts/salt/duel.gd")
+const Weather=preload("res://scripts/salt/weather.gd")
+const Look=preload("res://scripts/salt/look.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
 var camera: Camera3D
@@ -36,6 +39,8 @@ var side_job: Node3D
 var job_button: Button
 var board := Voyage.new()
 var board_enemy: Node3D
+var bout: RefCounted
+var sight:=Vector3.ZERO
 var board_dodge := Vector3.ZERO
 var board_swing: Button
 var board_guard: Button
@@ -85,22 +90,8 @@ func _ready() -> void:
 	camera=Camera3D.new()
 	camera.fov=55
 	camera.current=true
-	camera.far=190.0
+	camera.far=700.0                      # the painted sky sits 300 m out
 	add_child(camera)
-	var sun:=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-47,-32,0)
-	sun.light_energy=0.84
-	sun.shadow_enabled=not get_node("/root/Settings").get_value("low_graphics")
-	add_child(sun)
-	var backdrop:=WorldEnvironment.new()
-	var e:=Environment.new()
-	e.background_mode=Environment.BG_COLOR
-	e.background_color=Color("#526f7e")
-	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color=Color("#e1e1cd")
-	e.ambient_light_energy=0.53
-	backdrop.environment=e
-	add_child(backdrop)
 	var layer:=CanvasLayer.new()
 	add_child(layer)
 	canvas=SafeFrame.new()
@@ -134,7 +125,11 @@ func _scene() -> void:
 	class_ring=null
 	sea_sights.clear()
 	board_enemy=null
+	bout=null
 	last_battle=""
+	# Carved places bring their own sea; the older shores still sit in a flat one.
+	var carved:bool=logbook.boarding or logbook.port==0
+	realm.add_child(Weather.new("storm" if logbook.boarding else "dawn",carved and logbook.room<0))
 	if logbook.boarding:
 		_board_intro()
 	elif logbook.room>=0:
@@ -148,10 +143,7 @@ func _scene() -> void:
 		plane.size=Vector2(181,366)
 		water.mesh=plane
 		water.position=Vector3(0,-0.19,-136)
-		var mat:=StandardMaterial3D.new()
-		mat.albedo_color=Art.color("water")
-		mat.roughness=0.36
-		water.material_override=mat
+		water.material_override=Look.plain("water",false)
 		realm.add_child(water)
 		_sync_coasts()
 		for storm: Dictionary in logbook.data["storms"]:
@@ -174,7 +166,10 @@ func _scene() -> void:
 		var rope:=instantiate("voyage_marker",Vector3(0,0.02,5.05))
 		rope.scale=Vector3(0.7,0.4,0.7)
 		guest=instantiate("voyage_hero",Vector3(0,0,-0.85)) if logbook.port>0 else null
-		if guest!=null: guest.rotation.y=0.0
+		if guest!=null:
+			guest.rotation.y=0.0
+			var who:Dictionary=logbook.port_data(logbook.port)
+			Duel.wear(guest,Duel.look_for(str(who.get("speaker",who.get("guest","")))))
 		var opportunity:Dictionary=logbook.signature_here()
 		if not opportunity.is_empty():
 			class_ring=instantiate("voyage_marker",at(Rules.point(opportunity["at"])))
@@ -465,8 +460,13 @@ func _camera(blend:float) -> void:
 	var ocean: bool=logbook.port<0 and not logbook.boarding and logbook.room<0
 	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
 	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
-	camera.position=camera.position.lerp(eye,blend)
-	camera.look_at(pos+dir*2.1+Vector3(0,0.8,0))
+	var look:=pos+dir*2.1+Vector3(0,0.8,0)
+	if bout!=null:
+		eye=bout.eye()
+		look=bout.look()
+	camera.position=camera.position.lerp(eye,blend if bout==null else blend*0.45)
+	sight=look if blend>=1.0 else sight.lerp(look,minf(1.0,blend*1.6))
+	camera.look_at(sight)
 
 
 ## Paused, or reading a card: nothing under it may act, however it was pressed.
@@ -856,20 +856,11 @@ func _board_intro() -> void:
 	driver.rotation.y=PI
 	var weapon: String=board.role_profile().get("asset","")
 	if not weapon.is_empty():
-		var scene:=Art.asset("models",weapon) as PackedScene
-		if scene!=null and driver.get("blade") is Node3D:
-			driver.blade.hide()
-			var silhouette:=scene.instantiate() as Node3D
-			driver.add_child(silhouette)
-			silhouette.position=Vector3(0.51,0.86,0.09)
-			driver.blade=silhouette
+		Duel.arm(driver,weapon)
 	board_enemy=instantiate("voyage_hero",at(Rules.point(state.get("foe",[0,-1.8]))))
-	for part in board_enemy.get_children():
-		if part is MeshInstance3D and part.get_meta("tone","")=="coat":
-			if part.material_override is StandardMaterial3D:
-				var mat:=part.material_override.duplicate() as StandardMaterial3D
-				mat.albedo_color=Art.color("rival")
-				part.material_override=mat
+	Duel.wear(board_enemy,Duel.look_of(board.enemy))
+	Duel.recolour(board_enemy,"rival")
+	bout=Duel.new(driver,board_enemy)
 	board_dodge=at(Rules.point(state.get("dash",[0,0])))
 	marker=instantiate("voyage_marker",board_enemy.position)
 	marker.visible=false
@@ -891,8 +882,8 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 	board_enemy.rotation.y=atan2(reach.x,reach.z)
 	var before: int=board.vigour
 	var warning: bool=board.sword_telegraph()
-	board_enemy.scale=Vector3.ONE*(0.92 if board.rival_open() else 1.0)
 	board.fight_tick(dt,board_enemy.position.distance_to(driver.position))
+	if bout!=null: bout.tick(board)
 	marker.visible=board.sword_telegraph()
 	marker.position=board_enemy.position
 	if marker.visible and not warning: get_node("/root/Subs").cue("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
@@ -920,11 +911,7 @@ func _board_cut() -> void:
 	if board.swing_wait>0.0: return
 	var direction:=board_enemy.position-driver.position
 	driver.rotation.y=atan2(direction.x,direction.z)
-	var blade: Node3D=driver.get("blade")
-	if is_instance_valid(blade):
-		var stroke:=create_tween()
-		stroke.tween_property(blade,"rotation:y",1.15,0.12)
-		stroke.tween_property(blade,"rotation:y",0.0,0.15)
+	Duel.cut(driver,self)
 	Art.cue(self,"cut")
 	board.swing(direction.length())
 	_save()
@@ -1033,6 +1020,7 @@ func _sync_coasts() -> void:
 			var signal_post:=instantiate("voyage_marker",at(strip))
 			var land:=instantiate(str(logbook.port_data(i)["art"]),at(strip)+Vector3(0,0.19,4.7))
 			land.scale=Vector3(0.44,0.74,0.44)
+			if land.has_method("from_sea"): land.from_sea()
 			signal_post.scale=Vector3(1.75,1.0,1.75)
 			sea_sights[i]=[land,signal_post]
 		elif sea_sights.has(i):

@@ -9,6 +9,10 @@ const Nearwater = preload("res://scripts/pirate/nearwater.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
+const Duel = preload("res://scripts/salt/duel.gd")
+const Weather = preload("res://scripts/salt/weather.gd")
+## Who is standing at the mark, step by step. Their looks: assets/pirate.json "people".
+const AT_THE_MARK := {"unstarted":"harbour_keeper","brief":"harbour_keeper","check":"harbour_keeper","challenge":"challenge_person","charter":"challenge_person","cast_off":"captain"}
 const SAVE_PATH := "user://pirate_voyage_v1.json"
 const PHASE_BUTTON := {"brief":"Speak to the keeper","challenge":"Accept the quay duel","charter":"Claim the charter","cast_off":"Board your ship","answer":"Answer the Fleet","ending":"Read the credits"}
 const PHASE_ACTION := {"brief":"brief","challenge":"challenge","charter":"charter","cast_off":"cast_off","answer":"answer","ending":"credits"}
@@ -20,6 +24,9 @@ var realm: Node3D
 var scene_kind := ""
 var hero: Node3D
 var actor: Node3D
+var bout: RefCounted                   # the sword work, while a duel is on
+var weather: Node3D
+var sight := Vector3.ZERO              # what the camera is looking at
 var camera: Camera3D
 var stick: Control
 var action: Button
@@ -83,21 +90,6 @@ func _ready() -> void:
 	camera.fov = 54
 	camera.current = true
 	add_child(camera)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-49.0,-27.0,0.0)
-	sun.light_color = Color("#fff0cb")
-	sun.light_energy = 0.82
-	sun.shadow_enabled = not get_node("/root/Settings").get_value("low_graphics")
-	add_child(sun)
-	var backdrop := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#446675")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#bad0bf")
-	env.ambient_light_energy = 0.54
-	backdrop.environment = env
-	add_child(backdrop)
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	overlay = SafeFrame.new()
@@ -147,6 +139,8 @@ func _load_map(kind: String, reset: bool = false) -> void:
 	world_limit = Vector2(float(limit[0]),float(limit[1]))
 	var landmark: Array = map_data[kind+"_landmark"]
 	mark_position = Vector3(float(landmark[0]),0,float(landmark[1]))
+	weather = Weather.new("dawn" if kind == "port" else "storm")
+	realm.add_child(weather)
 	_place_model("voyage_"+kind,Vector3.ZERO)
 	mark = _place_model("voyage_marker",mark_position)
 	hero = _place_model("voyage_hero",Vector3(0,0,2.6))
@@ -157,17 +151,12 @@ func _load_map(kind: String, reset: bool = false) -> void:
 
 
 func _arm_hero() -> void:
-	var asset := Art.asset("models",str(voyage.role_profile()["asset"])) as PackedScene
-	if asset == null or not hero.get("blade") is Node3D:
-		return
-	hero.blade.hide()
-	var grip: Node3D = asset.instantiate()
-	hero.add_child(grip)
-	grip.position = Vector3(0.51,0.86,0.09)
-	hero.blade = grip
+	Duel.arm(hero,str(voyage.role_profile()["asset"]))
 
 
 func _recast() -> void:
+	if bout != null: bout.finish()
+	bout = null
 	if is_instance_valid(actor):
 		realm.remove_child(actor)
 		actor.queue_free()
@@ -178,21 +167,36 @@ func _recast() -> void:
 		var at: Array = map_data["duel_spawn"]
 		actor.position = Vector3(float(at[0]),0,float(at[1]))
 		paint = "rival"
-	for part in actor.get_children():
-		if part is MeshInstance3D and part.get_meta("tone","") == "coat":
-			var mat: StandardMaterial3D = part.material_override.duplicate()
-			mat.albedo_color = Art.color(paint)
-			part.material_override = mat
+		Duel.wear(actor,Duel.look_of(voyage.enemy))
+		bout = Duel.new(hero,actor)
+	else:
+		Duel.wear(actor,Duel.look_for(_line(AT_THE_MARK[voyage.step]) if AT_THE_MARK.has(voyage.step) else "navy"))
+	Duel.recolour(actor,paint)
 
 
 func _limit(p: Vector3) -> Vector3:
-	return Vector3(clampf(p.x,-world_limit.x,world_limit.x),0,clampf(p.z,-world_limit.y,world_limit.y))
+	var at := Vector3(clampf(p.x,-world_limit.x,world_limit.x),0,clampf(p.z,-world_limit.y,world_limit.y))
+	# The carved places have walls: half the room there is to walk, from the far end to the near one.
+	var room: Array = map_data.get(scene_kind+"_walk",[])
+	if room.is_empty(): return at
+	at.z = clampf(at.z,float(room[0][0]),float(room[-1][0]))
+	for i in range(1,room.size()):
+		if at.z <= float(room[i][0]):
+			var wide := remap(at.z,float(room[i-1][0]),float(room[i][0]),float(room[i-1][1]),float(room[i][1]))
+			at.x = clampf(at.x,-wide,wide)
+			break
+	return at
 
 
 func _camera(t: float) -> void:
 	var look := hero.position + Vector3(0,1.12,-1.45)
-	camera.position = camera.position.lerp(hero.position + Vector3(0,4.25,6.4),t)
-	camera.look_at(look)
+	var from := hero.position + Vector3(0,4.25,6.4)
+	if bout != null:
+		from = bout.eye()
+		look = bout.look()
+	camera.position = camera.position.lerp(from,t if bout == null else t*0.45)
+	sight = look if t >= 1.0 else sight.lerp(look,minf(1.0,t*1.6))
+	camera.look_at(sight)
 
 
 func _glass(name: String, at: Vector2, extent: Vector2) -> PanelContainer:
@@ -412,7 +416,7 @@ func _physics_process(delta: float) -> void:
 		var previous_vigour: int = voyage.vigour
 		var old_step: String = voyage.step
 		voyage.fight_tick(delta,dist)
-		actor.scale = Vector3.ONE * (1.08 if voyage.sword_telegraph() else (0.92 if voyage.rival_open() else 1.0))
+		if bout != null: bout.tick(voyage)
 		if voyage.step != old_step:
 			_recast()
 			_save()
@@ -536,12 +540,7 @@ func _swing() -> void:
 	var toward := actor.position - hero.position
 	hero.rotation.y = atan2(toward.x,toward.z)
 	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
-	var change := create_tween()
-	if hero.get("blade") is Node3D:
-		change.tween_property(hero.blade,"rotation:y",1.25,0.10)
-		change.tween_property(hero.blade,"rotation:y",0.0,0.13)
-	else:
-		change.tween_interval(0.25)
+	Duel.cut(hero,self)
 	Art.cue(self,"cut")
 	if hit:
 		_save()
