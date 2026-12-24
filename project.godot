@@ -57,3 +57,14 @@ pointing/emulate_touch_from_mouse=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+salt_sun={
+"type": "vec3",
+"value": Vector3(-0.53, 0.65, 0.53)
+}
+salt_sun_tint={
+"type": "color",
+"value": Color(1, 0.941176, 0.862745, 1)
+}

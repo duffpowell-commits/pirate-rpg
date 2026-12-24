@@ -1,0 +1,478 @@
+extends Node3D
+## One of Salt's people: a carved body on the shared skeleton, playing real clips.
+## The scenes only move and turn this node. It works out walking and running from how far it moved,
+## and scripts/salt/duel.gd asks for the sword work.
+##   set_look("commodore")      who this is (assets/pirate.json "looks")
+##   wield("weapon_gunner")     put a class weapon in the sword hand
+##   act("cut")                 a one-shot move; hold() and wind_up() for moves the fight clock drives
+const Art = preload("res://scripts/pirate_assets.gd")
+const Look = preload("res://scripts/salt/look.gd")
+const CLIPS = preload("res://assets/salt/clips.res")
+const BLOB = preload("res://shaders/salt/blob.gdshader")
+const TAILS := ["a", "b", "c", "d", "e"]
+const UPPER := ["spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
+## clip, first second, last second, seconds it takes on screen, body speed that still shows the legs
+const MOVES := {
+	"cut_a": ["cut_a", 0.10, 0.43, 0.26], "cut_b": ["cut_b", 0.12, 0.53, 0.30], "cut_c": ["cut_c", 0.42, 1.30, 0.52],
+	"lunge": ["chop", 0.24, 1.00, 0.55], "roll": ["roll", 0.08, 1.05, 0.52], "hurt": ["hurt", 0.0, 0.33, 0.34],
+	"hurt_head": ["hurt_head", 0.0, 0.43, 0.40], "knock": ["knock", 0.0, 0.80, 0.62], "stagger": ["stagger", 0.0, 1.05, 1.2],
+	"clash": ["block", 0.62, 1.20, 0.42], "fall": ["fall", 0.0, 2.2, 1.7], "take": ["take", 0.0, 2.0, 1.6], "yes": ["yes", 0.0, 2.5, 2.2]}
+const WALK_SPEED := 1.45               # ground each clip covers in a second at its own pace
+const RUN_SPEED := 3.7
+const ELBOW_ROOM := 1.55
+
+@export var look := "captain"
+var blade: Node3D                      # the old pieces moved a box here; the clips do it now
+var duelling := false                  # sword up, chest on `foe`
+var foe: Node3D
+var talking := false
+var face := ""
+var speed := 0.0
+var sk: Skeleton3D
+var body: Node3D
+var action := ""                       # what the sword arm is doing now (tests read this)
+var _bones: Array[int] = []
+var _names: Array[String] = []
+var _upper: Array[bool] = []
+var _pelvis := -1
+var _spine: Array[int] = []
+var _tracks := {}
+var _now: Array[Quaternion] = []       # the pose last shown
+var _off: Array[Quaternion] = []       # what is left of the last change of move, fading out
+var _hip := Vector3.ZERO
+var _hip_off := Vector3.ZERO
+var _fade := 0.0
+var _fade_for := 0.12
+var _clip := ""
+var _from := 0.0
+var _to := 0.0
+var _for := 0.0
+var _t := 0.0
+var _seek := -1.0                      # >= 0: the fight clock is driving this move
+var _hold := false
+var _legs_free := false
+var _stride := 0.0
+var _idle := 0.0
+var _last := Vector3.INF
+var _vel := Vector3.ZERO
+var _heading := 0.0
+var _twist := 0.0
+var _combo := 0
+var _combo_t := 0.0
+var _mood := ""
+var _mood_t := 0.0
+var _flash := 0.0
+var _parts: Array[MeshInstance3D] = []
+var _held: Node3D
+var _cup := {}
+
+
+func _ready() -> void:
+	set_look(look)
+
+
+func set_look(id: String) -> void:
+	look = id
+	var spec: Dictionary = Art.catalog().get("looks", {}).get(id, {})
+	if body != null:
+		remove_child(body)
+		body.queue_free()
+	_parts.clear()
+	_tracks.clear()
+	_held = null
+	body = _kit(str(spec.get("kit", "captain")))
+	add_child(body)
+	sk = body.find_children("*", "Skeleton3D", true, false)[0]
+	var tall: float = spec.get("height", 1.0)
+	body.scale = Vector3.ONE * tall
+	face = str(spec.get("face", "smirk"))
+	_dress(str(spec.get("kit", "captain")), body, spec)
+	# Anything borrowed from the other kit: same bones, so its skin fits this skeleton too.
+	for other in spec.get("borrow", {}):
+		var from := _kit(str(other))
+		for want in spec["borrow"][other]:
+			var piece: MeshInstance3D = from.find_child(str(want), true, false)
+			if piece == null: continue
+			piece.get_parent().remove_child(piece)
+			piece.owner = null
+			sk.add_child(piece)
+			piece.skeleton = NodePath("..")
+			_wear(str(other), piece, spec)
+		from.queue_free()
+	_bind()
+	_cloth(str(spec.get("kit", "captain")))
+	_cup = _carved_arm() if spec.get("cup", false) else {}
+	if Look.light(): _shade_patch()
+	_pose(0.0)
+	_show_face(face)
+
+
+func _kit(id: String) -> Node3D:
+	return (Look.piece(id + ".glb") as PackedScene).instantiate()
+
+
+func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
+	var hide: Array = spec.get("hide", [])
+	for piece: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var id := str(piece.name)
+		if hide.has(id) or hide.has(id.get_slice("_", 1)):
+			piece.get_parent().remove_child(piece)
+			piece.queue_free()
+		else:
+			_wear(kit, piece, spec)
+
+
+func _wear(kit: String, piece: MeshInstance3D, spec: Dictionary) -> void:
+	var part := str(piece.name).get_slice("_", 0)
+	var group := str(piece.name).get_slice("_", 1)
+	var tint: String = str(spec.get("tint", {}).get(group, "ffffff"))
+	var glare: float = spec.get("lift", {}).get(group, 1.0)
+	var c := Color.html(tint)
+	piece.material_override = Look.paint("%s_%s" % [kit, part], Color(c.r * glare, c.g * glare, c.b * glare))
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var mine: Array = spec.get("faces", ["smirk", "shout", "hurt"] if kit == "captain" else ["sneer", "laugh"])
+	piece.set_meta("face", part if mine.has(part) else "")
+	piece.extra_cull_margin = 0.6
+	_parts.append(piece)
+
+
+func _show_face(want: String) -> void:
+	var there := false
+	for p in _parts: there = there or p.get_meta("face") == want
+	if not there: want = face
+	for p in _parts:
+		if p.get_meta("face") != "": p.visible = p.get_meta("face") == want
+
+
+## A look that lasts a moment: a shout on a cut, a wince on a hit, his laugh when he lands one.
+func mood(want: String, seconds: float) -> void:
+	_mood = want
+	_mood_t = seconds
+	_show_face(want)
+
+
+func _bind() -> void:
+	_bones.clear(); _names.clear(); _upper.clear(); _spine.clear(); _now.clear(); _off.clear()
+	for i in sk.get_bone_count():
+		var id := sk.get_bone_name(i)
+		if id == "root" or id.begins_with("tail") or id.begins_with("hair") or id.begins_with("scarf"): continue
+		_bones.append(i)
+		_names.append(id)
+		_upper.append(UPPER.has(id))
+		_now.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
+		_off.append(Quaternion.IDENTITY)
+	_pelvis = sk.find_bone("pelvis")
+	for id in ["spine_01", "spine_02", "spine_03"]: _spine.append(sk.find_bone(id))
+	for id in CLIPS.get_animation_list():
+		var clip: Animation = CLIPS.get_animation(id)
+		var row: Array[int] = []
+		for n in _names: row.append(clip.find_track(NodePath("Skeleton3D:" + n), Animation.TYPE_ROTATION_3D))
+		_tracks[id] = [clip, row, clip.find_track(NodePath("Skeleton3D:pelvis"), Animation.TYPE_POSITION_3D)]
+	_hip = sk.get_bone_rest(_pelvis).origin
+
+
+## Coat tails, hair and scarf swing on their own, off the shape they were carved in.
+func _cloth(kit: String) -> void:
+	var swing := SpringBoneSimulator3D.new()
+	swing.name = "Cloth"
+	sk.add_child(swing)
+	var rows := []
+	for t in TAILS: rows.append(["tail_%s1" % t, "tail_%s4" % t, 1.1, 0.42, 0.055])
+	rows.append(["hair_1", "hair_4", 1.5, 0.38, 0.02])
+	if kit == "captain": rows.append(["scarf_1", "scarf_4", 1.0, 0.34, 0.02])
+	swing.set_setting_count(rows.size())
+	for i in rows.size():
+		var r: Array = rows[i]
+		swing.set_root_bone_name(i, r[0])
+		swing.set_end_bone_name(i, r[1])
+		swing.set_stiffness(i, r[2])
+		swing.set_drag(i, r[3])
+		swing.set_radius(i, r[4])
+		swing.set_gravity(i, 0.0)
+		swing.set_enable_all_child_collisions(i, i < TAILS.size())
+	for side in ["l", "r"]:
+		for bone in [["thigh_" + side, 0.085, 0.42], ["calf_" + side, 0.07, 0.40]]:
+			var leg := SpringBoneCollisionCapsule3D.new()
+			leg.radius = bone[1]
+			leg.height = bone[2]
+			swing.add_child(leg)
+			leg.bone_name = bone[0]
+			leg.position_offset = Vector3(0, bone[2] * 0.5, 0)
+
+
+func _shade_patch() -> void:
+	var patch := MeshInstance3D.new()
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(1.05, 1.05)
+	patch.mesh = quad
+	patch.position.y = 0.025
+	var m := ShaderMaterial.new()
+	m.shader = BLOB
+	patch.material_override = m
+	body.add_child(patch)
+
+
+# ---------------------------------------------------------------- what they hold
+
+## Class weapons that have no carved model yet still sit in the fist and follow the arm.
+func wield(asset: String) -> void:
+	if is_instance_valid(_held): _held.queue_free()
+	_held = null
+	var carved: Array = Art.catalog().get("carved_weapons", [])
+	for p in _parts: if str(p.name) == "body_blade": p.visible = carved.has(asset)
+	if carved.has(asset): return
+	var scene := Art.asset("models", asset) as PackedScene
+	if scene == null: return
+	var hand := BoneAttachment3D.new()
+	sk.add_child(hand)
+	hand.bone_name = "hand_r"
+	var grip: Node3D = scene.instantiate()
+	hand.add_child(grip)
+	# In the hand's own space the fist closes 7 cm past the wrist and the blade leaves by the thumb.
+	var rest := sk.get_bone_global_rest(sk.find_bone("hand_r")).basis.inverse()
+	grip.transform = Transform3D(rest * Basis(Vector3.UP, PI), rest * Vector3(-0.07, 0, 0.11))
+	_held = hand
+
+
+# ---------------------------------------------------------------- moves
+
+func act(move: String) -> void:
+	if move == "cut":
+		move = ["cut_a", "cut_b", "cut_c"][_combo]
+		_combo = (_combo + 1) % 3
+		_combo_t = 1.1
+		mood("shout", 0.45)
+	if not MOVES.has(move): return
+	var m: Array = MOVES[move]
+	_begin(move, m[0], m[1], m[2], m[3], 0.07)
+	if move.begins_with("hurt") or move == "knock":
+		mood("hurt", 0.6)
+		_flash = 1.0
+
+
+## A move whose end is the fight's clock: the warning before a blow. `left` is seconds to contact.
+func wind_up(heavy: bool, left: float, whole: float) -> void:
+	var id := "heavy_blow" if heavy else "quick_blow"
+	if action != id:
+		_begin(id, "heavy" if heavy else "cut_a", 2.20 if heavy else 0.0, 3.35 if heavy else 0.43, 1.0, 0.12)
+	var u := 1.0 - clampf(left / maxf(whole, 0.01), 0.0, 1.0)
+	var top := 2.58 if heavy else 0.165           # arm all the way back
+	var hit := 2.80 if heavy else 0.262           # steel arrives
+	var tell := 1.0 - 0.13 / maxf(whole, 0.2)
+	_seek = lerpf(_from, top, ease(clampf(u / tell, 0, 1), 0.35)) if u < tell else lerpf(top, hit, (u - tell) / (1.0 - tell))
+
+
+## The blow has landed (or been stopped): let the arm finish.
+func follow_through() -> void:
+	if _seek < 0.0: return
+	_from = _seek
+	_t = 0.0
+	_for = 0.42 if action == "heavy_blow" else 0.30
+	_seek = -1.0
+
+
+func hold(move: String) -> void:
+	if action == move and _hold: return
+	_begin(move, "block", 0.10, 0.36, 0.09, 0.05)
+	_hold = true
+
+
+func release(move: String) -> void:
+	if action == move: _end()
+
+
+func stagger(seconds: float) -> void:
+	_begin("stagger", "stagger", 0.0, 1.05, maxf(seconds, 0.4), 0.08)
+	mood("hurt", seconds)
+
+
+func _begin(move: String, clip: String, from: float, to: float, seconds: float, fade: float) -> void:
+	action = move
+	_clip = clip
+	_from = from
+	_to = to
+	_for = seconds
+	_t = 0.0
+	_seek = -1.0
+	_hold = false
+	_legs_free = move.begins_with("cut") or move == "block" or move == "clash" or move == "hurt"
+	_blend(fade)
+
+
+func _end() -> void:
+	action = ""
+	_clip = ""
+	_seek = -1.0
+	_hold = false
+	_blend(0.16)
+
+
+func _blend(seconds: float) -> void:
+	_fade = 1.0
+	_fade_for = seconds
+
+
+# ---------------------------------------------------------------- every frame
+
+func _process(dt: float) -> void:
+	if sk == null or dt <= 0.0: return
+	_travel(dt)
+	if _mood_t > 0.0:
+		_mood_t -= dt
+		if _mood_t <= 0.0: _show_face(face)
+	if _combo_t > 0.0:
+		_combo_t -= dt
+		if _combo_t <= 0.0: _combo = 0
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - dt * 7.0)
+		for p in _parts: p.set_instance_shader_parameter("flash", _flash * 0.12)
+	if _clip != "" and _seek < 0.0:
+		_t += dt
+		if _t >= _for and not _hold: _end()
+	_pose(dt)
+
+
+func _travel(dt: float) -> void:
+	var here := global_position
+	if _last == Vector3.INF or here.distance_to(_last) > 1.2: _last = here
+	_vel = _vel.lerp((here - _last) / dt, minf(1.0, dt * 16.0))
+	_last = here
+	speed = Vector2(_vel.x, _vel.z).length()
+	if speed < 0.12: speed = 0.0
+	var want := global_rotation.y
+	var chest := want
+	var back := 1.0
+	if duelling and is_instance_valid(foe):
+		var d := foe.global_position - here
+		chest = atan2(d.x, d.z)
+		want = chest
+		if speed > 0.25 and action != "roll":
+			var way := atan2(_vel.x, _vel.z)
+			var side := wrapf(way - chest, -PI, PI)
+			if absf(side) > deg_to_rad(100):         # giving ground: same steps, played backwards
+				back = -1.0
+				side = wrapf(side + PI, -PI, PI)
+			want = chest + clampf(side, -1.25, 1.25)
+		elif action == "roll" and speed > 0.25:
+			want = atan2(_vel.x, _vel.z)
+			chest = want
+	_heading = lerp_angle(_heading, want, minf(1.0, dt * 14.0))
+	_twist = lerpf(_twist, clampf(wrapf(chest - _heading, -PI, PI), -1.3, 1.3), minf(1.0, dt * 14.0))
+	body.global_rotation.y = _heading
+	# The rules let two swords stand closer than two coats fit, so the bodies give each other room.
+	var room := Vector3.ZERO
+	if duelling and is_instance_valid(foe):
+		var gap := here - foe.global_position
+		if gap.length() > 0.05: room = gap.normalized() * maxf(0.0, ELBOW_ROOM - gap.length()) * 0.5
+	body.position = body.position.lerp(global_basis.inverse() * room, minf(1.0, dt * 9.0))
+	var pace := speed / (WALK_SPEED * 1.33) if speed < 2.4 else speed / (RUN_SPEED * 0.93)
+	_stride = fposmod(_stride + pace * dt * back, 1.0)
+	_idle += dt
+
+
+func _sample(id: String, t: float, out: Array[Quaternion]) -> Vector3:
+	var row: Array = _tracks[id]
+	var clip: Animation = row[0]
+	var ids: Array[int] = row[1]
+	for i in ids.size():
+		out[i] = clip.rotation_track_interpolate(ids[i], t) if ids[i] >= 0 else sk.get_bone_rest(_bones[i]).basis.get_rotation_quaternion()
+	return clip.position_track_interpolate(row[2], t) if row[2] >= 0 else sk.get_bone_rest(_pelvis).origin
+
+
+func _mix(a: Array[Quaternion], b: Array[Quaternion], w: float, only_upper := false) -> void:
+	for i in a.size():
+		if not only_upper or _upper[i]: a[i] = a[i].slerp(b[i], w)
+
+
+func _pose(dt: float) -> void:
+	var n := _bones.size()
+	var out: Array[Quaternion] = []
+	var alt: Array[Quaternion] = []
+	out.resize(n); alt.resize(n)
+	# Legs first: stand, walk or run by real ground speed.
+	var stand := "ready" if duelling else ("talk" if talking else "idle")
+	var hip := _sample(stand, fmod(_idle, (_tracks[stand][0] as Animation).length), out)
+	if speed > 0.0:
+		var go := smoothstep(0.1, 0.9, speed)
+		var fast := smoothstep(1.9, 3.1, speed)
+		var step: Array[Quaternion] = []
+		step.resize(n)
+		var h := _sample("walk", _stride * 1.333, step)
+		if fast > 0.0:
+			h = h.lerp(_sample("run", _stride * 0.933, alt), fast)
+			_mix(step, alt, fast)
+		if duelling: _keep_guard(step, out)
+		_mix(out, step, go)
+		hip = hip.lerp(h, go)
+	if _clip != "":
+		var t := _seek if _seek >= 0.0 else lerpf(_from, _to, clampf(_t / maxf(_for, 0.01), 0.0, 1.0))
+		var h := _sample(_clip, t, alt)
+		var legs_keep := _legs_free and speed > 0.6
+		_mix(out, alt, 1.0, legs_keep)
+		if not legs_keep: hip = h
+	# A change of move starts from the pose on screen and lets the difference die away.
+	if _fade >= 1.0:
+		for i in n: _off[i] = _now[i] * out[i].inverse()
+		_hip_off = _hip - hip
+	if _fade > 0.0:
+		var w := _fade * _fade * (3.0 - 2.0 * _fade)
+		for i in n: out[i] = Quaternion.IDENTITY.slerp(_off[i], w) * out[i]
+		hip += _hip_off * w
+		_fade = maxf(0.0, _fade - dt / maxf(_fade_for, 0.01)) if dt > 0.0 else 0.0
+	var tall := sk.get_bone_rest(_pelvis).origin.length() / 0.917
+	for i in n:
+		_now[i] = out[i].normalized()
+		sk.set_bone_pose_rotation(_bones[i], _now[i])
+	_hip = hip
+	sk.set_bone_pose_position(_pelvis, hip * tall)
+	if absf(_twist) > 0.01 and action != "roll":
+		for id in _spine:
+			var g := sk.get_bone_global_pose(id)
+			sk.set_bone_global_pose(id, Transform3D(Basis(Vector3.UP, _twist / 3.0) * g.basis, g.origin))
+	_look_up()
+	if not _cup.is_empty() and not action in ["fall", "roll", "stagger"]: _carry_cup()
+
+
+## Moving in a duel, the arms stay on guard.
+func _keep_guard(step: Array[Quaternion], guard: Array[Quaternion]) -> void:
+	for i in step.size():
+		if _upper[i] and _names[i] != "spine_02": step[i] = step[i].slerp(guard[i], 0.75)
+
+
+## The clips watch the floor. In a duel the eyes stay on the other sword; otherwise the chin comes up.
+func _look_up() -> void:
+	if action in ["roll", "fall", "stagger", "knock"]: return
+	var head := sk.find_bone("Head")
+	var g := sk.get_bone_global_pose(head)
+	var now := (g.basis * sk.get_bone_global_rest(head).basis.inverse() * Vector3.BACK).normalized()
+	var want := Vector3(now.x, 0.0, now.z).normalized()
+	if duelling and is_instance_valid(foe):
+		var there := sk.global_transform.affine_inverse() * (foe.global_position + Vector3(0, 1.5, 0))
+		want = (there - g.origin).normalized()
+	var axis := now.cross(want)
+	if axis.length() < 0.01: return
+	var turn := Quaternion(axis.normalized(), minf(now.angle_to(want), 0.75) * 0.8)
+	sk.set_bone_global_pose(head, Transform3D(Basis(turn) * g.basis, g.origin))
+
+
+## He brought his tea. The carved left arm holds it out, and the hand stays level whatever he does.
+func _carved_arm() -> Dictionary:
+	var skin: Skin
+	for p in _parts: if str(p.name) == "body_body": skin = p.skin
+	var at := {}
+	for b in skin.get_bind_count(): at[str(skin.get_bind_name(b))] = skin.get_bind_pose(b).affine_inverse().basis.orthonormalized()
+	return {"clavicle_l": at["spine_03"].inverse() * at["clavicle_l"], "upperarm_l": at["clavicle_l"].inverse() * at["upperarm_l"],
+		"lowerarm_l": at["upperarm_l"].inverse() * at["lowerarm_l"], "hand": at["hand_l"]}
+
+
+func _carry_cup() -> void:
+	for id in ["clavicle_l", "upperarm_l", "lowerarm_l"]:
+		sk.set_bone_pose_rotation(sk.find_bone(id), (_cup[id] as Basis).get_rotation_quaternion())
+	var arm := sk.find_bone("lowerarm_l")
+	var hand := sk.find_bone("hand_l")
+	var g := sk.get_bone_global_pose(arm)
+	var ahead := g.basis * (sk.get_bone_rest(hand).origin.normalized())
+	var level: Basis = _cup["hand"]
+	var carved := level * (sk.get_bone_global_rest(hand).basis.inverse() * Vector3.RIGHT)
+	var yaw := atan2(ahead.x, ahead.z) - atan2(carved.x, carved.z)
+	sk.set_bone_pose_rotation(hand, (g.basis.inverse() * (Basis(Vector3.UP, yaw) * level)).get_rotation_quaternion())

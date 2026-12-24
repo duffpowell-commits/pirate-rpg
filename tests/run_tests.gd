@@ -252,6 +252,172 @@ func _check_model_scale(f: String, root: Node3D, sk: Skeleton3D) -> void:
 	check(toe_i < 0 or toe.z > foot.z, f + " faces +Z like the mannequin")
 
 
+## Every person the game can show, in both sets of models, with every piece the look asks for.
+func test_salt_carved_people_are_whole() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var looks: Dictionary = load("res://scripts/pirate_assets.gd").catalog()["looks"]
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for id in looks:
+			var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+			who.look = id
+			root.add_child(who)
+			var worn := {}
+			for piece in who.find_children("*", "MeshInstance3D", true, false): worn[str(piece.name)] = piece
+			for other in looks[id].get("borrow", {}):
+				for want in looks[id]["borrow"][other]: check(worn.has(want), "%s %s has %s" % [set_name, id, want])
+			var faces := 0
+			for piece: MeshInstance3D in worn.values():
+				if str(piece.name).ends_with("_face") and piece.visible: faces += 1
+			check(faces == 1, "%s %s shows one face, not %d" % [set_name, id, faces])
+			for hidden in looks[id].get("hide", []): check(not worn.has(hidden), "%s %s left off %s" % [set_name, id, hidden])
+			who.free()
+	Look.force = ""
+	for named in ["watcher", "breaker", "high_seal", "hunter"]:
+		check(looks.has(load("res://scripts/salt/duel.gd").look_of(named)), "%s has a look" % named)
+	check(load("res://scripts/salt/duel.gd").look_of("high_seal") == "commodore", "Slate is the commodore")
+
+
+## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
+## cuff runs from inside the sleeve to inside the fist and bends with both. (The commodore's overlap.)
+func test_salt_hands_are_joined_to_sleeves() -> void:
+	for set_name in ["hi", "lo"]:
+		var body: Node3D = (load("res://assets/salt/%s/captain.glb" % set_name) as PackedScene).instantiate()
+		var piece: MeshInstance3D = body.find_child("body_body", true, false)
+		var parts: Array = piece.mesh.surface_get_arrays(0)
+		var each: int = parts[Mesh.ARRAY_BONES].size() / parts[Mesh.ARRAY_VERTEX].size()
+		for side in ["l", "r"]:
+			var shared := 0
+			for v in parts[Mesh.ARRAY_VERTEX].size():
+				var pull := {}
+				for k in each: pull[str(piece.skin.get_bind_name(parts[Mesh.ARRAY_BONES][v * each + k]))] = parts[Mesh.ARRAY_WEIGHTS][v * each + k]
+				if pull.get("lowerarm_" + side, 0.0) > 0.1 and pull.get("hand_" + side, 0.0) > 0.1: shared += 1
+			check(shared >= 8, "%s: the captain's %s sleeve and hand are joined (%d points)" % [set_name, side, shared])
+		body.free()
+
+
+## The arms follow the fight's clock and never touch it.
+func test_salt_sword_work_follows_the_rules() -> void:
+	var Duel = load("res://scripts/salt/duel.gd")
+	var plain = Sword.new()
+	var shown = Sword.new()
+	for v in [plain, shown]:
+		v.create(0, 2, [1, 1, 1, 0, 0, 0], 11)
+		v.step = "challenge"
+		v.set_rival("high_seal")
+		v.act("challenge")
+	var pair := []
+	for x in [0.0, 1.0]:
+		var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+		root.add_child(who)
+		who.position.x = x
+		pair.append(who)
+	var stage = Duel.new(pair[0], pair[1])
+	var seen := {}
+	var back := 0.0
+	var reach_at_contact := -1.0
+	for beat in 900:
+		for v in [plain, shown]:
+			if v.sword_telegraph() and v.danger_clock < 0.2:
+				if v.answer_due() == "parry": v.parry()
+				else: v.dodge()
+			if v.rival_open() and v.swing_wait <= 0.0: v.swing(1.0)
+		if shown.step != "fight": break
+		var blows: int = shown.strike_n
+		var driven: float = pair[1]._seek
+		for v in [plain, shown]: v.fight_tick(1.0 / 60.0, 1.0)
+		stage.tick(shown)
+		for who in pair:
+			who._process(1.0 / 60.0)
+			if who.action != "": seen[who.action] = true
+		if driven >= 0.0: back = maxf(back, driven)
+		if shown.strike_n != blows and reach_at_contact < 0.0: reach_at_contact = driven
+	check(plain.snapshot() == shown.snapshot(), "showing a fight leaves the rules exactly as they were")
+	for move in ["quick_blow", "heavy_blow", "block", "clash", "roll", "stagger"]: check(seen.has(move), "the fight shows a %s" % move)
+	check(reach_at_contact > 0.235, "the arm has arrived when the blow lands (%.3f)" % reach_at_contact)
+	for who in pair: who.free()
+
+
+## He brought his tea, and it stays level through his own cuts.
+func test_salt_the_commodore_keeps_his_tea_level() -> void:
+	var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+	who.look = "commodore"
+	root.add_child(who)
+	var hand: int = who.sk.find_bone("hand_l")
+	var level: Vector3 = who._cup["hand"].inverse() * Vector3.UP
+	var worst := 1.0
+	who.duelling = true
+	for beat in 90:
+		who.wind_up(beat > 45, 0.6 - 0.6 * (beat % 45) / 45.0, 0.6)
+		who._process(1.0 / 60.0)
+		worst = minf(worst, (who.sk.get_bone_global_pose(hand).basis.orthonormalized() * level).dot(Vector3.UP))
+	check(worst > 0.98, "the cup never tips (%.2f)" % worst)
+	who.free()
+
+
+## The carved quay and deck have edges. A save from outside them opens on the planks, not in the sea.
+func test_salt_old_saves_open_on_the_carved_places() -> void:
+	for spot in [["brief", [10.9, -12.8]], ["brief", [-10.9, 12.9]], ["answer", [4.1, -10.0]], ["answer", [-4.1, 10.0]]]:
+		var v = Sword.new()
+		v.create(1, 3, [1, 1, 1, 0, 0, 0], 5)
+		v.step = spot[0]
+		var raw: Dictionary = v.snapshot()
+		raw["world_position"] = spot[1]
+		raw["active_scene"] = "spine"
+		var f := preload("res://scripts/save_game.gd").new()
+		f.path = "user://pirate_voyage_v1.json"
+		f.write(raw)
+		f.free()
+		var got: Array = await stage("res://scenes/pirate/spine.tscn", Vector2i(1280, 720))
+		var at: Vector3 = got[1].hero.position
+		var deck: bool = spot[0] == "answer"
+		check(got[1].voyage.step == spot[0], "%s save still opens at its step" % spot[0])
+		check(absf(at.x) <= (3.95 if deck else 6.65) and at.z >= (-9.65 if deck else -6.05), "%s %s stands on the planks, at %s" % [spot[0], spot[1], at])
+		check(got[1].hero.position.distance_to(got[1].mark_position) < 20.0, "and can walk to the mark")
+		await strike(got[0])
+
+
+## Sailing back to Tinwake Cut puts you on the same carved quay, so it has the same edges as chapter one.
+func test_salt_coming_back_to_the_first_port_stays_on_the_planks() -> void:
+	var room: Array = load("res://scripts/pirate_assets.gd").catalog()["voyage"]["world"]["port_walk"]
+	var wide := float(room[0][1])
+	for spot in [Vector2(7.7, -8.8), Vector2(-7.7, -8.8), Vector2(7.7, 6.4), Vector2(-7.7, 2.0)]:
+		var sea := Waters.new()
+		sea.open(0)
+		sea.port = 0
+		sea.foot = spot                    # where the older, wider shore let you save
+		var raw: Dictionary = sea.snapshot()
+		check(raw["foot"] == [spot.x, spot.y], "the old save holds %s" % spot)
+		var back := Waters.new()
+		check(back.restore(raw), "and it opens")
+		check(absf(back.foot.x) <= wide and back.foot.y >= float(room[0][0]), "standing on the quay, at %s" % back.foot)
+		for push in [Vector2(1, -1), Vector2(-1, -1), Vector2(1, 0), Vector2(-1, 1)]:
+			for step in 120: back.walk(0.05, push)
+			check(absf(back.foot.x) <= wide + 0.001 and back.foot.y >= float(room[0][0]) - 0.001, "and can't be walked off it: %s" % back.foot)
+		for goal in [back.marker(), Vector2(0, 4.9)]:
+			for step in 240: back.walk(0.05, (goal - back.foot) * 4.0)
+			check(back.in_reach(goal), "the mark and the gangplank are both in reach: %s" % goal)
+	# The plain shores keep the room they had.
+	var far := Waters.new()
+	far.open(0)
+	far.port = 1
+	for step in 200: far.walk(0.05, Vector2(1, -1).normalized())
+	check(far.foot.is_equal_approx(Vector2(7.7, -8.8)), "Knucklemere is as wide as before: %s" % far.foot)
+
+
+## A phone unpacks plain pictures to four bytes a dot. The carved set stays squeezed in video memory.
+func test_salt_carved_pictures_stay_small_in_memory() -> void:
+	for set_name in ["hi", "lo"]:
+		var held := 0
+		for path: String in _files("res://assets/salt/" + set_name, [".png.import"]):
+			var picture: Texture2D = load(path.trim_suffix(".import"))
+			var cfg := ConfigFile.new()
+			cfg.load(path)
+			check(int(cfg.get_value("params", "compress/mode", 0)) in [2, 4], "%s is squeezed in video memory" % path)
+			held += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
+		check(held < 48_000_000, "the whole %s set holds %d MB" % [set_name, held / 1_000_000])
+
+
 ## Texture imports are explicit: colour maps are sRGB and never normal maps; only *_n / *_normal
 ## files may be normal maps. (Godot's "detect" setting can flip a colour map to a normal map.)
 func test_texture_imports_explicit() -> void:
