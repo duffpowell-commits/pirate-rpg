@@ -19,3 +19,14 @@ grep -q "^AUTOPLAY PASS" autoplay.log && ! grep -qE "^FAIL|^AUTOPLAY FAIL|SCRIPT
 
 # Keep the starter's engine fixtures, then drive the real campaign as a new player.
 tools/pirate_autoplay.sh "$SHOTS/pirate-m1"
+
+# The build video shows Salt, not the starter's test character (which the first run above still checks).
+if command -v ffmpeg >/dev/null; then
+  REEL=$(mktemp -d)
+  XDG_DATA_HOME="$REEL" timeout 280 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 \
+    --resolution 1280x720 --fixed-fps 30 --write-movie "$REEL/salt.avi" --script tests/salt_clip.gd >"$REEL/log" 2>&1 || true
+  if ! grep -q "^SALT CLIP PASS" "$REEL/log" || grep -q "SCRIPT ERROR" "$REEL/log"; then cat "$REEL/log"; rm -rf "$REEL"; echo "clip failed"; exit 1; fi
+  ffmpeg -loglevel error -y -i "$REEL/salt.avi" -an -c:v libx264 -pix_fmt yuv420p -crf 26 -movflags +faststart "$SHOTS/gameplay.mp4"
+  grep "^SALT CLIP PASS" "$REEL/log"
+  rm -rf "$REEL"
+fi

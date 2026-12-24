@@ -87,3 +87,4 @@ A reviewer who hadn't seen the earlier notes read all of it at `61e4fbe`. No cra
 - A harbour that won't have you says why. The deck's chart marks every harbour you've walked, and uses the sea's names.
 - Ship cards say what they pay, the two watch ships pay the 5 and 8 they were always meant to, a mend can't cost
   guard, and two class moments that did nothing now pay silver.
+- The build video showed the starter template's test character. It now shows a Salt duel and a ship fight.
