@@ -4,6 +4,7 @@ const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/pirate/voyage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
+const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
 const Nearwater = preload("res://scripts/pirate/nearwater.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
@@ -52,6 +53,14 @@ static func read_save() -> Dictionary:
 	return result
 
 
+static func has_save() -> bool:
+	var f := SaveFile.new()
+	f.path = SAVE_PATH
+	var there := f.exists()
+	f.free()
+	return there
+
+
 static func clear_save() -> void:
 	var f := SaveFile.new()
 	f.path = SAVE_PATH
@@ -60,6 +69,12 @@ static func clear_save() -> void:
 
 
 func _ready() -> void:
+	var start_fresh := bool(get_tree().root.get_meta("pirate_fresh_creator",false))
+	if get_tree().root.has_meta("pirate_fresh_creator"):
+		get_tree().root.remove_meta("pirate_fresh_creator")
+	var raw := {} if start_fresh else read_save()
+	var took: bool = voyage.restore(raw)
+	if not start_fresh and StuckSave.caught(self,SAVE_PATH,raw,took): return
 	map_data = voyage.data["world"]
 	dialogue = Art.catalog().get("dialogue", {})
 	realm = Node3D.new()
@@ -88,11 +103,7 @@ func _ready() -> void:
 	overlay = SafeFrame.new()
 	overlay.theme = UI.theme()
 	canvas.add_child(overlay)
-	var start_fresh := bool(get_tree().root.get_meta("pirate_fresh_creator",false))
-	if get_tree().root.has_meta("pirate_fresh_creator"):
-		get_tree().root.remove_meta("pirate_fresh_creator")
-	var raw := {} if start_fresh else read_save()
-	if voyage.restore(raw):
+	if took:
 		if not _thin_proof() and voyage.step in ["ending","credits"]: voyage.step="answer"
 		_load_map(_realm_for_phase(), true)
 		var p: Array = raw.get("world_position",[])
@@ -292,6 +303,16 @@ func _allocated() -> int:
 
 
 func _launch() -> void:
+	if not has_save(): _sign(); return
+	var warn := _dialog("Replace",Vector2(760,330))
+	warn.add_child(_wrap("LEAVE YOUR OLD VOYAGE?",35,"#edc589"))
+	warn.add_child(_wrap("You already have a pirate at sea. Signing here ends that voyage for good.",23))
+	scroll_menu.foot.add_child(UI.button("KEEP MY OLD VOYAGE",_leave,62))
+	scroll_menu.foot.add_child(UI.button("START A NEW ONE",_sign,62))
+
+
+func _sign() -> void:
+	_close_panel()
 	if voyage.create(origin,role,allocation,randi()):
 		Nearwater.wipe_new_voyage()
 		_arm_hero()
@@ -611,13 +632,15 @@ func _chart() -> void:
 	if _held(): return
 	var chart := _dialog("Chart",Vector2(1000,620))
 	chart.add_child(_wrap("%s  ·  SEA CHART" % _line("sea"),34,"#edc589"))
-	chart.add_child(_wrap("◊ Landed   – Uncharted in this milestone",20))
+	chart.add_child(_wrap("◊ Landed   – Not yet",20))
 	var map := Control.new()
 	map.custom_minimum_size = Vector2(930,385)
 	chart.add_child(map)
-	for entry in voyage.data["islands"]:
+	var landed: Array = Nearwater.landed()
+	for i in voyage.data["islands"].size():
+		var entry: Array = voyage.data["islands"][i]
 		var idx: int = int(entry[1])
-		var body_label := "%s  %s" % ["◊" if entry[0] == _line("place_port") else "–",entry[0]]
+		var body_label := "%s  %s" % ["◊" if i == 0 or landed.has(i) else "–",entry[0]]
 		var nameplate := _wrap(body_label,18,["#eed39b","#a3d4cd","#e0a0a1"][idx])
 		map.add_child(nameplate)
 		nameplate.position = Vector2(float(entry[2])*790-45,float(entry[3])*360-35)

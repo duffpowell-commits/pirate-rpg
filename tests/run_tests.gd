@@ -1783,6 +1783,199 @@ func test_salt_warnings_and_captions_cover_nothing() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
+class FullDisk extends "res://scripts/save_game.gd":
+	var room := 0
+	func _put(f: FileAccess, words: String) -> void:
+		f.store_string(words.left(room))
+
+
+## A full disk, or a phone that kills the app halfway through, leaves the old voyage or the new one.
+func test_salt_a_save_survives_a_full_disk_and_a_kill() -> void:
+	var file := preload("res://scripts/save_game.gd").new()
+	file.path = "user://test_voyage.json"
+	file.clear()
+	check(file.write({"islands": 12}) and int(file.read().get("islands", 0)) == 12, "an ordinary save works")
+	var tmp := ProjectSettings.globalize_path(file.path + ".tmp")
+	var full := FullDisk.new()
+	full.path = file.path
+	for room in [0, 20]:
+		full.room = room
+		check(not full.write({"islands": 1}), "a full disk says the save failed")
+		check(int(file.read().get("islands", 0)) == 12, "and the last good voyage is still there")
+		check(not FileAccess.file_exists(file.path + ".tmp"), "with no half file left behind")
+	full.free()
+	var good := FileAccess.get_file_as_string(file.path)
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(file.path), tmp)
+	check(file.exists() and int(file.read().get("islands", 0)) == 12, "a save caught between two names is found")
+	var broken := FileAccess.open(file.path, FileAccess.WRITE)
+	broken.store_string(good.left(9))
+	broken.close()
+	check(int(file.read().get("islands", 0)) == 12, "a cut-off file falls back to the finished one beside it")
+	file.clear()
+	check(not file.exists() and file.read().is_empty(), "clearing takes both")
+	file.free()
+
+
+## Damaged, or from a newer version: the game says so, and the old file is never written over.
+func test_salt_a_voyage_it_cannot_read_is_never_replaced() -> void:
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	var tried := 0
+	for view in [["spine", VOYAGE_SAVE, duel_with("watcher", 0).snapshot(), "pirate"], ["nearwater", SEA_SAVE, finished_sea().snapshot(), "nearwater"], ["finale", WATCH_SAVE, tale.snapshot(), "finale"]]:
+		for harm in ["newer", "damaged"]:
+			var where: String = view[0] + " " + harm
+			for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+			var state: Dictionary = view[2].duplicate(true)
+			state[view[3]] = 99
+			var words := JSON.stringify(state)
+			if harm == "damaged": words = words.left(words.length() / 2)
+			var out := FileAccess.open(view[1], FileAccess.WRITE)
+			out.store_string(words)
+			out.close()
+			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+			play.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+			play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			for i in 60:
+				if current_scene != null and current_scene.name == "StuckSave": break
+				await process_frame
+			check(FileAccess.get_file_as_string(view[1]) == words, where + ": the file is untouched")
+			check(current_scene != null and current_scene.name == "StuckSave", where + ": the player is told")
+			await leave_window(play)
+			if current_scene == null or current_scene.name != "StuckSave": continue
+			check(shown_button(current_scene, "BACK TO TITLE") != null, where + ": there is a way out that changes nothing")
+			current_scene._again()
+			check(FileAccess.get_file_as_string(view[1] + ".kept") == words and not FileAccess.file_exists(view[1]), where + ": starting again keeps the old file")
+			for i in 4: await process_frame
+			root.get_node("Loader")._path = ""
+			unload_current_scene()
+			wipe_file(view[1] + ".kept")
+			tried += 1
+	check(tried == 6, "three saves, two kinds of trouble: %d" % tried)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+
+
+func wipe_file(path: String) -> void:
+	if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_salt_new_game_asks_before_ending_a_voyage() -> void:
+	for old in [false, true]:
+		for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+		if old:
+			keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+			keep(SEA_SAVE, finished_sea().snapshot())
+		var before := FileAccess.get_file_as_string(SEA_SAVE) if old else ""
+		root.set_meta("pirate_fresh_creator", true)
+		var play = await in_window("res://scenes/pirate/spine.tscn", Vector2i(1560, 720))
+		play.allocation.assign([1, 1, 1, 0, 0, 0])
+		play._creator()
+		for i in 2: await process_frame
+		await finger(shown_button(play, "SIGN AND WALK").get_global_rect().get_center())
+		for i in 2: await process_frame
+		if old:
+			check(shown_button(play, "KEEP MY OLD VOYAGE") != null, "it asks first")
+			check(FileAccess.get_file_as_string(SEA_SAVE) == before, "and nothing is lost yet")
+			var yes := shown_button(play, "START A NEW ONE")
+			if yes != null: await finger(yes.get_global_rect().get_center())
+			for i in 2: await process_frame
+		check(play.voyage.step == "brief" or play.voyage.step != "unstarted", "the new voyage begins")
+		check(not FileAccess.file_exists(SEA_SAVE), "on a clean sea")
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+
+
+## The update offer and the dev menu both cover the screen while the fight runs on underneath.
+func test_salt_nothing_pops_up_over_a_fight() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var menu: Node = root.get_node("DebugMenu")
+	var was: bool = menu.enabled
+	menu.enabled = true
+	change_scene_to_file("res://scenes/pirate/spine.tscn")
+	for i in 60:
+		await process_frame
+		if current_scene != null and current_scene.is_node_ready(): break
+	check(current_scene != null and current_scene.scene_file_path.ends_with("spine.tscn"), "in a duel: %s" % current_scene)
+	check(root.get_node("Updater")._in_play(), "an update waits for the title")
+	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
+	check(menu.box == null, "two thumbs and a palm don't open the dev menu")
+	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), false)
+	if menu.box != null: menu.close()
+	menu.enabled = was
+	unload_current_scene()
+	for i in 2: await process_frame
+	wipe_file(VOYAGE_SAVE)
+
+
+func test_salt_silver_and_signs_tell_the_truth() -> void:
+	# What a crippled ship's card offers is what the purse gets.
+	var ids: Array = ["fleet"]
+	var info: Dictionary = Waters.new().data
+	for id in info["contracts"]:
+		if info["contracts"][id]["category"] == "ship": ids.append(id)
+	ids.append_array(info["watch"].keys())
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	for id in ids:
+		for choice in ["sink", "rob", "board"]:
+			var sea := Waters.new()
+			sea.open(0, 0, 400)
+			sea.capture = id
+			keep(SEA_SAVE, sea.snapshot())
+			var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+			var offer := shown_button(play, choice.to_upper())
+			check(offer != null, "%s offers %s" % [id, choice])
+			var said := int(RegEx.create_from_string("[0-9]+").search(offer.text + " 0").get_string())
+			var had: int = play.logbook.silver
+			check(play.logbook.finish_capture(choice), "%s %s" % [id, choice])
+			check(play.logbook.silver - had == said, "%s %s says %d and pays %d" % [id, choice, said, play.logbook.silver - had])
+			await leave_window(play)
+	# Going back to the deck doesn't quietly empty the ship purse.
+	var rich := Waters.new()
+	rich.open(0)
+	rich.silver = 30
+	keep(SEA_SAVE, rich.snapshot())
+	var sea_scene = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	sea_scene._deck()
+	for i in 2: await process_frame
+	check(sea_scene.logbook.ship_purse() == 30 and shown_button(sea_scene, "LEAVE IT ABOARD") != null, "the captain is asked about the purse")
+	sea_scene._go_deck(false)
+	check(sea_scene.logbook.ship_purse() == 30, "left aboard, it stays aboard")
+	sea_scene._go_deck(true)
+	check(sea_scene.logbook.ship_purse() == 0 and int(kept(VOYAGE_SAVE).get("coin", 0)) == 8 + 30, "taken ashore, it arrives")
+	root.get_node("Loader")._path = ""
+	await leave_window(sea_scene)
+	# A harbour that won't have you says why.
+	var early := Waters.new()
+	early.open(0)
+	early.boat = early.harbours[4] + Vector2(1, 1)
+	keep(SEA_SAVE, early.snapshot())
+	var barred = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	barred._physics_process(1.0 / 60.0)
+	check(barred.dock.disabled and barred.aside.text == barred.logbook.route_lock(4) and not barred.aside.text.is_empty(), "the reason is on screen: " + barred.aside.text)
+	await leave_window(barred)
+	# The deck's chart knows where you have been, and calls the waters what the sea does.
+	keep(SEA_SAVE, finished_sea().snapshot())
+	var deck = await in_window("res://scenes/pirate/spine.tscn", Vector2i(1560, 720))
+	deck._chart()
+	var marked: int = deck.scroll_menu.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("◊  ")).size()
+	check(marked == 12, "all twelve harbours are marked: %d" % marked)
+	check(deck.voyage.data["regions"] == Waters.new().data["sectors"], "one name for each water")
+	await leave_window(deck)
+	# Mending never hurts.
+	var mended := 0
+	for seed in 60:
+		var blade: RefCounted = duel_with("watcher", 4)
+		blade.rng.seed = seed
+		blade.vigour = 7
+		for i in 3:
+			if blade.trick_preview(i).get("effect", "") != "mend": continue
+			var had: int = blade.vigour
+			var got: Dictionary = blade.use_trick(i)
+			if got.get("passed", false): mended += 1; check(blade.vigour >= had, "a mend that works never costs guard")
+	check(mended > 5, "a surgeon mended some of the time: %d" % mended)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: wipe_file(path)
+
+
 ## The name under the icon and in the browser tab, without moving anybody's saves. The package id is what
 ## a phone goes by, so it never changes.
 func test_salt_goes_by_its_own_name() -> void:

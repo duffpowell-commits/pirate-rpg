@@ -36,7 +36,7 @@ func _ready() -> void:
 	_menu.name = "PlankMenu"
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu)
-	var resume := not Voyage.read_save().is_empty()
+	var resume := Voyage.has_save()
 	if "--autoplay" in OS.get_cmdline_user_args():
 		resume = get_node("/root/Save").exists()
 	_plank("NewGame", "NEW GAME", func(): _play(false))

@@ -21,6 +21,7 @@ const RECHECK_S := 120.0
 ## tick, so checks really came every ~240 s. Tick often, let _check_if_due decide.
 const POLL_S := 30.0
 const PLAY_SCENE := "Game"
+const VOYAGE := "res://scenes/pirate/"
 
 var my_code := 0
 var new_code := 0
@@ -96,7 +97,7 @@ func _in_play() -> bool:
 	if loader != null and loader.busy():
 		return true
 	var scene := get_tree().current_scene
-	return scene != null and scene.name == PLAY_SCENE
+	return scene != null and (scene.name == PLAY_SCENE or scene.scene_file_path.begins_with(VOYAGE))
 
 
 func _on_scene_changed() -> void:

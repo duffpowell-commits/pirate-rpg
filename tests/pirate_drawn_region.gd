@@ -129,9 +129,13 @@ func run() -> void:
 		if not await click("CONTINUE"): quit(1); return
 		if not await click("COMPLETE THE FIRST REGION"): quit(1); return
 		if not await click("BACK TO THE OAR TAX"): quit(1); return
+		await frames(4)
+		if not buttons("TAKE IT ASHORE").is_empty() and not await click("TAKE IT ASHORE"): quit(1); return
 		if not await click("SAIL NEARWATER"): quit(1); return
 		if not await click("COMPLETE THE FIRST REGION"): quit(1); return
 		if not await click("BACK TO THE OAR TAX"): quit(1); return
+		await frames(4)
+		if not buttons("TAKE IT ASHORE").is_empty() and not await click("TAKE IT ASHORE"): quit(1); return
 		await frames(10)
 		print("PIRATE NEARWATER COLD PASS: reopened finished region, twice transferred no duplicate silver")
 		var saved:=StateFile.new()

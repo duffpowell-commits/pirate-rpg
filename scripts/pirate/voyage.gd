@@ -341,7 +341,7 @@ func use_trick(index: int) -> Dictionary:
 				"stagger": _open_rival(float(details["strength"]))
 				"brace": braced = maxf(braced,_until_blow()+float(details["strength"]))
 				"evasion": slip = maxf(slip,_until_blow()+float(details["strength"]))
-				"mend": vigour = mini(6,vigour+int(details["strength"]))
+				"mend": vigour = maxi(vigour,mini(6,vigour+int(details["strength"])))
 				"cut": _hurt_rival(int(details["strength"]))
 	else:
 		var cost := mini(maxi(0,vigour-1),int(details["cost"]))

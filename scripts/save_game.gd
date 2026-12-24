@@ -4,15 +4,15 @@ extends Node
 ## the background (a call, a notification, the home button). Title shows CONTINUE when
 ## Save.exists(). GAME OVER calls Save.clear().
 ##
-## Writes go to a temp file first, then replace the real one, so a kill mid-write can't leave
-## a half-written save.
+## Writes go to a temp file first, are read back, and then take the real one's place in a single step.
+## A kill or a full disk at any moment leaves either the old save or the new one, never neither.
 
 const VERSION := 1
 var path := "user://run.json"
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp")
 
 
 func write(state: Dictionary) -> bool:
@@ -24,28 +24,44 @@ func write(state: Dictionary) -> bool:
 	if f == null:
 		push_warning("save failed: %s" % FileAccess.get_open_error())
 		return false
-	f.store_string(JSON.stringify(data))
+	var words := JSON.stringify(data)
+	_put(f, words)
+	f.flush()
+	var wrote := f.get_error() == OK
 	f.close()
 	var abs_tmp := ProjectSettings.globalize_path(tmp)
-	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(abs_path)
-	return DirAccess.rename_absolute(abs_tmp, abs_path) == OK
+	# A full disk can take the words and keep none of them, so look before trusting it.
+	if not wrote or FileAccess.get_file_as_string(tmp) != words:
+		push_warning("save failed: the disk didn't keep it")
+		DirAccess.remove_absolute(abs_tmp)
+		return false
+	return DirAccess.rename_absolute(abs_tmp, ProjectSettings.globalize_path(path)) == OK
 
 
-## The saved state, or {} if there's none (or it's unreadable).
+## On its own so a test can play a disk that runs out.
+func _put(f: FileAccess, words: String) -> void:
+	f.store_string(words)
+
+
+## The saved state, or {} if there's none (or it's unreadable). If the real file is gone or damaged, a
+## finished temp file beside it is the same voyage, a moment newer.
 func read() -> Dictionary:
-	if not exists():
-		return {}
-	var j := JSON.new()
-	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
-		return {}
-	return _migrate(j.data)
+	for file in [path, path + ".tmp"]:
+		var j := JSON.new()
+		if FileAccess.file_exists(file) and j.parse(FileAccess.get_file_as_string(file)) == OK and typeof(j.data) == TYPE_DICTIONARY:
+			return _migrate(j.data)
+	return {}
 
 
 func clear() -> void:
-	if exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for file in [path, path + ".tmp"]:
+		if FileAccess.file_exists(file): DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+
+## Move a save this build can't read out of the way instead of writing over it.
+func set_aside() -> void:
+	for file in [path, path + ".tmp"]:
+		if FileAccess.file_exists(file): DirAccess.rename_absolute(ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(path + ".kept"))
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.

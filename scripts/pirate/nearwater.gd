@@ -3,6 +3,7 @@ const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
 const Rules = preload("res://scripts/pirate/nearwater_rules.gd")
 const StateFile = preload("res://scripts/save_game.gd")
+const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
 const Finale = preload("res://scripts/pirate/finale.gd")
 const Voyage = preload("res://scripts/pirate/voyage.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
@@ -48,6 +49,15 @@ var class_ring:Node3D
 var splash_mark:Node3D
 
 
+## Harbours walked so far, for the chart on the deck.
+static func landed() -> Array:
+	var file:=StateFile.new()
+	file.path=SAVE
+	var found: Array=file.read().get("visited",[]).map(func(p): return int(p))
+	file.free()
+	return found
+
+
 static func wipe_new_voyage() -> void:
 	Finale.wipe()
 	var d:=StateFile.new()
@@ -61,7 +71,9 @@ func _ready() -> void:
 	shelf.path=SAVE
 	var raw:=shelf.read()
 	shelf.free()
-	if not logbook.restore(raw):
+	var took:bool=logbook.restore(raw)
+	if StuckSave.caught(self,SAVE,raw,took): return
+	if not took:
 		var role:=int(get_tree().root.get_meta("nearwater_role",0))
 		logbook.open(role,int(get_tree().root.get_meta("nearwater_origin",0)))
 		logbook.arrive(0)
@@ -324,11 +336,14 @@ func _update() -> void:
 			if logbook.line_left>0 and logbook.line!=str(foe["label"]): aside.text+=" · "+logbook.line
 		else:
 			canvas.shout("")
+			var barred:String=logbook.route_lock(close_int) if distance<=Rules.DOCK_DISTANCE else ""
 			task.text="Bow toward %s  ·  %.0f m  ·  %s" % [logbook.port_data(next)["name"],aim.length(),bearings]
 			var guidance:=_job_bearing()
 			if not guidance.is_empty(): task.text=guidance
 			var storm: Dictionary=logbook.storm()
-			if logbook.calm_left>0.0:
+			if not barred.is_empty():
+				aside.text=barred
+			elif logbook.calm_left>0.0:
 				aside.text="STILL WATER UNDER THE KEEL · %.1f s" % logbook.calm_left
 			elif not storm.is_empty():
 				aside.text="%s · %s" % [storm["name"],storm["text"]]
@@ -562,7 +577,7 @@ func _log() -> void:
 	sheet.add_child(label("Chart: %d shores walked  ·  Wanted: %d  ·  Shore caches: %d / 6" % [logbook.visited.size(),logbook.bounty,logbook.shore_digs.size()],21,"#edc589"))
 	sheet.add_child(label("Crew: %s" % ("None aboard" if logbook.crew.is_empty() else ", ".join(logbook.crew)),22))
 	sheet.add_child(label(logbook.standing_line(),21))
-	sheet.add_child(label("Silver: %d   ·   Hold: %s   ·   Cache: %s" % [logbook.silver,"braced" if logbook.hold_upgraded else "plain","found" if logbook.prize else "unfound"],22))
+	sheet.add_child(label("Ship purse: %d   ·   Hold: %s   ·   Cache: %s" % [logbook.ship_purse(),"braced" if logbook.hold_upgraded else "plain","found" if logbook.prize else "unfound"],22))
 	if logbook.port==3 and not logbook.prize:
 		sheet.add_child(label(str(logbook.data["treasure"]["label"]),21,"#edc589"))
 	sheet.add_child(UI.button("CLOSE LOG",_close,57))
@@ -577,19 +592,27 @@ func _finish() -> void:
 func _deck() -> void:
 	if pause: return
 	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
+	if logbook.ship_purse()<=0: _go_deck(false); return
+	var sheet:=_modal("BACK TO THE OAR TAX","There are %d silver in the ship purse. The shipyard only takes silver that's still aboard." % logbook.ship_purse())
+	sheet.add_child(UI.button("LEAVE IT ABOARD",func():_go_deck(false),62))
+	sheet.add_child(UI.button("TAKE IT ASHORE AS COIN",func():_go_deck(true),62))
+	sheet.add_child(UI.button("STAY HERE",_close,56))
+
+
+func _go_deck(carry: bool) -> void:
 	var vessel_file:=StateFile.new()
 	vessel_file.path="user://pirate_voyage_v1.json"
 	var before:=vessel_file.read()
 	if not before.is_empty():
 		var old_total:=int(before.get("nearwater_silver",0))
-		var net:int=logbook.silver-logbook.paid
+		var net:int=logbook.silver-logbook.paid if carry else old_total
 		var award:=maxi(0,net-old_total)
 		before["nearwater_silver"]=maxi(net,old_total)
 		before["coin"]=int(before.get("coin",0))+award
 		logbook.sync_bounty(int(before.get("bounty",0)))
 		before["bounty"]=logbook.bounty
 		before["active_scene"]="spine"
-		if vessel_file.write(before):
+		if vessel_file.write(before) and carry:
 			logbook.transferred=maxi(net,old_total)
 	vessel_file.free()
 	_save()
@@ -804,7 +827,9 @@ func _capture_card() -> void:
 	var sheet:=_modal(str(vessel["name"]).to_upper()+" · CRIPPLED",str(scene["prompt"]))
 	for item in scene["choices"]:
 		var id: String=item["id"]
-		var offer:String="ROB · %d SILVER" % logbook.rob_haul() if id=="rob" else str(item["label"])
+		var offer:String="ROB · %d SILVER" % (logbook.rob_haul()+logbook.job_pay(logbook.capture)) if id=="rob" else str(item["label"])
+		if id=="board": offer="BOARD · FIGHT FOR %d SILVER" % (4+logbook.job_pay(logbook.capture))
+		if id=="sink" and logbook.job_pay(logbook.capture)>0: offer="SINK · %d SILVER FOR THE JOB" % logbook.job_pay(logbook.capture)
 		sheet.add_child(UI.button(offer,func():
 			if logbook.resolve_capture(id): _save(); _scene(),65))
 

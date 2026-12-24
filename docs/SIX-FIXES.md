@@ -26,7 +26,7 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 22 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 36 ways, the review's
+6. **Tests.** 27 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 40 ways, the review's
    six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
@@ -61,10 +61,8 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 
 ## Left alone on purpose (from the same review, not blocking)
 - The first dock's banner can cover the camera.
-- Save safety: the good save is deleted just before the new one is renamed, a newer-version sea save is
-  overwritten, and NEW GAME replaces a voyage without asking.
 - Spare Lantern's two choices may read backwards; one for the writers.
-- The deck's CHART still says "Uncharted in this milestone". Mate fates share two templates.
+- Mate fates share two templates.
 - **Length:** the story is still about 15 to 20 minutes, or 30 to 45 with everything (an estimate, not a
   playtest), against a 20-hour target. These fixes change how it plays, not how much there is.
 
@@ -75,3 +73,17 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 - At HUGE text SIGN AND WALK was cut off by the card. It and BACK TO TITLE now stay under the choices.
 - The phone icon and the browser tab said Pirate RPG, the working name. They say Salt & Articles now. The package id
   and the save folder keep their old names on purpose, so nothing already installed or saved is lost.
+
+## After a fresh read of the whole game, before main (Dec 23)
+
+A reviewer who hadn't seen the earlier notes read all of it at `61e4fbe`. No crash and no dead end, but:
+
+- **Saves could be lost.** On a full disk the game said "saved" and the voyage was gone. A kill at the wrong moment
+  left only a temp file nobody looked for. Writes are now read back, swapped in as one step, and recovered.
+- **A damaged save, or one from a newer version, was written over without a word.** The game now stops on a card that
+  says so. BACK TO TITLE changes nothing, and starting again moves the old file aside.
+- NEW GAME asks before it ends a voyage. RETURN TO DECK asks before it takes the ship purse ashore.
+- The update offer and the dev menu no longer open over a duel. The dev menu takes five fingers there, not three.
+- A harbour that won't have you says why. The deck's chart marks every harbour you've walked, and uses the sea's names.
+- Ship cards say what they pay, the two watch ships pay the 5 and 8 they were always meant to, a mend can't cost
+  guard, and two class moments that did nothing now pay silver.
