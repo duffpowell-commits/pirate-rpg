@@ -138,6 +138,7 @@ func _scene() -> void:
 	elif logbook.room>=0:
 		instantiate("nearwater_room",Vector3.ZERO,{"room_index":logbook.room,"furnished":logbook.upgrades.has(logbook.room)})
 		driver=instantiate("voyage_hero",at(logbook.room_foot))
+		_dress_captain()
 		driver.rotation.y=PI
 		marker=instantiate("voyage_marker",Vector3(0,0,-1.40))
 	elif logbook.port<0:
@@ -160,6 +161,7 @@ func _scene() -> void:
 		var world: Dictionary=logbook.port_data(logbook.port)
 		instantiate(str(world["art"]),Vector3.ZERO)
 		driver=instantiate("voyage_hero",at(logbook.foot))
+		_dress_captain()
 		driver.rotation.y=PI
 		marker=instantiate("voyage_marker",at(logbook.marker()))
 		var rope:=instantiate("voyage_marker",Vector3(0,0.02,5.05))
@@ -428,10 +430,14 @@ func _physics_process(dt:float) -> void:
 			_save()
 		if is_instance_valid(target_model):
 			# A beast that can't be hit is out of sight, all but its pale wake.
-			var draft := -0.28 if not logbook.capture.is_empty() else (0.0 if logbook.surfaced() else -1.9)
-			foe_draft=lerpf(foe_draft,draft,minf(dt*7.0,1.0))
+			# Both change on the very frame the rules do, so what you see is always what you can hit.
+			var caught: bool=not logbook.capture.is_empty()
+			var shows: bool=caught or logbook.surfaced()
+			if shows: foe_draft=lerpf(maxf(foe_draft,-0.5),-0.28 if caught else 0.0,minf(dt*7.0,1.0))
+			else: foe_draft=-1.9
+			target_model.visible=shows
 			open_sea.float_on(target_model,logbook.target,logbook.foe_yaw,foe_draft)
-			open_sea.haunt(logbook.target,clampf(-foe_draft-0.5,0.0,1.0))
+			open_sea.haunt(logbook.target,0.0 if shows else 1.0)
 		_sync_splash()
 		_sync_job_mark()
 		if not logbook.capture.is_empty(): _capture_card()
@@ -864,9 +870,7 @@ func _board_intro() -> void:
 		if logbook.upgrades.has(0): board.vigour+=1
 	driver=instantiate("voyage_hero",at(Rules.point(state.get("hero",[0,3.4]))))
 	driver.rotation.y=PI
-	var weapon: String=board.role_profile().get("asset","")
-	if not weapon.is_empty():
-		Duel.arm(driver,weapon)
+	Duel.arm(driver,str(board.role_profile().get("asset","")))
 	board_enemy=instantiate("voyage_hero",at(Rules.point(state.get("foe",[0,-1.8]))))
 	Duel.wear(board_enemy,Duel.look_of(board.enemy))
 	Duel.recolour(board_enemy,"rival")
@@ -874,6 +878,11 @@ func _board_intro() -> void:
 	board_dodge=at(Rules.point(state.get("dash",[0,0])))
 	marker=instantiate("voyage_marker",board_enemy.position)
 	marker.visible=false
+
+
+## Your captain wears their class everywhere they walk, not only in a fight.
+func _dress_captain() -> void:
+	Duel.arm(driver,str(Art.catalog()["voyage"]["combat_profiles"][logbook.class_choice]["asset"]))
 
 
 func _board_bounds(at_feet: Vector3) -> Vector3:
