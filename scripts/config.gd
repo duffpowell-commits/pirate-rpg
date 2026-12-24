@@ -47,6 +47,7 @@ static func version_label() -> String:
 	return "v0.1.%d" % c if c > 0 else "dev"
 
 
-## Dev-only tools (debug menu): debug exports (the dev APK) and the editor. Never a release export.
-static func dev_build() -> bool:
-	return OS.is_debug_build()
+## Dev-only tools (debug menu): only when run from the editor. No exported build has them, because
+## the public Android app is a debug export and OS.is_debug_build() is true there.
+static func dev_build(exported := OS.has_feature("template")) -> bool:
+	return not exported

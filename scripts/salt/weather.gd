@@ -55,7 +55,7 @@ func _ready() -> void:
 
 
 func _sheet(file: String, shader: Shader, paint: Dictionary) -> MeshInstance3D:
-	var root: Node3D = (load("res://assets/salt/%s/%s.glb" % [Look.tier(), file]) as PackedScene).instantiate()
+	var root: Node3D = (Look.piece(file + ".glb") as PackedScene).instantiate()
 	add_child(root)
 	var piece: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
 	var m := ShaderMaterial.new()

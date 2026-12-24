@@ -98,3 +98,11 @@ Codex then found three gaps in that save work at `33c4f74`, and tracing them tur
 - **Setting files aside never replaces earlier ones** (`.kept`, `.kept2`, `.kept3`), and if a file can't be moved the
   game says so and starts nothing.
 - **Starting the deck again keeps the sea and the last watch too.** They used to be wiped by the next new pirate.
+
+## After the first public build (Dec 24)
+
+- **The phone app was named "Salt package/name=".** The build step's `sed` read the "&" in the new name as an
+  instruction. It is escaped now, and the build stops if the finished app's name isn't the game's name.
+- **Settings > Credits carries Godot's license,** and OTHER LICENSES names every part inside the engine with its
+  license, read from the engine itself. The last credits no longer call the game private.
+- **A swipe that starts on a button now scrolls Settings.** It didn't, so CREDITS was nearly out of reach on a phone.

@@ -7,7 +7,7 @@ const HAZE := {"wave6": ["8f9ca4", 14.0, 46.0, 0.30], "cliffs": ["c3bfc4", 16.0,
 
 
 func _ready() -> void:
-	var set_piece: Node3D = (load("res://assets/salt/%s/%s.glb" % [Look.tier(), place]) as PackedScene).instantiate()
+	var set_piece: Node3D = (Look.piece(place + ".glb") as PackedScene).instantiate()
 	add_child(set_piece)
 	for piece: MeshInstance3D in set_piece.find_children("*", "MeshInstance3D", true, false):
 		var id := str(piece.name)

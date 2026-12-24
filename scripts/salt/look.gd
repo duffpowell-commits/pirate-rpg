@@ -7,6 +7,8 @@ const LIGHT := preload("res://shaders/salt/salt_light.gdshader")
 const PLAIN := preload("res://shaders/salt/salt_plain.gdshader")
 static var force := ""                 # tests and pictures can ask for "hi" or "lo"
 static var _plain := {}
+static var _kept := {}                 # finished pieces already opened, so walking on deck doesn't unpack them again
+static var _kept_tier := ""
 
 
 static func tier() -> String:
@@ -21,12 +23,21 @@ static func light() -> bool:
 	return tier() == "lo"
 
 
+## A finished piece from this device's set. The whole set is about 46 MB of pictures, so it stays open.
+static func piece(file: String) -> Resource:
+	if _kept_tier != tier():
+		_kept.clear()
+		_kept_tier = tier()
+	if not _kept.has(file): _kept[file] = load("res://assets/salt/%s/%s" % [_kept_tier, file])
+	return _kept[file]
+
+
 static func paint(texture: String, tint := Color.WHITE, more := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var set_name := tier()
 	m.shader = LIGHT if set_name == "lo" else FULL
 	for map in ["col", "nao"]:
-		m.set_shader_parameter("t_" + map, load("res://assets/salt/%s/%s_%s.png" % [set_name, texture, map]))
+		m.set_shader_parameter("t_" + map, piece("%s_%s.png" % [texture, map]))
 	m.set_shader_parameter("tint", tint)
 	for k in more: m.set_shader_parameter(k, more[k])
 	return m

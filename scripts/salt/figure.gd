@@ -108,7 +108,7 @@ func set_look(id: String) -> void:
 
 
 func _kit(id: String) -> Node3D:
-	return (load("res://assets/salt/%s/%s.glb" % [Look.tier(), id]) as PackedScene).instantiate()
+	return (Look.piece(id + ".glb") as PackedScene).instantiate()
 
 
 func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
