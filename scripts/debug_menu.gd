@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Autoload "DebugMenu": dev-only tools. Exists in debug exports (the dev APK) and the editor,
-## never in a release export. Open it: tap the version number on the title 5 times, tap with
+## Autoload "DebugMenu": dev-only tools, on only when run from the editor and never in an exported
+## build (Config.dev_build). Open it: tap the version number on the title 5 times, tap with
 ## three fingers anywhere, or press F1.
 ## TUNE = live sliders for game feel (scripts/tune_panel.gd).
 ## Scenes opt in to SKIP LEVEL with `func debug_skip_level()`. Games read DebugMenu.god_mode.
@@ -22,7 +22,7 @@ var tune_panel: Control
 func _ready() -> void:
 	layer = 125
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	enabled = Config.dev_build() or "--dev" in OS.get_cmdline_user_args()
+	enabled = Config.dev_build()
 	_fps = Label.new()
 	_fps.position = Vector2(8, 4)
 	_fps.add_theme_font_size_override("font_size", 16)
@@ -37,7 +37,7 @@ func _ready() -> void:
 
 
 ## Tunable nodes call this at the end of _ready(): remembers the code values, then puts saved
-## tuning on (dev builds only; a release build always plays the code values).
+## tuning on (dev builds only; an exported build always plays the code values).
 func apply_tune(n: Object) -> void:
 	if not ("TUNE" in n):
 		return
