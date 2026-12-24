@@ -34,7 +34,10 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser, and LOW graphics). `lo` runs no light or shadow pass.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
-- `port_walk` and `deck_walk` in `assets/pirate.json` keep you on the planks. Spans, spawns, marks and
+- Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 50 MB for
+  the whole full set, 19 MB for the light one. A test holds the line.
+- `port_walk` and `deck_walk` in `assets/pirate.json` keep you on the planks, in chapter one and
+  when you sail back to Tinwake Cut. Spans, spawns, marks and
   every fight number are what they were, and old saves open.
 
 ## Rebuild
