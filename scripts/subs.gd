@@ -50,6 +50,11 @@ func cue(sound: String) -> void:
 	say(sound)
 
 
+## For what a player has to know, whether or not captions are on.
+func tell(line: String) -> void:
+	if not _queue.has(line) and showing() != line: _queue.append(line)
+
+
 func clear() -> void:
 	_queue.clear()
 	_left = 0.0

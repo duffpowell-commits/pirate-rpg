@@ -129,7 +129,7 @@ func run() -> void:
 		await _reach_credits()
 		return
 	if not await click("NEW GAME"): quit(1); return
-	if not await click("◆  Chain Yard"): quit(1); return
+	if not await click("◊  Chain Yard"): quit(1); return
 	for i in 3:
 		if not await click("+",3): quit(1); return
 	await shot("m1_creator")

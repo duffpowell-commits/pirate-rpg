@@ -465,7 +465,7 @@ func rob_haul() -> int:
 
 ## Bigger jobs pay more, but the wharf only offers them to a captain with a price.
 func job_pay(id: String) -> int:
-	return int(data["contracts"].get(id,{}).get("pay",0))
+	return int(data["contracts"].get(id,data["watch"].get(id,{})).get("pay",0))
 
 
 func job_open(id: String) -> bool:

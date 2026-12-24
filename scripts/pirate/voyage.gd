@@ -341,7 +341,7 @@ func use_trick(index: int) -> Dictionary:
 				"stagger": _open_rival(float(details["strength"]))
 				"brace": braced = maxf(braced,_until_blow()+float(details["strength"]))
 				"evasion": slip = maxf(slip,_until_blow()+float(details["strength"]))
-				"mend": vigour = mini(6,vigour+int(details["strength"]))
+				"mend": vigour = maxi(vigour,mini(6,vigour+int(details["strength"])))
 				"cut": _hurt_rival(int(details["strength"]))
 	else:
 		var cost := mini(maxi(0,vigour-1),int(details["cost"]))
@@ -361,6 +361,11 @@ func snapshot() -> Dictionary:
 		"parry_wait_ms":roundi(parry_wait*1000),"stagger_ms":roundi(stagger*1000),
 		"braced_ms":roundi(braced*1000),"slip_ms":roundi(slip*1000),"cuts_left":cuts_left,"strike_n":strike_n,"tricks":tricks_spent.duplicate()
 	}
+
+
+## Can this build carry on from `raw`? Asked before anything is written over it.
+static func opens(raw: Variant) -> bool:
+	return new().restore(raw)
 
 
 func restore(raw: Variant) -> bool:

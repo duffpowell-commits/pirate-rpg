@@ -3,6 +3,7 @@ const Art=preload("res://scripts/pirate_assets.gd")
 const Story=preload("res://scripts/pirate/finale_rules.gd")
 const UI=preload("res://scripts/ui.gd")
 const File=preload("res://scripts/save_game.gd")
+const StuckSave=preload("res://scripts/pirate/stuck_save.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame=preload("res://scripts/pirate/safe_frame.gd")
 const Card=preload("res://scripts/pirate/card.gd")
@@ -59,7 +60,9 @@ func _ready() -> void:
 	d.path=SAVE
 	var raw:=d.read()
 	d.free()
-	if not story.restore(raw):
+	var took:bool=story.restore(raw)
+	if StuckSave.caught(self,SAVE,raw,took): return
+	if not took:
 		get_node("/root/Loader").call_deferred("go","res://scenes/pirate/nearwater.tscn")
 		return
 	realm=Node3D.new()
@@ -417,7 +420,7 @@ func _save() -> void:
 	if story.stage=="unopened": return
 	var book:=File.new()
 	book.path=SAVE
-	book.write(story.snapshot())
+	if not book.write(story.snapshot()): StuckSave.missed(self)
 	book.free()
 
 

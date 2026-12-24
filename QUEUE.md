@@ -1,4 +1,4 @@
-# Pirate RPG
-- NOW: M0 studio starter, landscape title, asset catalog, checks and exports.
-- NEXT: M1 thin voyage from origin/class/stats through first credits. Implement and prove the shared rules route on 20 seeds before adding depth.
-- LATER: M2–M7 in the locked scope, not the other builder's branch.
+# Salt & Articles
+- NOW: get the whole M0 to M7 voyage, with its fixes, onto `main`. Fixes and checks: docs/SIX-FIXES.md.
+- NEXT: the longer story, once Duff answers its open questions. Then the art pass, when he lifts its hold.
+- LATER: a real phone, iPhone, sound and frame rate check.

@@ -77,11 +77,17 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenTouch:
 		if e.pressed:
 			_touches[e.index] = true
-			if _touches.size() >= 3:
+			if _touches.size() >= (5 if _at_sea() else 3):
 				_touches.clear()
 				toggle()
 		else:
 			_touches.erase(e.index)
+
+
+## Two thumbs and a stray palm is a normal fight, so it takes a whole hand there.
+func _at_sea() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and scene.scene_file_path.begins_with("res://scenes/pirate/")
 
 
 func toggle() -> void:
