@@ -2085,6 +2085,8 @@ func test_salt_exported_builds_have_no_dev_menu() -> void:
 	check(not Config.dev_build(true), "a build players install has none, debug export or not")
 	var menu: Node = root.get_node("DebugMenu")
 	var was: bool = menu.enabled
+	check(was == Config.dev_build(), "the menu starts out as the build rule says")
+	check(not "get_cmdline" in FileAccess.get_file_as_string("res://scripts/debug_menu.gd"), "and no launch switch turns it on")
 	menu.enabled = Config.dev_build(true)
 	change_scene_to_file("res://scenes/title.tscn")
 	for i in 60:
@@ -2094,6 +2096,20 @@ func test_salt_exported_builds_have_no_dev_menu() -> void:
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
 	check(menu.box == null, "three fingers on the title open nothing")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), false)
+	if menu.box != null: menu.close()
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	var version: Control = current_scene.find_child("Version", true, false)
+	for i in 5: version.gui_input.emit(tap)
+	check(menu.box == null, "nor do five taps on the version")
+	if menu.box != null: menu.close()
+	var key := InputEventKey.new()
+	key.keycode = KEY_F1
+	key.pressed = true
+	Input.parse_input_event(key)
+	for i in 2: await process_frame
+	check(menu.box == null, "nor does F1")
 	if menu.box != null: menu.close()
 	menu.enabled = was
 	unload_current_scene()
