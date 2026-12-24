@@ -12,16 +12,20 @@ static var _kept := {}                 # finished pieces already opened, so walk
 static var _kept_tier := ""
 
 
+## The browser gets the light set. A phone gets the full one, whatever its graphics setting: only one
+## set ships in each build (docs/ART_SALT.md, "Size").
 static func tier() -> String:
-	if force != "": return force
-	if OS.has_feature("web"): return "lo"
+	if force != "": return "hi" if force == "low" else force
+	return "lo" if OS.has_feature("web") else "hi"
+
+
+## Drawn the cheap way: no light pass, no shadows, and fewer triangles sooner. The browser, and LOW graphics.
+static func light() -> bool:
+	if force != "": return force != "hi"
+	if OS.has_feature("web"): return true
 	var tree := Engine.get_main_loop() as SceneTree
 	var s: Node = tree.root.get_node_or_null("Settings") if tree != null else null
-	return "lo" if s != null and bool(s.get_value("low_graphics")) else "hi"
-
-
-static func light() -> bool:
-	return tier() == "lo"
+	return s != null and bool(s.get_value("low_graphics"))
 
 
 ## A finished piece from this device's set. The last ones used stay open, up to BUDGET of pictures, and
@@ -48,7 +52,7 @@ static func kept_bytes() -> int:
 static func paint(texture: String, tint := Color.WHITE, more := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var set_name := tier()
-	m.shader = LIGHT if set_name == "lo" else FULL
+	m.shader = LIGHT if light() else FULL
 	for map in ["col", "nao"]:
 		m.set_shader_parameter("t_" + map, piece("%s_%s.png" % [texture, map]))
 	m.set_shader_parameter("tint", tint)
