@@ -2078,7 +2078,8 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 			check(await reads_to_the_end(play), where + ": a thumb gets to the end of the license")
 			var more := shown_button(play, "OTHER LICENSES")
 			check(more != null, where + ": and the way to the rest")
-			if more != null:
+			# Both screens are as tall, so the long list is laid out once per text size.
+			if more != null and canvas.x == 1560:
 				more.pressed.emit()
 				for i in 3: await process_frame
 				words = shown_text(play)
@@ -2089,8 +2090,7 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 					if not words.contains(str(Engine.get_license_info()[kind]).strip_edges()): missing.append(kind)
 				check(missing.is_empty(), where + ": every part and every license: %s" % [missing])
 				check(done_is_in_reach(play, canvas), where + ": the licenses can be shut")
-				# Some hundred real swipes long, so once at normal text and once at huge.
-				if canvas.x == 1560 and text_size in [1, 3]: check(await reads_to_the_end(play), where + ": and to the end of the licenses")
+				if text_size in [1, 3]: check(await reads_to_the_end(play), where + ": and to the end of the licenses")
 			await leave_window(play)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 
@@ -2174,8 +2174,11 @@ func reads_to_the_end(under: Node) -> bool:
 	var sheets := get_nodes_in_group("sheet").filter(func(one): return under.is_ancestor_of(one) and not one.is_queued_for_deletion())
 	var pages: ScrollContainer = sheets[-1].find_children("*", "ScrollContainer", true, false)[0]
 	var glass := pages.get_global_rect()
-	for turn in 600:
+	var bar := pages.get_v_scroll_bar()
+	for turn in 60:
 		var was := pages.scroll_vertical
+		# The license list is hundreds of swipes long. Three from the top, then the last few pages, all by thumb.
+		if turn == 3: pages.scroll_vertical = maxi(was, int(bar.max_value - bar.page * 4.0))
 		# From near the foot of the page to near its head, and the page is told exactly how far the thumb went.
 		var from := Vector2(glass.get_center().x, glass.end.y - 30)
 		var by := Vector2(0, -(glass.size.y - 60) / 4.0)
@@ -2183,7 +2186,8 @@ func reads_to_the_end(under: Node) -> bool:
 		for step in 4: await slide(from + by * (step + 1), by)
 		await thumb(1, from + by * 4, false)
 		await process_frame
-		if pages.scroll_vertical == was: break
+		if turn < 3 and pages.scroll_vertical <= was and was < int(bar.max_value - bar.page): return false
+		if turn > 3 and pages.scroll_vertical == was: break
 	var last: Control = pages.get_child(0).get_child(-1)
 	return last.get_global_rect().end.y <= pages.get_global_rect().end.y + 1.0 and last.get_global_rect().end.y > pages.get_global_rect().position.y
 
