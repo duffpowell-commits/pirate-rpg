@@ -54,6 +54,16 @@ func clear() -> void:
 	_queue.clear()
 	_left = 0.0
 	_bg.visible = false
+	_bg.offset_left = 0
+	_bg.offset_right = 0
+
+
+## A scene with controls low on the screen gives captions the clear strip between them, in canvas units.
+## A new scene starts with the full width again.
+func keep_between(left: float, right: float) -> void:
+	var wide := _bg.get_viewport_rect().size.x
+	_bg.offset_left = left-wide*_bg.anchor_left
+	_bg.offset_right = right-wide*_bg.anchor_right
 
 
 func showing() -> String:

@@ -1,5 +1,7 @@
 # M7: private candidate through the true credits
 
+> Dec 23, 2026: duels, sea fights, bounty, reputation and crew changed after review. Where this page differs, [the six fixes](SIX-FIXES.md) wins.
+
 This is the Codex entry, built only from the locked owner brief and the common studio template. No other entry was inspected. The current comparison is about the quality of the game, not the time it took to build.
 
 ## Playable route

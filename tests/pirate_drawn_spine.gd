@@ -63,6 +63,37 @@ func click(prefix: String, pick: int = 0) -> bool:
 	return true
 
 
+## Fight from what the screen says: answer the warning it names, cut when it says OPEN.
+func fight_by_cue(cut: String, over: Callable) -> bool:
+	for beat in 900:
+		if over.call(): return true
+		var words := ""
+		for note in root.find_children("*","Label",true,false):
+			if note.is_visible_in_tree(): words += note.text + "\n"
+		if words.contains("OPEN · CUT NOW"):
+			# A player waits for them to stumble into reach rather than cutting air.
+			if within_reach() and not buttons(cut).is_empty(): await click(cut)
+			else: await tick(1)
+		elif words.contains("PARRY NOW") and not buttons("PARRY").is_empty(): await click("PARRY")
+		elif words.contains("DODGE NOW") and not buttons("DODGE").is_empty(): await click("DODGE")
+		else: await tick(2)
+	return over.call()
+
+
+## On screen at all, even if you still have to walk back to it.
+func shows(prefix: String) -> bool:
+	for b in root.find_children("*","Button",true,false):
+		if b.is_visible_in_tree() and not b.is_queued_for_deletion() and b.text.begins_with(prefix): return true
+	return false
+
+
+func within_reach() -> bool:
+	var play := current_scene
+	if play.get("story") != null: return play.story.foot.distance_to(play.story.rival_foot) < float(play.story.duel.role_profile()["reach"])
+	if play.get("logbook") != null: return play.driver.position.distance_to(play.board_enemy.position) < float(play.board.role_profile()["reach"])
+	return play.hero.position.distance_to(play.actor.position) < float(play.voyage.role_profile()["reach"])
+
+
 func walk_forward(n: int) -> void:
 	var base: Vector2 = root.get_final_transform() * Vector2(112.5,597.5)
 	var touch := InputEventScreenTouch.new()
@@ -125,8 +156,11 @@ func run() -> void:
 	if not await click("Accept the quay duel"): quit(1); return
 	if not await click("Berrit Rook"): quit(1); return
 	await shot("m1_fight")
-	for i in 4:
-		if not await click("SWING"): quit(1); return
+	if not await click("SWING"): quit(1); return
+	await tick(2)
+	await shot("m1_blocked")
+	if not await fight_by_cue("SWING",func(): return shows("Claim the charter")): bad("won the quay duel by answering it"); quit(1); return
+	print("PIRATE DUEL DRAWN PASS: a cut on a set guard is blocked, the named answer opens it")
 	if not await click("Claim the charter"): quit(1); return
 	if not await click("WANTED"): quit(1); return
 	await shot("m1_wanted")

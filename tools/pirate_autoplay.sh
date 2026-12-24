@@ -27,7 +27,7 @@ run() {
 		-- --pirate-thin-proof --shots="$shots" "$1" >"$LOG" 2>&1; then
 		cat "$LOG"; rm -f "$LOG"; return 1
 	fi
-	grep -E "^PIRATE (DRAWN|STARTER COACH)" "$LOG" || { cat "$LOG"; rm -f "$LOG"; return 1; }
+	grep -E "^PIRATE (DRAWN|DUEL DRAWN|STARTER COACH)" "$LOG" || { cat "$LOG"; rm -f "$LOG"; return 1; }
 	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
 		cat "$LOG"; rm -f "$LOG"; return 1
 	fi
@@ -38,7 +38,7 @@ run --resume-proof
 echo "PIRATE VOYAGE DRAWN PASS (cold process resumed through credits)"
 
 LOG=$(mktemp)
-if ! XDG_DATA_HOME="$data" timeout 215 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
+if ! XDG_DATA_HOME="$data" timeout 285 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
 	--rendering-driver opengl3 --resolution 1280x720 --script tests/pirate_drawn_classes.gd \
 	-- --shots="$shots" >"$LOG" 2>&1; then
 	cat "$LOG"; rm -f "$LOG"; exit 1
@@ -106,4 +106,25 @@ for voyage_arg in --war=words --war=water --war=steel; do
 	fi
 	grep -E '^PIRATE NAVY (DRAWN|PERF|TOUCH)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
 	rm -f "$LOG"
+done
+
+# The same buttons on a 19.5:9 phone (Duff's is 2340x1080), where the canvas is 1560 wide, not 1280.
+# Fresh saves, and its own folder so the 1280x720 stills are not overwritten.
+wide="$shots/wide"
+mkdir -p "$wide"
+for part in "ship --ship-new" "finale --war=words"; do
+	script=${part%% *}; voyage_arg=${part#* }
+	wide_data=$(mktemp -d)
+	LOG=$(mktemp)
+	if ! XDG_DATA_HOME="$wide_data" timeout 285 xvfb-run -a -s "-screen 0 1600x800x24" godot --path . \
+		--rendering-driver opengl3 --resolution 1560x720 --script "tests/pirate_drawn_$script.gd" \
+		-- --shots="$wide" "$voyage_arg" >"$LOG" 2>&1; then
+		cat "$LOG"; rm -rf "$wide_data"; rm -f "$LOG"; exit 1
+	fi
+	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
+		cat "$LOG"; rm -rf "$wide_data"; rm -f "$LOG"; exit 1
+	fi
+	grep -qE '^PIRATE (SHIP|NAVY) DRAWN PASS' "$LOG" || { cat "$LOG"; rm -rf "$wide_data"; rm -f "$LOG"; exit 1; }
+	sed -n 's/^PIRATE \(SHIP\|NAVY\) DRAWN PASS/WIDE 1560x720 PASS · \1/p' "$LOG"
+	rm -rf "$wide_data"; rm -f "$LOG"
 done

@@ -24,3 +24,9 @@ See [Swordplay and dice](M2-SWORDPLAY.md). The same thin voyage has seven editab
 
 ### M7 candidate
 [Candidate and review guide](M7-CANDIDATE.md). The true route now has 20 fresh cases and an additional run from the normal creator for each class. Five origins alter spoken treatment and real shore odds. Model, texture, icon, portrait, sound, and text swaps are tested through game slots. Verify and use only the exact Android/Web artifacts and recorded timings in the existing private draft's pin. Do not call this an independently tested phone build or report 20 hours. Do not open or judge the other entry until both exact labels are eligible.
+
+### Six review fixes (Claude, Dec 23, 2026)
+Branch `claude/salt-six-fixes` off `bf944e9`, draft PR into `codex/pirate-full`. Read [the six fixes](SIX-FIXES.md)
+for what changed, the choices made, what is still open and what was not checked. Codex reviews the change, then Vig
+plays the exact build. Rule files, workflows, signing and art are untouched. Sea saves are version 6; versions 1 to 5
+still load. After touching duel, sea, crew, ending or layout code, run `python3 tools/pirate_mutants.py`.

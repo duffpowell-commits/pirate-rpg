@@ -2,7 +2,7 @@ extends RefCounted
 ## Core Nearwater shamelessly uses readable ship-relative directions; drawn UI and bot share it.
 const Art = preload("res://scripts/pirate_assets.gd")
 const Voyage = preload("res://scripts/pirate/voyage.gd")
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 const PORTS := 12
 const FIRST_REGION_END := 4
 const DOCK_DISTANCE := 4.0
@@ -69,7 +69,14 @@ var brace := false
 var hold_upgraded := false
 var line := ""
 var line_left := 0.0
-
+var joined: Dictionary = {}
+var quarrels: Array[String] = []
+var crew_news: Array[Dictionary] = []
+var spoken_standing := ""
+var foe_yaw := 0.0
+var aim_spot := Vector2.ZERO
+var volley_live := false
+var volley_set := false
 
 func _init() -> void:
 	salt.randomize()
@@ -81,11 +88,48 @@ static func point(entry: Array) -> Vector2:
 	return Vector2(float(entry[0]),float(entry[1]))
 
 
-func open(role: int, origin: int = 0) -> void:
+func open(role: int, origin: int = 0, posted: int = 0) -> void:
+	sync_bounty(posted)
 	origin_choice=clampi(origin,0,4)
 	class_choice = clampi(role,0,6)
 	boat = harbours[0]+Vector2(0,-1.4)
 	yaw = PI
+
+
+## One price on one poster: the deck and the sea share it, and it only goes up.
+func sync_bounty(posted: int) -> void:
+	bounty=maxi(bounty,posted)
+
+
+func standing() -> String:
+	var mark:=int(data["standing"]["mark"])
+	return "loved" if reputation>=mark else ("feared" if reputation<=-mark else "")
+
+
+func standing_line() -> String:
+	var name:=standing()
+	return str(data["standing"]["plain"]) if name.is_empty() else str(data["standing"][name]["line"])
+
+
+## Every change of name goes through here, so ports and crew always get to react to it.
+func change_name(by: int) -> void:
+	reputation+=by
+	var now:=standing()
+	if now!=spoken_standing:
+		spoken_standing=now
+		crew_news.append({"who":"","kind":"standing","line":str(data["standing"]["turn"][now])})
+	crew_react()
+
+
+## A captain with a name pays a different price for the same plank.
+func price(base: int) -> int:
+	var name:=standing()
+	if base<=0 or name.is_empty(): return base
+	return maxi(1,base+int(data["standing"][name]["price"]))
+
+
+func earn_deed(deed: String) -> void:
+	bounty+=int(data["bounty"][deed])
 
 
 func desired_port() -> int:
@@ -127,6 +171,7 @@ func arrive(which: int) -> bool:
 	if not visited.has(which):
 		visited.append(which)
 	notice(str(port_data(which)["entry"]))
+	crew_react()
 	return true
 
 
@@ -190,23 +235,64 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 			if active["category"] in ["ship","monster"] and boat.distance_to(point(active["at"]))<18:
 				begin(contract)
 		return
+	_foe_sails(elapsed)
 	enemy_wait-=elapsed
+	if enemy_wait<=volley_warning() and not volley_set:
+		# They lay the guns on where you will be if nothing changes. Turn, brake or make sail.
+		volley_set=true
+		volley_live=boat.distance_to(target)<float(opponent().get("reach",24.0))
+		aim_spot=boat+Vector2(sin(yaw),cos(yaw))*speed*maxf(enemy_wait,0)
 	if enemy_wait<=0:
-		enemy_wait+=float(opponent()["cadence"])
-		if boat.distance_to(target)<19:
-			if fitting_guard>0:
-				fitting_guard-=1
-				notice("Your class fitting catches the impact once.")
-			else:
-				hull=maxi(0,hull-1)
-				notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
+		enemy_wait+=foe_cadence()
+		volley_set=false
+		if volley_live: _volley_lands()
+		volley_live=false
 		if hull==0:
 			battle=""
 			boat=harbours[last_port]+Vector2(0,-1.4)
 			hull=max_hull
 			speed=0
-			reputation-=1
 			notice("Towed back to the last harbour. The crew patched the hull.")
+
+
+func volley_warning() -> float:
+	return 1.34 if battle=="monster" else float(data["sea_fight"]["warning"])
+
+
+## Seconds of warning are on the clock and the guns are laid on aim_spot.
+func volley_incoming() -> bool:
+	return battle!="" and volley_set and volley_live
+
+
+func _volley_lands() -> void:
+	var rules:Dictionary=data["sea_fight"]
+	if boat.distance_to(aim_spot)>float(rules["splash"]):
+		notice("It came up under your wake. Clean miss." if seabeast() else "Their volley hits the water you just left.")
+		return
+	if fitting_guard>0:
+		fitting_guard-=1
+		notice("Your class fitting catches the impact once.")
+		return
+	# A ship at rest is an easy mark.
+	var planks:=int(rules["rest_planks"]) if absf(speed)<float(rules["rest_speed"]) else 1
+	hull=maxi(0,hull-planks)
+	if planks>1: notice("You sat still for it. %d planks gone." % planks)
+	else: notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
+
+
+## Every foe holds the distance that suits it and circles there.
+func _foe_sails(elapsed: float) -> void:
+	var foe:=opponent()
+	var gap:=boat-target
+	var far:=gap.length()
+	if far<0.1: return
+	var toward:=gap/far
+	var push:=clampf((far-float(foe.get("hold",13.0)))/4.0,-1.0,1.0)
+	var course:=(toward*push+toward.orthogonal()*(1.0-0.55*absf(push))).limit_length()
+	var bounds:Array=data["sea_bounds"]
+	target+=course*float(foe.get("pace",2.5))*elapsed
+	target=Vector2(clampf(target.x,float(bounds[0]),float(bounds[1])),clampf(target.y,float(bounds[2]),float(bounds[3])))
+	if course.length()>0.05: foe_yaw=lerp_angle(foe_yaw,atan2(course.x,course.y),minf(elapsed*2.4,1.0))
 
 
 func _local_watch() -> String:
@@ -225,14 +311,44 @@ func opponent(id: String = "") -> Dictionary:
 	return data["contracts"].get(which,{})
 
 
+## How many steps your bounty is past what this hunter was sent for. 0 is an ordinary crew.
+func heat(id: String = "") -> int:
+	var foe:=opponent(id)
+	if not foe.has("expects"): return 0
+	var over:=bounty-int(foe["expects"])
+	var steps:=0
+	for mark in data["bounty"]["heat_steps"]: steps+=int(over>=int(mark))
+	return steps
+
+
+func foe_plates(id: String = "") -> int:
+	var foe:=opponent(id)
+	var plates:=int(foe["hp"])+heat(id)
+	var name:=standing()
+	if not name.is_empty() and foe.has("side"): plates+=int(data["standing"][name][str(foe["side"])+"_plates"])
+	return maxi(int(data["sea_fight"]["min_plates"]),plates)
+
+
+func foe_cadence(id: String = "") -> float:
+	return float(opponent(id)["cadence"])*(1.0-float(data["bounty"]["heat_cadence"])*heat(id))
+
+
+## Who meets you on their deck, and how much extra guard your price has bought them.
+func foe_captain() -> Dictionary:
+	return {"style":str(opponent(capture).get("captain","watcher")),"guard":heat(capture)}
+
+
 func begin(kind: String) -> void:
 	var active := opponent(kind)
 	battle=kind
 	target=point(active["at"])
-	battle_hp=int(active["hp"])
-	enemy_wait=float(active["cadence"])
+	battle_hp=foe_plates()
+	enemy_wait=float(active.get("first",active["cadence"]))
+	volley_set=false
+	volley_live=false
+	foe_yaw=atan2(boat.x-target.x,boat.y-target.y)
 	last_side=""
-	notice(str(active["label"]))
+	notice(str(active["label"]) if heat()==0 else "Your price brought a harder crew: %d plates. %s" % [battle_hp,active["label"]])
 
 
 func seabeast() -> bool:
@@ -240,7 +356,7 @@ func seabeast() -> bool:
 
 
 func aim_side() -> String:
-	if battle=="" or boat.distance_to(target)>28.0 or boat.distance_to(target)<2.4:
+	if battle=="" or boat.distance_to(target)>float(data["sea_fight"]["gun_range"]) or boat.distance_to(target)<2.4:
 		return ""
 	var dir := (target-boat).normalized()
 	var rx := Vector2(-cos(yaw),sin(yaw))
@@ -282,10 +398,12 @@ func fire(side: String) -> bool:
 		if beast:
 			if old=="monster":
 				monster_done=true
+				earn_deed("monster")
 				notice(str(data["notices"]["wake_win"]))
 			elif not contracts_done.has(old):
 				contracts_done.append(old)
-				silver+=3
+				silver+=3+job_pay(old)
+				earn_deed("monster")
 				contract=""
 				notice("The wake breaks. A useful token is left in the wash.")
 		else:
@@ -322,20 +440,36 @@ func finish_capture(method: String) -> bool:
 		brace=true
 	else:
 		contracts_done.append(won)
-		if data["watch"].has(won): bounty+=40
+		if data["watch"].has(won): earn_deed("watch")
+		silver+=job_pay(won)
 		if contract==won: contract=""
+	earn_deed(method)
 	match method:
 		"sink":
-			reputation-=2
+			change_name(-2)
 			notice("The damaged vessel sinks. A tied brace floats clear.")
 		"rob":
-			silver+=2
-			notice("The spare goes in the hold. Two silver follow.")
+			var haul:=rob_haul()
+			silver+=haul
+			notice("The spare goes in the hold. %d silver follow." % haul)
 		"board":
 			silver+=4
-			reputation+=1
+			change_name(1)
 			notice("Boarding won fair. Four silver and the crew's acknowledgement.")
 	return true
+
+
+func rob_haul() -> int:
+	return 2+(int(data["standing"][standing()]["rob"]) if not standing().is_empty() else 0)
+
+
+## Bigger jobs pay more, but the wharf only offers them to a captain with a price.
+func job_pay(id: String) -> int:
+	return int(data["contracts"].get(id,{}).get("pay",0))
+
+
+func job_open(id: String) -> bool:
+	return bounty>=int(data["contracts"].get(id,{}).get("fame",0))
 
 
 func buy_hull(which: int) -> bool:
@@ -343,7 +477,7 @@ func buy_hull(which: int) -> bool:
 		return false
 	var body: Dictionary = data["hulls"][which]
 	if not owns_hulls.has(which):
-		var cost:=int(body["cost"])
+		var cost:=price(int(body["cost"]))
 		if ship_purse()<cost: return false
 		paid+=cost
 		owns_hulls.append(which)
@@ -356,7 +490,7 @@ func buy_hull(which: int) -> bool:
 func fit_room(which: int) -> bool:
 	if which<0 or which>=data["rooms"].size() or capture!="" or battle!="" or upgrades.has(which):
 		return false
-	var cost := int(data["rooms"][which]["cost"])
+	var cost := price(int(data["rooms"][which]["cost"]))
 	if ship_purse()<cost: return false
 	paid+=cost
 	upgrades.append(which)
@@ -370,6 +504,7 @@ func accept_contract(id: String) -> bool:
 	if battle!="" or capture!="" or boarding or not data["contracts"].has(id) or contracts_done.has(id) or cure_done.has(id):
 		return false
 	if not curse.is_empty() and data["contracts"][id]["category"]=="curse": return false
+	if not job_open(id): return false
 	contract=id
 	clue_rubbed=false
 	var kind: Dictionary = data["contracts"][id]
@@ -494,13 +629,19 @@ func story(beat: int, reply: String) -> bool:
 	stories[port]+=1
 	notice(str(shore["lines"][beat]))
 	if beat==2:
-		reputation+=1 if reply=="share" else -1
 		if reply=="keep": silver+=2
 		var sailor:=str(shore.get("guest",""))
 		if not sailor.is_empty() and not past_mates.has(sailor):
 			crew.append(sailor)
 			crew_trust[sailor]=0
-		bounty=maxi(bounty+15,{1:130,3:330,7:660,11:925}.get(port,0))
+			# They sign on knowing the captain you are today. Only a change from here costs you.
+			joined[sailor]=reputation+(1 if reply=="share" else -1)
+			if bounty>=int(mate_profile(sailor).get("fame",999999)):
+				favours[sailor+"::seasoned"]=true
+				_tell(sailor,"seasoned",str(data["drift"]["seasoned"]) % sailor)
+		var posted:Dictionary=data["bounty"]
+		bounty=maxi(bounty+int(posted["story"].get(str(port),posted["story_other"])),int(posted["floor"].get(str(port),0)))
+		change_name(1 if reply=="share" else -1)
 	return true
 
 
@@ -520,28 +661,65 @@ func mate_profile(who: String) -> Dictionary:
 func mate_bonus(skill: String) -> int:
 	if not crew.has(mate): return 0
 	var details:=mate_profile(mate)
-	return int(details.get("bonus",0)) if details.get("skill","") == skill else 0
+	return mate_worth(mate) if details.get("skill","") == skill else 0
 
 
+func mate_worth(who: String) -> int:
+	return int(mate_profile(who).get("bonus",0))+int(favours.has(who+"::seasoned"))
+
+
+## How far your name has moved against this mate since they signed on, less the trust you earned.
+func drift(who: String) -> int:
+	return int(mate_profile(who).get("lean",0))*(int(joined.get(who,0))-reputation)-int(data["drift"]["trust"])*int(crew_trust.get(who,0))
+
+
+## First they argue. If it gets worse and nobody settled it, they go, and the hard ones turn on you.
+func crew_react() -> void:
+	for who in crew.duplicate():
+		var gap:=drift(who)
+		if gap>=int(data["drift"]["leave"]) and quarrels.has(who):
+			lose_mate(who,"turned" if int(mate_profile(who).get("lean",0))<0 else "conflict")
+		elif gap>=int(data["drift"]["argue"]) and not quarrels.has(who):
+			quarrels.append(who)
+			_tell(who,"argue",str(mate_profile(who).get("argues",data["drift"]["warn"] % who)))
+		elif gap<int(data["drift"]["argue"]):
+			quarrels.erase(who)
+
+
+func _tell(who: String, kind: String, words: String) -> void:
+	crew_news.append({"who":who,"kind":kind,"line":words})
+
+
+func can_hear_out(who: String) -> bool:
+	return crew.has(who) and quarrels.has(who) and not favours.has(who+"::crew")
+
+
+## "crew" hears a mate out, once each. "fleet" overrules them, and they walk.
 func support_mate(who:String, decision:String) -> bool:
-	if not crew.has(who) or room_foot.distance_to(Vector2(0,-1.4))>2.2 or room<0 or decision not in ["crew","fleet"]: return false
-	var profile:=mate_profile(who)
-	var key := who + "::" + str(decision)
-	if favours.has(key): return false
-	if decision=="fleet":
-		return lose_mate(who,"conflict")
+	if not crew.has(who) or battle!="" or decision not in ["crew","fleet"]: return false
+	if decision=="fleet": return lose_mate(who,"conflict")
+	if not can_hear_out(who): return false
 	crew_trust[who]=int(crew_trust.get(who,0))+1
-	favours[key]=true
-	notice(str(profile["fate_aboard"]))
+	favours[who+"::crew"]=true
+	if drift(who)<int(data["drift"]["argue"]): quarrels.erase(who)
+	notice(str(data["drift"]["heard"]) % who)
 	return true
 
 
 func lose_mate(who:String, reason:String) -> bool:
-	if not crew.has(who) or reason not in ["release","conflict"]: return false
+	if not crew.has(who) or reason not in ["release","conflict","turned"]: return false
 	var profile:=mate_profile(who)
-	past_mates[who]={"reason":reason,"line":profile["leaves"] if reason=="conflict" else profile["fate_ashore"]}
+	past_mates[who]={"reason":reason,"line":profile["fate_ashore"] if reason=="release" else profile["leaves"]}
 	crew.erase(who)
+	quarrels.erase(who)
 	if mate==who: mate=""
+	var after:=str(data["drift"]["left"]) % who
+	if reason=="turned":
+		var stolen:=mini(int(data["drift"]["theft"]),ship_purse())
+		paid+=stolen
+		bounty+=int(data["drift"]["theft_bounty"])
+		after=str(data["drift"]["turned"]) % [who,stolen]
+	if reason!="release": _tell(who,reason,"“%s” %s" % [profile["leaves"],after])
 	notice(str(past_mates[who]["line"]))
 	return true
 
@@ -592,11 +770,13 @@ func shore_facts(stats:Array) -> Dictionary:
 	var kind:=str(mate_profile(str(port_data(port).get("guest",""))).get("skill","talk"))
 	var stat:=int({"climb":1,"talk":3,"sneak":1,"fight":0}.get(kind,3))
 	var delta:=int(reaction.get("delta",0))
-	var target:=9+(port%3)+delta
+	var name:=standing()
+	var known:=int(data["standing"][name]["parley"].get(kind,0)) if not name.is_empty() else 0
+	var target:=9+(port%3)+delta+known
 	var own:=int(stats[stat])
 	var help:=mate_bonus(kind)
 	var price:=mini(2,ship_purse())
-	return {"kind":kind,"stat":stat,"bonus":own,"crew":help,"target":target,"pairs":winning_pairs(target,own+help),"cost":price,"origin_effect":delta,"faction":reaction.get("line","")}
+	return {"kind":kind,"stat":stat,"bonus":own,"crew":help,"target":target,"pairs":winning_pairs(target,own+help),"cost":price,"origin_effect":delta,"standing_effect":known,"faction":reaction.get("line","")}
 
 
 func roll_shore(stats:Array) -> Dictionary:
@@ -612,7 +792,7 @@ func roll_shore(stats:Array) -> Dictionary:
 	paid+=cost
 	if passed:
 		silver+=3
-		bounty+=10
+		earn_deed("parley")
 	return paid_result
 
 
@@ -646,8 +826,8 @@ func roll_signature(stats:Array) -> Dictionary:
 			"repair": hull=mini(hull+2,max_hull)
 			"guard": fitting_guard=mini(fitting_guard+1,2)
 			"clue": chart_aids[str(port)]=str(shown["name"])
-			"love": reputation+=1
-			"fear": reputation-=1
+			"love": change_name(1)
+			"fear": change_name(-1)
 			"bounty": bounty+=25
 			"crew":
 				if crew.has(mate): crew_trust[mate]=int(crew_trust.get(mate,0))+1
@@ -698,6 +878,8 @@ func snapshot() -> Dictionary:
 		"yaw":yaw,"speed":speed,"last_port":last_port,"port":port,"stories":stories.duplicate(),"visited":visited.duplicate(),
 		"signature_rolls":signature_rolls.duplicate(true),"chart_aids":chart_aids.duplicate(true),"fitting_guard":fitting_guard,"bounty":bounty,"shore_rolls":shore_rolls.duplicate(true),"shore_rng":str(salt.state),"island_steps":island_steps.duplicate(true),"shore_digs":shore_digs.duplicate(),"past_mates":past_mates.duplicate(true),"crew_trust":crew_trust.duplicate(true),"active_mate":mate,"favours":favours.duplicate(true),
 		"rep":reputation,"silver":silver,"transferred":transferred,"paid":paid,"crew":crew.duplicate(),"hull":hull,"max_hull":max_hull,"guns_wait":guns_wait,"enemy_wait":enemy_wait,
+		"joined":joined.duplicate(),"quarrels":quarrels.duplicate(),"crew_news":crew_news.duplicate(true),"spoken_standing":spoken_standing,
+		"foe_yaw":foe_yaw,"aim_spot":[aim_spot.x,aim_spot.y],"volley_live":volley_live,"volley_set":volley_set,
 		"battle":battle,"battle_hp":battle_hp,"target":[target.x,target.y],"fleet":fleet_done,"monster":monster_done,
 		"capture":capture,"boarding":boarding,"board_state":board_state.duplicate(true),"room":room,"room_foot":[room_foot.x,room_foot.y],"wave_wait":wave_wait,"calm_time":calm_left,"calm_debt":calm_debt,"hull_kind":hull_kind,
 		"hull_owned":owns_hulls.duplicate(),"upgrades":upgrades.duplicate(),"contract":contract,"curse":curse,"cured":cure_done.duplicate(),
@@ -706,7 +888,7 @@ func snapshot() -> Dictionary:
 
 
 func restore(raw: Variant) -> bool:
-	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,3,4,SAVE_VERSION]:
+	if not raw is Dictionary or int(raw.get("nearwater",0)) not in [1,2,3,4,5,SAVE_VERSION]:
 		return false
 	if raw.get("boat",[]).size()!=2 or raw.get("foot",[]).size()!=2 or raw.get("stories",[]).size() not in [FIRST_REGION_END,PORTS] or raw.get("target",[]).size()!=2:
 		return false
@@ -727,6 +909,9 @@ func restore(raw: Variant) -> bool:
 			visited.append(place)
 	reputation=int(raw.get("rep",0))
 	bounty=int(raw.get("bounty",0))
+	# Versions 1 and 2 kept no price at sea, but a finished chapter had earned its poster.
+	for chapter in data["bounty"]["floor"]:
+		if stories[int(chapter)]>=3: bounty=maxi(bounty,int(data["bounty"]["floor"][chapter]))
 	shore_rolls=raw.get("shore_rolls",{})
 	signature_rolls=raw.get("signature_rolls",{})
 	chart_aids=raw.get("chart_aids",{})
@@ -785,4 +970,18 @@ func restore(raw: Variant) -> bool:
 	hold_upgraded=bool(raw.get("hold",false))
 	line=str(raw.get("line",""))
 	line_left=float(raw.get("line_left",0))
+	foe_yaw=float(raw.get("foe_yaw",0))
+	aim_spot=point(raw.get("aim_spot",[0,0]))
+	volley_live=bool(raw.get("volley_live",false))
+	volley_set=bool(raw.get("volley_set",false))
+	joined.clear()
+	quarrels.clear()
+	crew_news.clear()
+	# Saves from before version 6 never recorded this: nobody holds the past against you.
+	for who in crew: joined[who]=int(raw.get("joined",{}).get(who,reputation))
+	for who in raw.get("quarrels",[]):
+		if crew.has(str(who)): quarrels.append(str(who))
+	for row in raw.get("crew_news",[]):
+		if row is Dictionary and row.has("line") and row.has("who") and row.has("kind"): crew_news.append(row)
+	spoken_standing=str(raw.get("spoken_standing",standing()))
 	return true
