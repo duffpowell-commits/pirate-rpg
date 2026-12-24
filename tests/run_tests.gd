@@ -318,6 +318,88 @@ func test_salt_every_class_wears_its_own() -> void:
 	Look.force = ""
 
 
+## Every ship that sails has its carved hull, in both sets, about the size of the plain one it replaced.
+func test_salt_ships_are_carved() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	var arts := {"nearwater_enemy": true}
+	for hull in book["voyage"]["nearwater"]["hulls"]: arts[hull["art"]] = true
+	for foe in book["voyage"]["nearwater"]["watch"].values(): if str(foe["art"]).contains("hull"): arts[foe["art"]] = true
+	check(arts.size() == 4, "your three hulls and the navy's: %s" % [arts.keys()])
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for art in arts:
+			var boat: Node3D = (load(book["models"][art]) as PackedScene).instantiate()
+			root.add_child(boat)
+			var pieces := boat.find_children("*", "MeshInstance3D", true, false)
+			check(pieces.size() == 1, "%s %s is one carved piece, not %d" % [set_name, art, pieces.size()])
+			var box: AABB = pieces[0].get_aabb()
+			check(box.size.z > 6.0 and box.size.z < 9.8 and box.size.x < 4.2 and box.position.y < -0.2, "%s %s sits in the water at its old size: %s" % [set_name, art, box])
+			check(box.end.z > -box.position.z, "%s %s points the way it sails" % [set_name, art])
+			boat.free()
+	Look.force = ""
+
+
+## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
+func test_salt_beasts_are_carved_and_dive() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for art in ["nearwater_monster", "nearwater_drake", "nearwater_lantern", "nearwater_coil"]:
+			var beast: Node3D = (load(book["models"][art]) as PackedScene).instantiate()
+			root.add_child(beast)
+			var pieces := beast.find_children("*", "MeshInstance3D", true, false)
+			check(pieces.size() == 1 and pieces[0].get_aabb().get_longest_axis_size() > 2.4, "%s %s is one carved piece" % [set_name, art])
+			beast.free()
+	Look.force = ""
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.boat = Vector2(-8, -60)
+	sea.begin("monster")
+	sea.target = sea.boat + Vector2(6, -7)
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	for up in [true, false]:
+		play.logbook.enemy_wait = 3.5 if up else 1.0
+		for i in 80:
+			play.logbook.enemy_wait = 3.5 if up else 1.0
+			await physics_frame
+		check(play.logbook.surfaced() == up, "the rules say it is %s" % ("up" if up else "under"))
+		var box: AABB = play.target_model.find_children("*", "MeshInstance3D", true, false)[0].get_aabb()
+		var top: float = play.target_model.position.y + box.end.y
+		check(top > 0.9 if up else top < -0.1, "and it %s, its back at %.2f" % ["shows" if up else "is out of sight", top])
+	await leave_window(play)
+
+
+## The open sea and the hulls agree on the waves, and none of it reaches the rules.
+func test_salt_hulls_ride_the_sea_they_show() -> void:
+	var water := FileAccess.get_file_as_string("res://shaders/salt/sea_open.gdshader").get_slice("float swell(vec2 p) {", 1).get_slice("return ", 1).get_slice(";", 0)
+	var hull := FileAccess.get_file_as_string("res://scripts/salt/open_sea.gd").get_slice("func height(p: Vector2) -> float:", 1).get_slice("return ", 1).get_slice("\n", 0)
+	check(water == hull and water.length() > 60, "the same waves in the shader and under the boat")
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.boat = Vector2(4, -160)
+	sea.yaw = 1.0
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	var low := 9.0
+	var high := -9.0
+	for i in 90:
+		play.open_sea.clock += 0.1
+		await physics_frame
+		low = minf(low, play.driver.position.y)
+		high = maxf(high, play.driver.position.y)
+		check(Vector2(play.driver.position.x, play.driver.position.z).distance_to(play.logbook.boat) < 0.01, "the hull is where the rules say")
+	check(high - low > 0.08 and high < 0.6 and low > -0.6, "it rises and falls a little: %.2f to %.2f" % [low, high])
+	check(absf(play.logbook.yaw - 1.0) < 0.01, "and the course is untouched")
+	await leave_window(play)
+
+
 ## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
 ## cuff runs from inside the sleeve to inside the fist and bends with both. (The commodore's overlap.)
 func test_salt_hands_are_joined_to_sleeves() -> void:
@@ -447,15 +529,20 @@ func test_salt_coming_back_to_the_first_port_stays_on_the_planks() -> void:
 
 ## A phone unpacks plain pictures to four bytes a dot. The carved set stays squeezed in video memory.
 func test_salt_carved_pictures_stay_small_in_memory() -> void:
+	var Look = load("res://scripts/salt/look.gd")
 	for set_name in ["hi", "lo"]:
-		var held := 0
+		Look.force = set_name
+		var total := 0
 		for path: String in _files("res://assets/salt/" + set_name, [".png.import"]):
-			var picture: Texture2D = load(path.trim_suffix(".import"))
 			var cfg := ConfigFile.new()
 			cfg.load(path)
 			check(int(cfg.get_value("params", "compress/mode", 0)) in [2, 4], "%s is squeezed in video memory" % path)
-			held += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
-		check(held < 60_000_000, "the whole %s set holds %d MB" % [set_name, held / 1_000_000])
+			var picture: Texture2D = Look.piece(path.get_file().trim_suffix(".import"))
+			total += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
+			check(Look.piece(path.get_file().trim_suffix(".import")) == picture, "%s isn't opened twice in a row" % path)
+		check(Look.kept_bytes() <= Look.BUDGET, "going everywhere keeps %d MB of the %s set's %d open" % [Look.kept_bytes() / 1_000_000, set_name, total / 1_000_000])
+		if set_name == "hi": check(total > Look.BUDGET, "and the full set is big enough to try it")
+	Look.force = ""
 
 
 ## Texture imports are explicit: colour maps are sRGB and never normal maps; only *_n / *_normal

@@ -9,57 +9,31 @@ const Look = preload("res://scripts/salt/look.gd")
 func _ready() -> void:
 	match style:
 		"ship","cutter","ketch","packet": vessel()
-		"drake","lantern","coil": monsters()
+		"wake": carved("ravel","beast")
+		"drake","lantern","coil": carved(style,"beast")
 		"room": room()
-		"wake": wake()
 		"knucklemere": knucklemere()
 		"caulk": caulk()
 		"pennies": pennies()
 
 
+## The finished hulls and beasts (docs/ART_SALT.md), one piece each. "cutter" is the navy's; yours is "ship".
 func vessel() -> void:
-	var hull := "rail" if style!="cutter" else "basalt"
-	if style=="packet": hull="terracotta"
-	block(Vector3(0,0.36,0),Vector3(2.2,0.74,5.4),hull)
-	oval(Vector3(0,0.29,2.65),Vector3(2.19,0.71,1.9),hull)
-	oval(Vector3(0,0.27,-2.65),Vector3(2.18,0.62,1.66),hull)
-	block(Vector3(0,0.77,0),Vector3(2.02,0.17,5.9),"hull")
-	for side in [-1,1]:
-		block(Vector3(side*1.06,0.95,0),Vector3(0.13,0.23,5.5),"hair")
-		for i in [-1,1]: block(Vector3(side*1.13,0.78,i*1.15),Vector3(0.7,0.18,0.24),"rock")
-	block(Vector3(0,2.32,0),Vector3(0.18,3.2,0.18),"hair")
-	var canvas := block(Vector3(0,2.65,-0.47),Vector3(2.7,1.46,0.18),"sail" if style!="cutter" else "rival")
-	canvas.rotation.x = 0.11
-	block(Vector3(0,3.44,-0.42),Vector3(3.1,0.13,0.15),"hair")
-	block(Vector3(0.25,3.96,0),Vector3(0.58,0.25,0.09),"gold")
-	if style=="ketch":
-		block(Vector3(0,1.98,1.70),Vector3(0.15,2.68,0.15),"hair")
-		block(Vector3(0,2.36,1.53),Vector3(1.9,1.14,0.16),"linen")
-	if style=="packet":
-		block(Vector3(0,1.04,1.49),Vector3(1.70,0.73,2.73),"terracotta")
-		for side in [-1,1]:
-			block(Vector3(side*0.82,1.18,1.67),Vector3(0.075,0.20,2.28),"gold")
+	carved({"ship":"cutter","cutter":"navy"}.get(style,style),"hull")
 
 
-func monsters() -> void:
-	match style:
-		"drake":
-			for i in 5:
-				oval(Vector3(0,0.62,-2+i),Vector3(2.2,1.0,1.24),"basalt")
-				block(Vector3(0,1.16,-2+i),Vector3(0.36,1.16,0.48),"linen").rotation.z=0.5 if i%2==0 else -0.5
-			oval(Vector3(0,0.67,2.63),Vector3(1.25,0.77,1.15),"rock")
-		"lantern":
-			oval(Vector3(0,0.96,0),Vector3(2.25,2.25,2.25),"gold")
-			for i in 10:
-				var a:=i*TAU/10
-				var arm:=block(Vector3(cos(a)*1.21,0.53,sin(a)*1.21),Vector3(0.27,1.46,0.32),"hull")
-				arm.rotation.z=cos(a)*0.52
-				arm.rotation.x=-sin(a)*0.52
-		"coil":
-			for i in 11:
-				var a:=i*TAU/12
-				oval(Vector3(cos(a)*2.0,0.40+0.34*sin(a*1.7),sin(a)*2.0),Vector3(1.38,0.94,1.38),"rival" if i%2==0 else "lichen")
-			oval(Vector3(1.75,1.38,-0.93),Vector3(1.5,1.04,1.38),"rock")
+func carved(id: String, kind: String) -> void:
+	var whole: Node3D=(Look.piece("%s_%s.glb" % [kind,id]) as PackedScene).instantiate()
+	add_child(whole)
+	for piece: MeshInstance3D in whole.find_children("*","MeshInstance3D",true,false):
+		piece.material_override=Look.paint("%s_%s" % [id,kind],Color.WHITE,{"rim":0.22})
+		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Seen from the water a shore leaves its own flat sea behind; the open one runs right up to it.
+func from_sea() -> void:
+	for piece in get_children():
+		if piece is MeshInstance3D and piece.scale.x>40.0: piece.hide()
 
 
 func room() -> void:
@@ -108,14 +82,6 @@ func room() -> void:
 			if furnished:
 				for i in 6: block(Vector3(0,0.08,-2.91+i*0.48),Vector3(1.50,0.12,0.12),"gold")
 				block(fitting+Vector3(0,0.49,-0.93),Vector3(0.36,0.98,0.42),"rock")
-
-
-func wake() -> void:
-	for i in 5:
-		oval(Vector3(0,0.25,i*0.79-1.56),Vector3(0.59+i*0.36,0.46,0.91),"lichen")
-	oval(Vector3(0,0.34,2.3),Vector3(2.34,0.65,2.33),"water")
-	for x in [-0.61,0.61]:
-		oval(Vector3(x,0.63,3.04),Vector3(0.2,0.19,0.27),"gold")
 
 
 func shore(tone: String) -> void:

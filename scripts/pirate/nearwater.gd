@@ -11,6 +11,7 @@ const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
+const OpenSea = preload("res://scripts/salt/open_sea.gd")
 const Look=preload("res://scripts/salt/look.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
@@ -18,6 +19,8 @@ var camera: Camera3D
 var realm: Node3D
 var driver: Node3D
 var target_model: Node3D
+var open_sea: MeshInstance3D
+var foe_draft := 0.0
 var marker: Node3D
 var guest: Node3D
 var canvas: Control
@@ -138,13 +141,8 @@ func _scene() -> void:
 		driver.rotation.y=PI
 		marker=instantiate("voyage_marker",Vector3(0,0,-1.40))
 	elif logbook.port<0:
-		var water:=MeshInstance3D.new()
-		var plane:=PlaneMesh.new()
-		plane.size=Vector2(181,366)
-		water.mesh=plane
-		water.position=Vector3(0,-0.19,-136)
-		water.material_override=Look.plain("water",false)
-		realm.add_child(water)
+		open_sea=OpenSea.new()
+		realm.add_child(open_sea)
 		_sync_coasts()
 		for storm: Dictionary in logbook.data["storms"]:
 			for i in 4:
@@ -154,6 +152,7 @@ func _scene() -> void:
 		var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
 		driver=instantiate(body["art"],at(logbook.boat))
 		driver.scale=Vector3.ONE*float(body["silhouette"])
+		_ride()
 		driver.rotation.y=logbook.yaw
 		marker=null
 		guest=null
@@ -413,8 +412,7 @@ func _physics_process(dt:float) -> void:
 		_camera(minf(dt*7.4,1))
 	elif logbook.port<0:
 		logbook.steer(dt,-axis.x,-axis.y)
-		driver.position=at(logbook.boat)
-		driver.rotation.y=logbook.yaw
+		_ride()
 		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
@@ -424,12 +422,16 @@ func _physics_process(dt:float) -> void:
 			if active!="":
 				var enemy_art: String=logbook.opponent(active).get("art","nearwater_monster" if logbook.seabeast() else "nearwater_enemy")
 				target_model=instantiate(enemy_art,at(logbook.target))
+				foe_draft=0.0 if logbook.surfaced() else -1.9
+			else: open_sea.haunt(logbook.target,0.0)
 			last_battle=active
 			_save()
 		if is_instance_valid(target_model):
-			target_model.position=at(logbook.target)
-			target_model.position.y=-0.28 if not logbook.capture.is_empty() else (0.0 if logbook.surfaced() else -0.75)
-			target_model.rotation.y=logbook.foe_yaw
+			# A beast that can't be hit is out of sight, all but its pale wake.
+			var draft := -0.28 if not logbook.capture.is_empty() else (0.0 if logbook.surfaced() else -1.9)
+			foe_draft=lerpf(foe_draft,draft,minf(dt*7.0,1.0))
+			open_sea.float_on(target_model,logbook.target,logbook.foe_yaw,foe_draft)
+			open_sea.haunt(logbook.target,clampf(-foe_draft-0.5,0.0,1.0))
 		_sync_splash()
 		_sync_job_mark()
 		if not logbook.capture.is_empty(): _capture_card()
@@ -455,9 +457,17 @@ func _sync_splash() -> void:
 	splash_mark.position=at(logbook.aim_spot)
 
 
+## The hull rides the swell. Only the picture moves: the rules keep their own flat position.
+func _ride() -> void:
+	var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
+	open_sea.float_on(driver,logbook.boat,logbook.yaw)
+	open_sea.follow(logbook.boat,logbook.yaw,absf(logbook.speed)/float(body["speed"]),float(body["silhouette"]))
+
+
 func _camera(blend:float) -> void:
 	var pos:=driver.position
 	var ocean: bool=logbook.port<0 and not logbook.boarding and logbook.room<0
+	if ocean: pos.y=0.0
 	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
 	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
 	var look:=pos+dir*2.1+Vector3(0,0.8,0)

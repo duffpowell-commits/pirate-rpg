@@ -15,6 +15,9 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | Storm deck, rails, ribs, mast, cannons, giant wave | your deck and every boarding fight |
 | Frost harbour: three houses, bone gate, quay, boat, barrels, crates, cliffs | Tinwake Cut |
 | Quay, gate, posts, cannons, wave | the pier of the Last Watch |
+| The Oar Tax Cutter, the Limebank Ketch, the Copper Packet and the navy's cutter | at sea |
+| Brine Ravel, the Chalkback Drake, the Hingewake Coil and the Wicker Beacon | the four hunts |
+| Open water with waves, wakes and foam | between the ports (`scripts/salt/open_sea.gd`) |
 | Painted sky and sea | every carved place; the sky also covers the older shores |
 
 The sea bull is carved too. No such creature is in the game, so it stays out until Duff says otherwise.
@@ -24,7 +27,7 @@ People with no model of their own wear finished pieces in other mixes: `looks` i
 The five with faces of their own still wear those two coats, cut to their size. Other navy hands get the
 commodore's coat with a plain face, other townsfolk and rival crews get the captain's coat
 in brown or rust with the hat off. Blue coats stay with the player and bone white stays with the navy.
-The other eleven shores, the hulls at sea and the six rooms are still plain shapes,
+The other eleven shores and the six rooms are still plain shapes,
 painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 
 ## How it fits together
@@ -35,8 +38,8 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser, and LOW graphics). `lo` runs no light or shadow pass.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
-- Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 55 MB for
-  the whole full set, 19 MB for the light one. A test holds the line.
+- Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps
+  the last pieces used open, up to 48 MB of pictures. A test walks the whole set through it.
 - `port_walk` and `deck_walk` in `assets/pirate.json` keep you on the planks, in chapter one and
   when you sail back to Tinwake Cut. Spans, spawns, marks and
   every fight number are what they were, and old saves open.
@@ -44,7 +47,7 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 
 ## Rebuild
 Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
-`salt-five-faces.tgz` and `salt-six-classes.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+`salt-five-faces.tgz`, `salt-six-classes.tgz`, `salt-ships.tgz` and `salt-beasts.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo

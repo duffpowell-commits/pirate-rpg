@@ -7,6 +7,7 @@ const LIGHT := preload("res://shaders/salt/salt_light.gdshader")
 const PLAIN := preload("res://shaders/salt/salt_plain.gdshader")
 static var force := ""                 # tests and pictures can ask for "hi" or "lo"
 static var _plain := {}
+const BUDGET := 48_000_000
 static var _kept := {}                 # finished pieces already opened, so walking on deck doesn't unpack them again
 static var _kept_tier := ""
 
@@ -23,13 +24,25 @@ static func light() -> bool:
 	return tier() == "lo"
 
 
-## A finished piece from this device's set. The whole set is about 46 MB of pictures, so it stays open.
+## A finished piece from this device's set. The last ones used stay open, up to BUDGET of pictures, and
+## the ones not touched for longest go first. Whatever is on screen holds its own.
 static func piece(file: String) -> Resource:
 	if _kept_tier != tier():
 		_kept.clear()
 		_kept_tier = tier()
-	if not _kept.has(file): _kept[file] = load("res://assets/salt/%s/%s" % [_kept_tier, file])
-	return _kept[file]
+	var got: Resource = _kept.get(file)
+	if got == null: got = load("res://assets/salt/%s/%s" % [_kept_tier, file])
+	_kept.erase(file)                  # back in at the end of the line
+	_kept[file] = got
+	while kept_bytes() > BUDGET: _kept.erase(_kept.keys()[0])
+	return got
+
+
+## Video memory the kept pictures take: one byte a dot, and a third more for the smaller copies.
+static func kept_bytes() -> int:
+	var sum := 0
+	for thing in _kept.values(): if thing is Texture2D: sum += int(thing.get_width() * thing.get_height() * 4.0 / 3.0)
+	return sum
 
 
 static func paint(texture: String, tint := Color.WHITE, more := {}) -> ShaderMaterial:
