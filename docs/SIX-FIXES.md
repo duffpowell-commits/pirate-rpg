@@ -78,8 +78,8 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 
 A reviewer who hadn't seen the earlier notes read all of it at `61e4fbe`. No crash and no dead end, but:
 
-- **Saves could be lost.** On a full disk the game said "saved" and the voyage was gone. A kill at the wrong moment
-  left only a temp file nobody looked for. Writes are now read back, swapped in as one step, and recovered.
+- **Saves could be lost.** On a full disk the game said "saved" and the voyage was gone; Codex fixed that in `48ed26b`.
+  A kill at the wrong moment could leave only a temp file nobody looked for. That file is now found and used.
 - **A damaged save, or one from a newer version, was written over without a word.** The game now stops on a card that
   says so. BACK TO TITLE changes nothing, and starting again moves the old file aside.
 - NEW GAME asks before it ends a voyage. RETURN TO DECK asks before it takes the ship purse ashore.

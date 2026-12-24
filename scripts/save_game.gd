@@ -24,23 +24,18 @@ func write(state: Dictionary) -> bool:
 	if f == null:
 		push_warning("save failed: %s" % FileAccess.get_open_error())
 		return false
-	var words := JSON.stringify(data)
-	_put(f, words)
+	var bytes := JSON.stringify(data).to_utf8_buffer()
+	var stored := f.store_buffer(bytes)
 	f.flush()
-	var wrote := f.get_error() == OK
+	var error := f.get_error()
 	f.close()
 	var abs_tmp := ProjectSettings.globalize_path(tmp)
-	# A full disk can take the words and keep none of them, so look before trusting it.
-	if not wrote or FileAccess.get_file_as_string(tmp) != words:
-		push_warning("save failed: the disk didn't keep it")
+	var abs_path := ProjectSettings.globalize_path(path)
+	# Buffered writes can report OK even when flush leaves a short file.
+	if not stored or error != OK or FileAccess.get_file_as_bytes(tmp) != bytes:
 		DirAccess.remove_absolute(abs_tmp)
 		return false
-	return DirAccess.rename_absolute(abs_tmp, ProjectSettings.globalize_path(path)) == OK
-
-
-## On its own so a test can play a disk that runs out.
-func _put(f: FileAccess, words: String) -> void:
-	f.store_string(words)
+	return DirAccess.rename_absolute(abs_tmp, abs_path) == OK
 
 
 ## The saved state, or {} if there's none (or it's unreadable). If the real file is gone or damaged, a

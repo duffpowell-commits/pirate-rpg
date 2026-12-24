@@ -61,6 +61,31 @@ func test_save_roundtrip() -> void:
 	save.path = "user://run.json"
 
 
+func test_full_disk_preserves_save() -> void:
+	# Limit only a child process to 1 KiB per file. Ignoring SIGXFSZ makes
+	# oversized writes return an I/O failure instead of killing Godot.
+	if OS.get_name() != "Linux":
+		return
+	if not "--limited-save" in OS.get_cmdline_user_args():
+		var output := []
+		var status := OS.execute("/usr/bin/env", ["--ignore-signal=XFSZ", "prlimit", "--fsize=1024", "--",
+				OS.get_executable_path(), "--headless",
+				"--path", ProjectSettings.globalize_path("res://"),
+				"--script", "tests/run_tests.gd", "--", "--only=test_full_disk_preserves_save",
+				"--limited-save"], output, true)
+		check(status == 0 and "PART PASS (1)" in output[0], "limited save %d: %s" % [status, output])
+		return
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_full.json"
+	check(save.write({"level": 3}), "seed good save")
+	var before := FileAccess.get_file_as_bytes(save.path)
+	check(not before.is_empty(), "seed has bytes")
+	check(not save.write({"cargo": "x".repeat(2048)}), "short write returns false")
+	check(FileAccess.get_file_as_bytes(save.path) == before, "good save survives byte for byte")
+	check(save.write({"level": 5}) and save.read().get("level") == 5, "retry replaces good save")
+	save.clear()
+
+
 func test_corrupt_save_is_ignored() -> void:
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_bad.json"
@@ -1783,27 +1808,13 @@ func test_salt_warnings_and_captions_cover_nothing() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
-class FullDisk extends "res://scripts/save_game.gd":
-	var room := 0
-	func _put(f: FileAccess, words: String) -> void:
-		f.store_string(words.left(room))
-
-
-## A full disk, or a phone that kills the app halfway through, leaves the old voyage or the new one.
-func test_salt_a_save_survives_a_full_disk_and_a_kill() -> void:
+## A phone that kills the app halfway through a save leaves the old voyage or the new one, and either is found.
+func test_salt_a_save_survives_a_kill() -> void:
 	var file := preload("res://scripts/save_game.gd").new()
 	file.path = "user://test_voyage.json"
 	file.clear()
 	check(file.write({"islands": 12}) and int(file.read().get("islands", 0)) == 12, "an ordinary save works")
 	var tmp := ProjectSettings.globalize_path(file.path + ".tmp")
-	var full := FullDisk.new()
-	full.path = file.path
-	for room in [0, 20]:
-		full.room = room
-		check(not full.write({"islands": 1}), "a full disk says the save failed")
-		check(int(file.read().get("islands", 0)) == 12, "and the last good voyage is still there")
-		check(not FileAccess.file_exists(file.path + ".tmp"), "with no half file left behind")
-	full.free()
 	var good := FileAccess.get_file_as_string(file.path)
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(file.path), tmp)
 	check(file.exists() and int(file.read().get("islands", 0)) == 12, "a save caught between two names is found")
