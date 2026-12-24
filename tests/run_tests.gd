@@ -355,6 +355,42 @@ func wears(who: Node3D, asset: String) -> bool:
 	return own and who.get("_gear") == asset
 
 
+## Every shore past Tinwake Cut is laid out from finished pieces, in both sets, with room to stand at every mark.
+func test_salt_every_shore_is_carved() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Isle = load("res://scripts/salt/isle.gd")
+	var sea := Waters.new()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for port in range(1, 12):
+			var shore: Dictionary = sea.port_data(port)
+			var stage: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			root.add_child(stage)
+			var asked: int = Isle.plan()["shore"].size() + Isle.plan()["isles"][stage.style]["pieces"].size()
+			check(stage.get_child_count() == asked, "%s %s has all %d pieces, not %d" % [set_name, shore["name"], asked, stage.get_child_count()])
+			var marks := [Vector2(0, 4.9), Vector2(0, -0.85)]
+			for spot in shore["spots"]: marks.append(Waters.point(spot))
+			if shore.has("dig"): marks.append(Waters.point(shore["dig"]["at"]))
+			if port == 3: marks.append(Waters.point(sea.data["treasure"]["at"]))
+			var card: Dictionary = {}
+			for piece: MeshInstance3D in stage.get_children():
+				check(piece.material_override is ShaderMaterial, "%s %s is painted" % [shore["name"], piece.name])
+				if piece.get_meta("backdrop"): continue
+				var round := {}                # which ways out of a mark this piece stands in: all of them means you'd be inside it
+				for surface in piece.mesh.get_surface_count():
+					for v: Vector3 in piece.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						var at := piece.transform * v
+						if at.y < 0.35 or at.y > 1.7: continue
+						for mark: Vector2 in marks:
+							var off := Vector2(at.x, at.z) - mark
+							if off.length() < 0.5: card[str(piece.name)] = mark
+							if off.length() < 3.0: round.get_or_add(mark, {})[int(floor((off.angle() + PI) / TAU * 7.999))] = true
+				for mark in round: if round[mark].size() == 8: card[str(piece.name)] = mark
+			check(card.is_empty(), "%s %s leaves room at its marks: %s" % [set_name, shore["name"], card])
+			stage.free()
+	Look.force = ""
+
+
 ## Every ship that sails has its carved hull, in both sets, about the size of the plain one it replaced.
 func test_salt_ships_are_carved() -> void:
 	var Look = load("res://scripts/salt/look.gd")

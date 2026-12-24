@@ -130,9 +130,8 @@ func _scene() -> void:
 	board_enemy=null
 	bout=null
 	last_battle=""
-	# Carved places bring their own sea; the older shores still sit in a flat one.
-	var carved:bool=logbook.boarding or logbook.port==0
-	realm.add_child(Weather.new("storm" if logbook.boarding else "dawn",carved and logbook.room<0))
+	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
+	realm.add_child(Weather.new("storm" if logbook.boarding else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0))
 	if logbook.boarding:
 		_board_intro()
 	elif logbook.room>=0:

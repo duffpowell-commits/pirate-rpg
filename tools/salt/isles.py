@@ -11,6 +11,9 @@ class Out:
         f=k.M['F'] if ids is None else k.M['F'][np.isin(k.fc,ids)]; us,inv=np.unique(f,return_inverse=True); f=inv.reshape(-1,3); R=ry(turn); V=(k.M['V'][us]-A(about))@R.T; N=k.N[us]@R.T; T=np.concatenate([k.T[us][:,:3]@R.T,k.T[us][:,3:]],1); G=s.G
         at=dict(POSITION=G.acc(V.astype('<f4'),5126,'VEC3',34962,True),NORMAL=G.acc(N.astype('<f4'),5126,'VEC3',34962),TANGENT=G.acc(T.astype('<f4'),5126,'VEC4',34962),TEXCOORD_0=G.acc(k.M['U'][us].astype('<f4'),5126,'VEC2',34962))
         G.j['meshes'].append(dict(name=name,primitives=[dict(attributes=at,indices=G.acc(f[:,::-1].astype('<u4').reshape(-1),5125,'SCALAR',34963))])); G.j['nodes'].append(dict(name=name,mesh=len(G.j['meshes'])-1)); G.j['scenes'][0]['nodes'].append(len(G.j['nodes'])-1); s.t[name]=len(f)
+    def mirror(s,name,k,about):
+        """the same sheet turned over, light and all, so two laid side by side run on into each other"""
+        M=k.M; V,N,T=M['V'].copy(),k.N.copy(),k.T.copy(); F=M['F'].copy(); M['V'][:,0]=2*about[0]-V[:,0]; k.N[:,0]*=-1; k.T[:,0]*=-1; k.T[:,3]*=-1; M['F'][:]=F[:,::-1]; s.add(name,k,None,about); M['V'][:]=V; M['F'][:]=F; k.N[:]=N; k.T[:]=T
     def save(s,p): del s.G.j['skins']; s.G.save(p); print(os.path.basename(p),sum(s.t.values()),s.t)
 def bits(t):
     """what the harbour already has, taken apart"""
@@ -27,7 +30,7 @@ if __name__=='__main__':
     t=sys.argv[1]; out=os.path.join(os.environ.get('SALT_OUT','/tmp/salt'),t); os.makedirs(out,exist_ok=True); B=bits(t); K={}
     for kit in list(NEW)+['ground']:
         M=Kit.__new__(Kit); from bins import load,comps; M.name=kit; M.M=load(f'{t}_p11_{kit}'); M.N,M.T=tang.tangents(M.M); K[kit]=M; F=M.M['F']; cell=np.rint(M.M['V'][F].mean(1)[:,0]/STEP).astype(int)
-        if kit=='ground': M.fc=np.zeros(len(F),int); B.add('ground__ground',M,None,(-1.7,0,-2.6)); continue
+        if kit=='ground': M.fc=np.zeros(len(F),int); B.add('ground__ground',M,None,(-1.7,0,-2.6)); B.mirror('groundm__ground',M,(-1.7,0,-2.6)); continue
         E=Out(); M.fc=cell
         for i,n in enumerate(NEW[kit].split()): E.add(f'{n}__{kit}',M,[i],(STEP*i,0,0))
         E.save(f'{out}/{kit}.glb')

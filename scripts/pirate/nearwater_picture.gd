@@ -1,6 +1,7 @@
 extends Node3D
 const Art = preload("res://scripts/pirate_assets.gd")
 const Look = preload("res://scripts/salt/look.gd")
+const Isle = preload("res://scripts/salt/isle.gd")
 @export var style := "ship"
 @export var furnished := false
 @export var room_index := 0
@@ -12,9 +13,7 @@ func _ready() -> void:
 		"wake": carved("ravel","beast")
 		"drake","lantern","coil": carved(style,"beast")
 		"room": room()
-		"knucklemere": knucklemere()
-		"caulk": caulk()
-		"pennies": pennies()
+		"knucklemere","caulk","pennies": Isle.lay(self,style)
 
 
 ## The finished hulls and beasts (docs/ART_SALT.md), one piece each. "cutter" is the navy's; yours is "ship".
@@ -30,10 +29,9 @@ func carved(id: String, kind: String) -> void:
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-## Seen from the water a shore leaves its own flat sea behind; the open one runs right up to it.
+## Seen from the water a shore is only what stands on it, none of the far backdrop.
 func from_sea() -> void:
-	for piece in get_children():
-		if piece is MeshInstance3D and piece.scale.x>40.0: piece.hide()
+	for piece in get_children(): if piece.get_meta("backdrop",false): piece.hide()
 
 
 func room() -> void:
@@ -82,52 +80,6 @@ func room() -> void:
 			if furnished:
 				for i in 6: block(Vector3(0,0.08,-2.91+i*0.48),Vector3(1.50,0.12,0.12),"gold")
 				block(fitting+Vector3(0,0.49,-0.93),Vector3(0.36,0.98,0.42),"rock")
-
-
-func shore(tone: String) -> void:
-	block(Vector3(0,-0.20,-1),Vector3(17,0.39,21),tone)
-	block(Vector3(0,-0.48,0),Vector3(85,0.32,85),"water")
-	for i in range(-3,4):
-		block(Vector3(i*1.3,0.014,6.4),Vector3(1.24,0.10,1.9),"hull")
-
-
-func knucklemere() -> void:
-	shore("lichen")
-	block(Vector3(-4.9,1.65,-4.8),Vector3(3.2,3.3,4.1),"basalt")
-	var canopy := block(Vector3(-4.9,3.53,-4.8),Vector3(3.8,0.31,4.9),"rail")
-	canopy.rotation.z=-0.26
-	oval(Vector3(-2.9,1.05,-5.4),Vector3(0.5,3.5,3.5),"hull")
-	for k in 8:
-		var a:=k*TAU/8.0
-		block(Vector3(-2.61,1.05+sin(a)*1.48,-5.4+cos(a)*1.48),Vector3(0.25,0.22,0.22),"gold")
-	for z in [-7,-3,3]:
-		block(Vector3(5.4,1.0,z),Vector3(2.2,2.0,2.3),"linen")
-	block(Vector3(3.02,0.7,-4),Vector3(0.66,1.4,0.65),"hull")
-	block(Vector3(0.1,2.3,-6.8),Vector3(8.3,0.19,0.22),"rock")
-
-
-func caulk() -> void:
-	shore("terracotta")
-	for x in [-6,6]:
-		for z in [-7,-3,1]:
-			block(Vector3(x,1.5,z),Vector3(0.21,3.0,0.22),"hair")
-		var roof:=block(Vector3(x,2.96,-3.4),Vector3(3.58,0.26,9.0),"rival")
-		roof.rotation.z=signf(x)*0.18
-	oval(Vector3(-4.0,0.42,-3),Vector3(2.6,0.85,3.0),"hull")
-	block(Vector3(2.2,1.08,-5.2),Vector3(2.18,2.16,0.27),"linen")
-	for i in 4:
-		block(Vector3(2.2,0.30+i*0.43,-5.02),Vector3(1.9,0.09,0.07),"gold")
-
-
-func pennies() -> void:
-	shore("basalt")
-	for i in 5:
-		block(Vector3(-3.0,0.10+i*0.07,-2.3-i*0.35),Vector3(2.9,0.19+i*0.1,0.32),"linen")
-	for p in [Vector3(-5.1,0.84,-5.7),Vector3(-3.1,1.17,-4.3),Vector3(4.8,1.45,-5.28)]:
-		oval(p,Vector3(0.75,p.y*2,0.61),"linen")
-		oval(p+Vector3(0,0,-0.31),Vector3(0.41,0.41,0.11),"signal")
-	for i in range(5):
-		block(Vector3(2.0+i*0.59,0.09,-7.0),Vector3(0.31,0.18,0.35),"lichen")
 
 
 func block(at: Vector3, extent: Vector3, tone: String) -> Node3D:

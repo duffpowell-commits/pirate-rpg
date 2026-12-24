@@ -18,7 +18,8 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | The Oar Tax Cutter, the Limebank Ketch, the Copper Packet and the navy's cutter | at sea |
 | Brine Ravel, the Chalkback Drake, the Hingewake Coil and the Wicker Beacon | the four hunts |
 | Open water with waves, wakes and foam | between the ports (`scripts/salt/open_sea.gd`) |
-| Painted sky and sea | every carved place; the sky also covers the older shores |
+| Eleven shores: 26 landmarks, the harbour's houses and goods again, frozen ground and a broken edge | every landing past Tinwake Cut (`assets/isles.json`) |
+| Painted sky and sea | every carved place |
 
 The sea bull is carved too. No such creature is in the game, so it stays out until Duff says otherwise.
 
@@ -27,14 +28,15 @@ People with no model of their own wear finished pieces in other mixes: `looks` i
 The five with faces of their own still wear those two coats, cut to their size. Other navy hands get the
 commodore's coat with a plain face, other townsfolk and rival crews get the captain's coat
 in brown or rust with the hat off. Blue coats stay with the player and bone white stays with the navy.
-The other eleven shores and the six rooms are still plain shapes,
-painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
+The six ship rooms are still plain shapes, painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 
 ## How it fits together
 - `scripts/salt/figure.gd`: a person. Scenes move and turn the node; it picks the clips itself.
 - `scripts/salt/duel.gd`: reads the duel clock and asks for sword work. It never changes a rule. Also
   the fight camera, which swings just far enough that neither fighter hides the other.
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
+- `scripts/salt/isle.gd`: lays out an island from loose pieces. `assets/isles.json` says what stands where, so a new
+  shore is a few lines and no new art. A test keeps every mark clear.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
   leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
   models go simple sooner (`Quality.LOD`).
@@ -49,10 +51,11 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 
 ## Rebuild
 Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
-`salt-five-faces.tgz`, `salt-six-classes.tgz`, `salt-ships.tgz` and `salt-beasts.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+`salt-five-faces.tgz`, `salt-six-classes.tgz`, `salt-ships.tgz`, `salt-beasts.tgz` and `salt-islands.tgz`), about 150 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo
+SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/isles.py hi      # island pieces, then again with lo
 ```
 Copy the `.glb` and `.png` files into `assets/salt/<set>/` and import. Pictures with lit windows must keep
 `process/fix_alpha_border=false`, or the paint under them is lost.

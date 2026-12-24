@@ -31,10 +31,9 @@ static func lay(on: Node3D, id: String) -> void:
 		piece.owner = null
 		piece.name = what
 		piece.material_override = paints[picture]
-		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() or HAZE.has(picture) or picture == "ground" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() or HAZE.has(picture) or picture == "ground" or what == "ridge" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		var size: float = spot[4] if spot.size() > 4 else 1.0
-		var flip := Vector3(-size, size, size) if size < 0.0 else Vector3(size, size, size)
-		piece.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(spot[3] if spot.size() > 3 else 0.0)).scaled_local(flip), Vector3(spot[1], spot[5] if spot.size() > 5 else 0.0, spot[2]))
+		piece.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(spot[3] if spot.size() > 3 else 0.0)).scaled_local(Vector3.ONE * size), Vector3(spot[1], spot[5] if spot.size() > 5 else 0.0, spot[2]))
 		piece.set_meta("backdrop", HAZE.has(picture))
 		on.add_child(piece)
 		if what == isle.get("landmark", "") and not on.has_node("ArrivalLandmark"):
