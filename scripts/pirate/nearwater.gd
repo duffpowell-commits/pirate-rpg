@@ -557,7 +557,7 @@ func _log() -> void:
 	var text: PackedStringArray=[]
 	for i in 4:
 		var p:Dictionary=logbook.port_data(i)
-		text.append("%s  %s" % ["◆" if logbook.visited.has(i) else "○",p["name"]])
+		text.append("%s  %s" % ["◊" if logbook.visited.has(i) else "–",p["name"]])
 	var sheet:=_modal("SHIP LOG","  /  ".join(text))
 	sheet.add_child(label("Chart: %d shores walked  ·  Wanted: %d  ·  Shore caches: %d / 6" % [logbook.visited.size(),logbook.bounty,logbook.shore_digs.size()],21,"#edc589"))
 	sheet.add_child(label("Crew: %s" % ("None aboard" if logbook.crew.is_empty() else ", ".join(logbook.crew)),22))
@@ -958,10 +958,10 @@ func const_chart(lead: Dictionary) -> Control:
 		waking.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		paper.add_child(waking)
 	for mark in logbook.harbours:
-		var bay:=label("◇",19,"#4d4235")
+		var bay:=label("◊",19,"#4d4235")
 		bay.position=_chart_pos(chart_rect,mark)
 		paper.add_child(bay)
-	var ship:=label("●",18,"#203d47")
+	var ship:=label("•",18,"#203d47")
 	ship.position=_chart_pos(chart_rect,logbook.boat)
 	paper.add_child(ship)
 	var secret:=label("×",25,"#a73929")

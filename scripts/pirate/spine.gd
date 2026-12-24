@@ -248,14 +248,14 @@ func _creator() -> void:
 		col.add_theme_constant_override("separation",6)
 	past.add_child(_wrap("Origin",24,"#edc589"))
 	for i in voyage.data["origins"].size():
-		var pick := UI.button(("%s" % ("◆  " if i == origin else ""))+str(voyage.data["origins"][i]["name"]),func(): origin = i; _creator(),49)
+		var pick := UI.button(("%s" % ("◊  " if i == origin else ""))+str(voyage.data["origins"][i]["name"]),func(): origin = i; _creator(),49)
 		past.add_child(pick)
 	var opener := _wrap(str(voyage.data["origins"][origin]["opening"]),20)
 	opener.custom_minimum_size.x = 310
 	past.add_child(opener)
 	career.add_child(_wrap("Class",24,"#edc589"))
 	for i in voyage.data["classes"].size():
-		career.add_child(UI.button(("%s" % ("◆  " if i == role else ""))+str(voyage.data["classes"][i]),func(): role=i; _creator(),48))
+		career.add_child(UI.button(("%s" % ("◊  " if i == role else ""))+str(voyage.data["classes"][i]),func(): role=i; _creator(),48))
 	var left := Rules.ALLOCATION - _allocated()
 	points.add_child(_wrap("Stats · %d left" % left,24,"#edc589"))
 	for i in Rules.ORIGIN_STATS:
@@ -273,10 +273,15 @@ func _creator() -> void:
 		stat.add_child(plus)
 		points.add_child(stat)
 	var leave := UI.button("BACK TO TITLE",_leave,49)
-	past.add_child(leave)
 	var launch := UI.button("SIGN AND WALK",_launch,56)
 	launch.disabled = left != 0
-	points.add_child(launch)
+	# Both stay on screen under the choices, however big the text.
+	var ways := HBoxContainer.new()
+	ways.add_theme_constant_override("separation",24)
+	pane.foot.add_child(ways)
+	for way in [leave,launch]:
+		way.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ways.add_child(way)
 
 
 func _allocated() -> int:
@@ -552,7 +557,7 @@ func _dice() -> void:
 	options.add_child(_wrap("REACH THE CLERK",32,"#edc589"))
 	options.add_child(_wrap(str(voyage.data["guest"]["line"]),22))
 	var guest_name: String = voyage.data["guest"]["name"]
-	options.add_child(UI.button(("◆  Bring " if voyage.guest else "○  Bring ") + guest_name,func():
+	options.add_child(UI.button(("◊  Bring " if voyage.guest else "–  Bring ") + guest_name,func():
 		voyage.pick_check(voyage.check_kind,not voyage.guest)
 		_save()
 		_dice(),51))
@@ -584,7 +589,7 @@ func _show_dice() -> void:
 		_save()
 		_close_panel()
 		var resolved := _dialog("DiceResult",Vector2(625,370))
-		var face := _wrap("▧     ▧",61,"#edc589")
+		var face := _wrap("?     ?",61,"#edc589")
 		resolved.add_child(face)
 		var note := _wrap("Rolling…",23)
 		resolved.add_child(note)
@@ -606,13 +611,13 @@ func _chart() -> void:
 	if _held(): return
 	var chart := _dialog("Chart",Vector2(1000,620))
 	chart.add_child(_wrap("%s  ·  SEA CHART" % _line("sea"),34,"#edc589"))
-	chart.add_child(_wrap("◆ Landed   ○ Uncharted in this milestone",20))
+	chart.add_child(_wrap("◊ Landed   – Uncharted in this milestone",20))
 	var map := Control.new()
 	map.custom_minimum_size = Vector2(930,385)
 	chart.add_child(map)
 	for entry in voyage.data["islands"]:
 		var idx: int = int(entry[1])
-		var body_label := "%s  %s" % ["◆" if entry[0] == _line("place_port") else "○",entry[0]]
+		var body_label := "%s  %s" % ["◊" if entry[0] == _line("place_port") else "–",entry[0]]
 		var nameplate := _wrap(body_label,18,["#eed39b","#a3d4cd","#e0a0a1"][idx])
 		map.add_child(nameplate)
 		nameplate.position = Vector2(float(entry[2])*790-45,float(entry[3])*360-35)

@@ -1783,6 +1783,47 @@ func test_salt_warnings_and_captions_cover_nothing() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
+## A browser has only the font inside the game, so a mark that font can't draw shows as an empty box.
+func test_salt_every_mark_can_be_drawn_in_a_browser() -> void:
+	var face := ThemeDB.fallback_font
+	check(not face.has_char("◆".unicode_at(0)), "the check can tell a missing mark")
+	var read := 0
+	for folder in ["res://scripts/pirate", "res://scripts", "res://assets"]:
+		for name in DirAccess.get_files_at(folder):
+			if name.get_extension() not in ["gd", "json"]: continue
+			read += 1
+			for line in FileAccess.get_file_as_string(folder.path_join(name)).split("\n"):
+				if line.strip_edges().begins_with("#"): continue
+				for i in line.length():
+					var mark := line.unicode_at(i)
+					check(mark < 127 or face.has_char(mark), "%s uses %s, which a browser can't draw" % [name, line[i]])
+	check(read > 10, "read the scripts and the words: %d" % read)
+
+
+## SIGN AND WALK starts the game, so it stays whole and on screen however big the text is.
+func test_salt_the_first_screen_can_always_be_signed() -> void:
+	var settings: Node = root.get_node("Settings")
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+			root.set_meta("pirate_fresh_creator", true)
+			var play = await in_window("res://scenes/pirate/spine.tscn", canvas)
+			for prefix in ["SIGN AND WALK", "BACK TO TITLE"]:
+				var where := "%s, %s text, %s" % [prefix, settings.TEXT_NAMES[size], canvas]
+				var b := shown_button(play, prefix)
+				check(b != null, "there: " + where)
+				if b == null: continue
+				var box := b.get_global_rect()
+				check(root.get_visible_rect().encloses(box) and box.size.y >= 48, "on screen: %s %s" % [where, box])
+				var above: Node = b.get_parent()
+				while above != play:
+					if above is ScrollContainer: check(above.get_global_rect().encloses(box), "not cut off by the card: " + where)
+					above = above.get_parent()
+			await leave_window(play)
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+	keep(VOYAGE_SAVE, {})
+
+
 ## A warning lasts well under a second, so a blade or a gun answers when the thumb lands, not when it
 ## lifts. The left thumb is steering the whole time, as it is on a phone.
 func test_salt_fight_buttons_answer_the_thumb_landing() -> void:

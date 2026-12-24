@@ -26,7 +26,7 @@ below lives in `assets/pirate.json`; the text is draft until the writing lane se
    cuts: Rook is parried, Stave is dodged, bounty captains and the Commodore mix both. Tricks open them
    too. At sea every foe sails, closes or hangs back; guns reach 22 m both ways; the volley lands where
    you were heading, so turn or brake. A ship at rest loses two planks instead of one.
-6. **Tests.** 19 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 36 ways, the review's
+6. **Tests.** 21 new rule tests. `python3 tools/pirate_mutants.py` breaks the game 36 ways, the review's
    six first, and each break must turn its own named test red. `run_tests.gd -- --only=test_name` runs one.
 
 ## Choices Claude made that Duff may want to change
@@ -67,3 +67,9 @@ Codex found three gaps (PR #4, comment 8004970622), all real:
 - The deck's CHART still says "Uncharted in this milestone". Mate fates share two templates.
 - **Length:** the story is still about 15 to 20 minutes, or 30 to 45 with everything (an estimate, not a
   playtest), against a 20-hour target. These fixes change how it plays, not how much there is.
+
+## After Vig's play of fe4f995 (passed, Dec 23)
+
+- The marks beside a chosen origin and class drew as empty boxes in a browser. Every mark in the game is now one
+  its own font can draw, and a test reads all the scripts and words for any that isn't.
+- At HUGE text SIGN AND WALK was cut off by the card. It and BACK TO TITLE now stay under the choices.
