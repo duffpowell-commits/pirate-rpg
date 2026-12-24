@@ -35,7 +35,9 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - `scripts/salt/duel.gd`: reads the duel clock and asks for sword work. It never changes a rule. Also
   the fight camera, which swings just far enough that neither fighter hides the other.
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
-- Two sets: `assets/salt/hi` (Android) and `lo` (browser, and LOW graphics). `lo` runs no light or shadow pass.
+- Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
+  leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
+  models go simple sooner (`Quality.LOD`).
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps
