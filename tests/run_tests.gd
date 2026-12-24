@@ -272,12 +272,25 @@ func test_salt_carved_people_are_whole() -> void:
 			for piece: MeshInstance3D in worn.values():
 				if str(piece.name).ends_with("_face") and piece.visible: faces += 1
 			check(faces == 1, "%s %s shows one face, not %d" % [set_name, id, faces])
-			for hidden in looks[id].get("hide", []): check(not worn.has(hidden), "%s %s left off %s" % [set_name, id, hidden])
+			var lent := []
+			for other in looks[id].get("borrow", {}): lent.append_array(looks[id]["borrow"][other])
+			for hidden in looks[id].get("hide", []):
+				for piece in worn: check(lent.has(piece) or not (piece == hidden or hidden in piece.split("_")), "%s %s left off %s" % [set_name, id, hidden])
 			who.free()
 	Look.force = ""
 	for named in ["watcher", "breaker", "high_seal", "hunter"]:
 		check(looks.has(load("res://scripts/salt/duel.gd").look_of(named)), "%s has a look" % named)
 	check(load("res://scripts/salt/duel.gd").look_of("high_seal") == "commodore", "Slate is the commodore")
+	# The five with faces of their own wear them wherever they turn up, and nobody else borrows one.
+	var Duel = load("res://scripts/salt/duel.gd")
+	var faces_of := {"Iven Chalk": "iven", "Sada Lean": "sada", "Tern Low": "tern", "Berrit Rook": "berrit", "Pell Stave": "pell"}
+	for named in faces_of:
+		var own: String = faces_of[named]
+		check(Duel.look_for(named) == own, "%s has their own face" % named)
+		check(looks[own]["borrow"].get(own, []) == ["head_face"], "%s wears the head carved for them" % named)
+	check(Duel.look_of("watcher") == Duel.look_for("Berrit Rook"), "Berrit is the same person in a duel and at the mark")
+	check(Duel.look_of("breaker") == Duel.look_for("Pell Stave"), "Pell is the same person in a duel and at the mark")
+	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
 
 
 ## The arms follow the fight's clock and never touch it.

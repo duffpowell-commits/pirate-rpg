@@ -84,7 +84,8 @@ func set_look(id: String) -> void:
 	add_child(body)
 	sk = body.find_children("*", "Skeleton3D", true, false)[0]
 	var tall: float = spec.get("height", 1.0)
-	body.scale = Vector3.ONE * tall
+	var broad: float = spec.get("width", 1.0) * tall
+	body.scale = Vector3(broad, tall, broad)
 	face = str(spec.get("face", "smirk"))
 	_dress(str(spec.get("kit", "captain")), body, spec)
 	# Anything borrowed from the other kit: same bones, so its skin fits this skeleton too.
@@ -114,8 +115,8 @@ func _kit(id: String) -> Node3D:
 func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
 	var hide: Array = spec.get("hide", [])
 	for piece: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var id := str(piece.name)
-		if hide.has(id) or hide.has(id.get_slice("_", 1)):
+		var id := str(piece.name)          # "smirk_hat" goes by its whole name, or all smirks, or all hats
+		if hide.has(id) or hide.has(id.get_slice("_", 0)) or hide.has(id.get_slice("_", 1)):
 			piece.get_parent().remove_child(piece)
 			piece.queue_free()
 		else:

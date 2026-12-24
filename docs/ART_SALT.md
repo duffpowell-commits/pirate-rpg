@@ -9,6 +9,8 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 |---|---|
 | The captain (Navigator kit, cutlass, horn, three faces) | the player, everywhere |
 | Commodore Ness Slate (cane, cup, sneer and laugh) | the last fight |
+| Iven Chalk, Sada Lean and Tern Low, each with a face of their own | wherever they stand |
+| Berrit Rook and Pell Stave, each with a face of their own | the quay duel and every fight with them |
 | Storm deck, rails, ribs, mast, cannons, giant wave | your deck and every boarding fight |
 | Frost harbour: three houses, bone gate, quay, boat, barrels, crates, cliffs | Tinwake Cut |
 | Quay, gate, posts, cannons, wave | the pier of the Last Watch |
@@ -18,7 +20,8 @@ The sea bull is carved too. No such creature is in the game, so it stays out unt
 
 ## Stand-ins, on purpose
 People with no model of their own wear finished pieces in other mixes: `looks` in `assets/pirate.json`.
-Navy hands get the commodore's coat with a plain face, townsfolk and rival crews get the captain's coat
+The five with faces of their own still wear those two coats, cut to their size. Other navy hands get the
+commodore's coat with a plain face, other townsfolk and rival crews get the captain's coat
 in brown or rust with the hat off. Blue coats stay with the player and bone white stays with the navy.
 Six class weapons, the other eleven shores, the hulls at sea and the six rooms are still plain shapes,
 painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
@@ -35,8 +38,8 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
   every fight number are what they were, and old saves open.
 
 ## Rebuild
-Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz`), about
-110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
+`salt-five-faces.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo

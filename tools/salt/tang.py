@@ -21,8 +21,9 @@ def raster(M,res):
         a=((t[1,1]-t[2,1])*(X-t[2,0])+(t[2,0]-t[1,0])*(Y-t[2,1]))/d; b=((t[2,1]-t[0,1])*(X-t[2,0])+(t[0,0]-t[2,0])*(Y-t[2,1]))/d; c=1-a-b; q=np.stack([a,b,c],-1); m=np.minimum(np.minimum(a,b),c); e=1.2/max(np.sqrt(abs(d)),1.); inn=m>=-1e-4
         T=tid[y0:y1+1,x0:x1+1]; ok=inn|((m>-max(e,.02)*2)&(T<0)); T[ok]=k; bc[y0:y1+1,x0:x1+1][ok]=np.clip(q,0,1)[ok]
     return tid,bc/np.maximum(bc.sum(-1,keepdims=True),1e-6)
-def nao(M,name,res):
+def nao(M,name,res,calm=False):
     N,T=M['N2'],M['T']; im=Image.open(O+name+'_nrm.png'); a=np.asarray(im.convert('RGB').resize((res,res),Image.BOX)).astype('f4')/255*2-1; ao=np.asarray(Image.open(O+name+'_orm.png').convert('RGB').resize((res,res),Image.BOX))[...,0]
     tid,bc=raster(M,res); ok=tid>=0; f=M['F'][tid[ok]]; w=bc[ok]; n=nz((N[f]*w[...,None]).sum(1)); t=nz((T[f][...,:3]*w[...,None]).sum(1)); b=np.cross(n,t)*np.sign((T[f][...,3]*w).sum(1))[:,None]; b=nz(b); o=nz(a[ok])
     out=np.zeros((res,res,3),np.uint8); out[...,0]=out[...,1]=128; out[...,2]=ao; x=(o*t).sum(1); y=(o*b).sum(1); z=(o*n).sum(1); bad=z<.05; x[bad]*=.3; y[bad]*=.3
+    if calm: k=np.clip((z-.25)/.45,0,1); x*=k; y*=k                      # few-triangle faces: a normal that leans too far is a fold, not a wrinkle
     q=np.stack([x,y],1); out[ok,:2]=np.clip(np.round((q*.5+.5)*255),0,255); return Image.fromarray(out)

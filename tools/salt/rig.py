@@ -1,11 +1,12 @@
 """rig the approved captain and commodore, in the pose they were carved in, onto the studio's shared skeleton. numpy + pillow only.
-python3 rig.py hi|lo  -> out/<tier>/captain.glb, commodore.glb"""
+python3 rig.py hi|lo  -> out/<tier>/captain.glb, commodore.glb, and one glb with only a head for each of the named people"""
 import numpy as np, json, struct, sys, io, os
 from PIL import Image
 from bins import load,comps,O
 import tang
 A=lambda v: np.asarray(v,float); u_=lambda v: A(v)/np.linalg.norm(A(v)); sst=lambda a,b,x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 C=A([[1,0,0],[0,0,1],[0,-1,0]])
+PEOPLE=dict(captain=('iven','sada','tern'),commodore=('berrit','pell'))      # heads carved over that kit's shoulders
 def rx(t): c,s=np.cos(t),np.sin(t); return A([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(t): c,s=np.cos(t),np.sin(t); return A([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(t): c,s=np.cos(t),np.sin(t); return A([[c,-s,0],[s,c,0],[0,0,1]])
@@ -169,12 +170,14 @@ def build(who,tier,out):
         off=B[p][2].T@(Pst[n]-Pst[p]); loc=Ru[p].T@off
         if n=='pelvis': loc=Ru[p].T@A([0,W['J']['ank']+sum(W['J']['leg'])+.012,0])
         T[n]=(loc,Ru[p].T@Ru[n])
-    for n in names:
-        t,R=T[n]; G.j['nodes'].append(dict(name=n,translation=[float(x) for x in t],rotation=[float(x) for x in quat(R)],children=[ix[k] for k in names if B[k][0]==n])); 
-        if not G.j['nodes'][-1]['children']: del G.j['nodes'][-1]['children']
-    ibm=np.stack([np.linalg.inv(m4(B[n][2]@Ru[n],B[n][3] if len(B[n])>3 else B[n][1])).T for n in names]).astype('<f4'); G.j['skins'].append(dict(joints=list(range(len(names))),skeleton=0,inverseBindMatrices=G.acc(ibm.reshape(-1,16),5126,'MAT4')))
-    G.j['nodes'].append(dict(name='Armature',children=[0])); G.j['scenes'][0]['nodes'].append(len(names)); 
-    def mesh(nm,M,w,gi):
+    def bones(G):
+        for n in names:
+            t,R=T[n]; G.j['nodes'].append(dict(name=n,translation=[float(x) for x in t],rotation=[float(x) for x in quat(R)],children=[ix[k] for k in names if B[k][0]==n])); 
+            if not G.j['nodes'][-1]['children']: del G.j['nodes'][-1]['children']
+        ibm=np.stack([np.linalg.inv(m4(B[n][2]@Ru[n],B[n][3] if len(B[n])>3 else B[n][1])).T for n in names]).astype('<f4'); G.j['skins'].append(dict(joints=list(range(len(names))),skeleton=0,inverseBindMatrices=G.acc(ibm.reshape(-1,16),5126,'MAT4')))
+        G.j['nodes'].append(dict(name='Armature',children=[0])); G.j['scenes'][0]['nodes'].append(len(names)); 
+    bones(G)
+    def mesh(nm,M,w,gi,G=G):
         N,Tn=tang.tangents(M); M['N2'],M['T']=N,Tn; o=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,o,1); ww=ww/ww.sum(1,keepdims=True); F=M['F']; fg=gi[F[:,0]]
         for k in sorted(set(fg)):          # one node a group, so a hat or a horn can be left off
             f=F[fg==k]; us,inv=np.unique(f,return_inverse=True); f=inv.reshape(-1,3)[:,::-1]
@@ -183,10 +186,15 @@ def build(who,tier,out):
     w=weights(who,M['V'],cmp,B,J); assert (np.abs(w.sum(1)-1)<.02).all(),(w.sum(1).min(),w.sum(1).max()); mesh('body',M,w,A([GRP[who](i) for i in range(cmp.max()+1)],) if 0 else np.array([GRP[who](i) for i in range(cmp.max()+1)])[cmp]); tex(bn,M,out,who+'_body',1024)
     for k,h in W['heads'].items():
         H=load(tier+'_'+h); c,_=comps(H); w,g=headw(who,H,c,B,J); mesh(k,H,w,np.array([g[i] for i in range(c.max()+1)])[c]); tex(tier+'_'+h,H,out,who+'_'+k,512)
+    for k in PEOPLE[who]:              # one mesh each: everything on the head turns with it, the neck and collar bend
+        H=load(f'{tier}_p7_{k}'); c,_=comps(H); V=H['V']; nk=min(range(c.max()+1),key=lambda i: V[c==i][:,1].min()); m=np.where(c==nk)[0]; w=np.zeros((len(V),len(names)),'f4'); w[:,ix['Head']]=1
+        t=sst(-.02,.05,(V[m]-J['head'])@J['ax']); b=sst(-.11,-.01,(V[m]-J['neck'])@J['ax']); w[m]=0; w[m,ix['Head']]=t; w[m,ix['neck_01']]=(1-t)*b; w[m,ix['spine_03']]=(1-t)*(1-b)
+        cut=J['neck'][1]-.030; H['F']=H['F'][~((c[H['F'][:,0]]==nk)&(V[H['F']][...,1].max(1)<cut))]      # the bust it was carved on stays out of the shirt
+        P=GLB(); bones(P); mesh('head',H,w,np.full(len(V),'face'),P); P.save(f'{out}/{k}.glb'); tex(f'{tier}_p7_{k}',H,out,k+'_head',512,tier=='lo'); print(k,tier,'tris',len(H['F']))
     G.save(f'{out}/{who}.glb'); json.dump({n:[list(map(float,T[n][0])),B[n][0]] for n in names},open(f'{out}/{who}.json','w')); print(who,tier,'verts',len(M['V']),'bones',len(names))
-def tex(src,M,out,nm,res):
+def tex(src,M,out,nm,res,calm=False):
     if os.environ.get('NOTEX'): return
-    Image.open(O+src+'_col.png').convert('RGB').resize((res,res),Image.LANCZOS).save(f'{out}/{nm}_col.png'); tang.nao(M,src,512 if src.startswith('lo_') else min(res,1024)).save(f'{out}/{nm}_nao.png')
+    Image.open(O+src+'_col.png').convert('RGB').resize((res,res),Image.LANCZOS).save(f'{out}/{nm}_col.png'); tang.nao(M,src,512 if src.startswith('lo_') else min(res,1024),calm).save(f'{out}/{nm}_nao.png')
 if __name__=='__main__':
     for t in sys.argv[1:]:
         out=os.path.join(os.environ.get('SALT_OUT','/tmp/salt'),t); os.makedirs(out,exist_ok=True)

@@ -32,7 +32,8 @@ plays the exact build. Rule files, workflows, signing and art are untouched. Sea
 still load. After touching duel, sea, crew, ending or layout code, run `python3 tools/pirate_mutants.py`.
 
 ### The locked look (Claude, Dec 24, 2026)
-The finished carved pieces are in: the captain, Commodore Slate, your deck, Tinwake Cut and the last pier. Read
+The finished carved pieces are in: the captain, Commodore Slate, your deck, Tinwake Cut and the last pier, then faces
+for Iven Chalk, Sada Lean, Tern Low, Berrit Rook and Pell Stave. Read
 [the art guide](ART_SALT.md) for where each plays, the stand-ins, and how to rebuild. Rules, odds, story, names and
 saves are untouched. After touching a fight, run `test_salt_sword_work_follows_the_rules`.
 
