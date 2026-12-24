@@ -83,6 +83,10 @@ func test_full_disk_preserves_save() -> void:
 	check(not save.write({"cargo": "x".repeat(2048)}), "short write returns false")
 	check(FileAccess.get_file_as_bytes(save.path) == before, "good save survives byte for byte")
 	check(save.write({"level": 5}) and save.read().get("level") == 5, "retry replaces good save")
+	# A kill left the only good copy under the temp name, and the next save runs out of room.
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(save.path), ProjectSettings.globalize_path(save.path + ".tmp"))
+	check(not save.write({"cargo": "x".repeat(2048)}), "a short write over a recovered save returns false")
+	check(save.read().get("level") == 5, "and the recovered save is still there")
 	save.clear()
 
 
@@ -1832,6 +1836,133 @@ func test_salt_a_save_survives_a_kill() -> void:
 	check(FileAccess.get_file_as_string(file.path + ".kept") == "old" and FileAccess.get_file_as_string(file.path + ".kept.tmp") == "old.tmp", "setting aside keeps both files")
 	for end in [".kept", ".kept.tmp"]: wipe_file(file.path + end)
 	file.free()
+
+
+## The temp file can be the only good copy. It is given the real name before that name is written again.
+func test_salt_a_recovered_save_is_not_spent_on_the_next_one() -> void:
+	var file := preload("res://scripts/save_game.gd").new()
+	file.path = "user://test_recovered.json"
+	file.clear()
+	file.write({"islands": 12})
+	var real := ProjectSettings.globalize_path(file.path)
+	DirAccess.rename_absolute(real, real + ".tmp")
+	# A folder has the real name, so nothing can take it.
+	DirAccess.make_dir_absolute(real)
+	check(not file.write({"islands": 13}), "with no way to protect it, the new save is refused")
+	check(int(file.read().get("islands", 0)) == 12, "and the only good copy is not touched")
+	DirAccess.remove_absolute(real)
+	check(file.write({"islands": 13}) and int(file.read().get("islands", 0)) == 13, "saving goes on once it can")
+	file.clear()
+	file.free()
+
+
+func put_file(path: String, words: String) -> void:
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	out.store_string(words)
+	out.close()
+
+
+## Every file set aside keeps its own name, however often it happens, and a move that fails changes nothing.
+func test_salt_setting_aside_never_loses_a_file() -> void:
+	var file := preload("res://scripts/save_game.gd").new()
+	file.path = "user://test_aside.json"
+	var ends := [".kept", ".kept.tmp", ".kept2", ".kept2.tmp", ".kept3", ".kept3.tmp"]
+	for end in ends: wipe_file(file.path + end)
+	for turn in ["first", "second", "third"]:
+		put_file(file.path, turn)
+		if turn != "second": put_file(file.path + ".tmp", turn + ".tmp")
+		check(file.set_aside(), turn + " time it says it worked")
+		check(not file.exists(), turn + " time the way is clear")
+	var found := ends.map(func(end): return FileAccess.get_file_as_string(file.path + end) if FileAccess.file_exists(file.path + end) else "")
+	check(found == ["first", "first.tmp", "second", "", "third", "third.tmp"], "all of them are still there: %s" % [found])
+	for end in ends: wipe_file(file.path + end)
+	# The longest name a disk takes: there is no room to add ".kept", so the move really fails.
+	var long := "user://" + "x".repeat(253)
+	put_file(file.path, "deck")
+	put_file(long, "sea")
+	var one := file.path
+	file.path = long
+	check(not file.set_aside() and FileAccess.get_file_as_string(long) == "sea", "a move that fails says so and leaves the file")
+	check(not file.keep_aside([one, long]), "one bad move in a set fails the set")
+	check(FileAccess.get_file_as_string(one) == "deck" and not FileAccess.file_exists(one + ".kept"), "and puts the others back")
+	# The card stays put when the move fails.
+	var told: Node = root.get_node("Subs")
+	told.clear()
+	root.set_meta("stuck_save", long)
+	root.set_meta("stuck_scene", "res://scenes/pirate/nearwater.tscn")
+	var card = await in_window("res://scenes/pirate/stuck_save.tscn", Vector2i(1560, 720))
+	await finger(shown_button(card, "START THIS PART AGAIN").get_global_rect().get_center())
+	check(root.get_node("Loader")._path == "" and FileAccess.get_file_as_string(long) == "sea", "starting again stops if the old file can't be moved")
+	check(told.showing().begins_with("That file couldn't be moved"), "and says why: " + told.showing())
+	root.get_node("Loader")._path = ""
+	await leave_window(card)
+	told.clear()
+	for path in [one, long]: wipe_file(path)
+	file.free()
+
+
+func arrive() -> String:
+	for i in 240:
+		await process_frame
+		if root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready() and i > 4: break
+	return "" if current_scene == null else str(current_scene.name)
+
+
+## The real road: CONTINUE on the title, out to sea, back to the deck. A deck save from a newer version is safe on it.
+func test_salt_continue_checks_the_voyage_before_going_to_sea() -> void:
+	var saves := [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	root.size = Vector2i(1560, 720)
+	for place in ["nearwater", "finale"]:
+		for version in [1, 99]:
+			var where := "%s, version %d" % [place, version]
+			for path in saves: wipe_file(path)
+			var state: Dictionary = duel_with("watcher", 0).snapshot()
+			state["pirate"] = version
+			state["active_scene"] = place
+			keep(VOYAGE_SAVE, state)
+			keep(SEA_SAVE, finished_sea().snapshot())
+			keep(WATCH_SAVE, tale.snapshot())
+			var before := saves.map(func(path): return FileAccess.get_file_as_string(path))
+			change_scene_to_file("res://scenes/title.tscn")
+			await arrive()
+			await finger(shown_button(current_scene, "CONTINUE").get_global_rect().get_center())
+			var at := await arrive()
+			if version == 1:
+				check(current_scene.scene_file_path.ends_with(place + ".tscn"), where + ": CONTINUE goes there: " + at)
+				continue
+			if at != "StuckSave": at = await arrive()
+			check(at == "StuckSave", where + ": the player is told: " + at)
+			check(saves.map(func(path): return FileAccess.get_file_as_string(path)) == before, where + ": nothing is written")
+			if at != "StuckSave": continue
+			# A new pirate wipes the sea, so starting the deck again has to keep the whole voyage.
+			current_scene._again()
+			await arrive()
+			current_scene.allocation.assign([1, 1, 1, 0, 0, 0])
+			current_scene._sign()
+			check(not FileAccess.file_exists(SEA_SAVE) and current_scene.voyage.step == "brief", where + ": a new voyage starts clean")
+			check(saves.map(func(path): return FileAccess.get_file_as_string(path + ".kept")) == before, where + ": and the whole old one is kept")
+			for path in saves: wipe_file(path + ".kept")
+	# However the sea was reached, going back to the deck won't write over a voyage it can't read.
+	for carry in [false, true]:
+		var state: Dictionary = duel_with("watcher", 0).snapshot()
+		state["pirate"] = 99
+		for path in saves: wipe_file(path)
+		keep(VOYAGE_SAVE, state)
+		keep(SEA_SAVE, finished_sea().snapshot())
+		var before := FileAccess.get_file_as_string(VOYAGE_SAVE)
+		change_scene_to_file("res://scenes/pirate/nearwater.tscn")
+		await arrive()
+		current_scene._go_deck(carry)
+		var at := await arrive()
+		if at != "StuckSave": at = await arrive()
+		check(FileAccess.get_file_as_string(VOYAGE_SAVE) == before and at == "StuckSave", "back to the deck, carry %s: %s" % [carry, at])
+	unload_current_scene()
+	for i in 2: await process_frame
+	root.size = Vector2i(64, 64)
+	for path in saves: wipe_file(path)
 
 
 ## Damaged, or from a newer version: the game says so, and the old file is never written over.

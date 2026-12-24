@@ -603,7 +603,8 @@ func _go_deck(carry: bool) -> void:
 	var vessel_file:=StateFile.new()
 	vessel_file.path="user://pirate_voyage_v1.json"
 	var before:=vessel_file.read()
-	if not before.is_empty():
+	# A voyage this build can't read is left alone. The deck tells the player.
+	if Voyage.opens(before):
 		var old_total:=int(before.get("nearwater_silver",0))
 		var net:int=logbook.silver-logbook.paid if carry else old_total
 		var award:=maxi(0,net-old_total)

@@ -161,6 +161,8 @@ func _play(resume: bool) -> void:
 		return
 	if resume:
 		var state: Dictionary = Voyage.read_save()
+		# Its other fields only mean something if this build can read it. The deck says so when it can't.
+		if not Voyage.Rules.opens(state): state = {}
 		if state.get("active_scene","spine") == "finale":
 			get_node("/root/Loader").go("res://scenes/pirate/finale.tscn")
 			return

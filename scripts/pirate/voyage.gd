@@ -363,6 +363,11 @@ func snapshot() -> Dictionary:
 	}
 
 
+## Can this build carry on from `raw`? Asked before anything is written over it.
+static func opens(raw: Variant) -> bool:
+	return new().restore(raw)
+
+
 func restore(raw: Variant) -> bool:
 	if not raw is Dictionary or int(raw.get("pirate",0)) != SAVE_VERSION:
 		return false

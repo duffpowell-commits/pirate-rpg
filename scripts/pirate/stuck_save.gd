@@ -7,6 +7,7 @@ const SaveFile = preload("res://scripts/save_game.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const SCENE := "res://scenes/pirate/stuck_save.tscn"
+const WHOLE := ["user://pirate_voyage_v1.json", "user://pirate_nearwater_v1.json", "user://pirate_finale_v1.json"]
 var path := ""
 var again := ""
 
@@ -68,10 +69,11 @@ func _title() -> void:
 
 
 func _again() -> void:
-	var file := SaveFile.new()
-	file.path = path
-	file.set_aside()
-	file.free()
+	# A new pirate wipes the sea and the last watch, so a deck save takes the whole voyage aside with it.
+	var together := WHOLE if path == WHOLE[0] else [path]
+	if not SaveFile.keep_aside(together):
+		get_node("/root/Subs").tell("That file couldn't be moved, so nothing was started. Is this device out of space?")
+		return
 	get_node("/root/Loader").go(again)
 
 

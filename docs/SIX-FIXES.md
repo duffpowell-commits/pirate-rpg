@@ -89,3 +89,12 @@ A reviewer who hadn't seen the earlier notes read all of it at `61e4fbe`. No cra
   guard, and two class moments that did nothing now pay silver.
 - The build video showed the starter template's test character. It now shows a Salt duel and a ship fight.
 - A save that fails now says so on screen, once a minute at most.
+
+Codex then found three gaps in that save work at `33c4f74`, and tracing them turned up a fourth. All closed:
+
+- **CONTINUE checks the deck save before it goes to sea or to the last watch.** A newer version's save used to get past
+  the title, and the way back to the deck wrote over it. The sea also refuses to write over a voyage it can't read.
+- **A save recovered after a kill gets its real name back before the next save,** so a failed save can't cost it.
+- **Setting files aside never replaces earlier ones** (`.kept`, `.kept2`, `.kept3`), and if a file can't be moved the
+  game says so and starts nothing.
+- **Starting the deck again keeps the sea and the last watch too.** They used to be wiped by the next new pirate.

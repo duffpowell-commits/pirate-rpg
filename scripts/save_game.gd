@@ -20,6 +20,9 @@ func write(state: Dictionary) -> bool:
 	data["_version"] = VERSION
 	data["_saved_at"] = Time.get_unix_time_from_system()
 	var tmp := path + ".tmp"
+	# After a kill the temp file can be the only good copy, so it takes the real name before that name is used again.
+	if _parse(path).is_empty() and not _parse(tmp).is_empty():
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK: return false
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_warning("save failed: %s" % FileAccess.get_open_error())
@@ -42,9 +45,15 @@ func write(state: Dictionary) -> bool:
 ## finished temp file beside it is the same voyage, a moment newer.
 func read() -> Dictionary:
 	for file in [path, path + ".tmp"]:
-		var j := JSON.new()
-		if FileAccess.file_exists(file) and j.parse(FileAccess.get_file_as_string(file)) == OK and typeof(j.data) == TYPE_DICTIONARY:
-			return _migrate(j.data)
+		var found := _parse(file)
+		if not found.is_empty(): return _migrate(found)
+	return {}
+
+
+func _parse(file: String) -> Dictionary:
+	var j := JSON.new()
+	if FileAccess.file_exists(file) and j.parse(FileAccess.get_file_as_string(file)) == OK and typeof(j.data) == TYPE_DICTIONARY:
+		return j.data
 	return {}
 
 
@@ -53,10 +62,30 @@ func clear() -> void:
 		if FileAccess.file_exists(file): DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 
-## Move a save this build can't read out of the way instead of writing over it.
-func set_aside() -> void:
-	for end in ["", ".tmp"]:
-		if FileAccess.file_exists(path + end): DirAccess.rename_absolute(ProjectSettings.globalize_path(path + end), ProjectSettings.globalize_path(path + ".kept" + end))
+## Move a save this build can't read out of the way instead of writing over it. False if it couldn't be moved.
+func set_aside() -> bool:
+	return keep_aside([path])
+
+
+## Several saves that belong together, all or none. Each set gets names of its own (.kept, .kept2, .kept3), so
+## doing it twice never replaces what was kept the first time.
+static func keep_aside(paths: Array) -> bool:
+	var end := ".kept"
+	var n := 1
+	while paths.any(func(one): return FileAccess.file_exists(one + end) or FileAccess.file_exists(one + end + ".tmp")):
+		n += 1
+		end = ".kept%d" % n
+	var moved := []
+	for one in paths:
+		for part in ["", ".tmp"]:
+			if not FileAccess.file_exists(one + part): continue
+			var from := ProjectSettings.globalize_path(one + part)
+			var to := ProjectSettings.globalize_path(one + end + part)
+			if DirAccess.rename_absolute(from, to) != OK:
+				for pair in moved: DirAccess.rename_absolute(pair[1], pair[0])
+				return false
+			moved.append([from, to])
+	return true
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.
