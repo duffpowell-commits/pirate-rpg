@@ -61,6 +61,31 @@ func test_save_roundtrip() -> void:
 	save.path = "user://run.json"
 
 
+func test_full_disk_preserves_save() -> void:
+	# Limit only a child process to 1 KiB per file. Ignoring SIGXFSZ makes
+	# oversized writes return an I/O failure instead of killing Godot.
+	if OS.get_name() != "Linux":
+		return
+	if not "--limited-save" in OS.get_cmdline_user_args():
+		var output := []
+		var status := OS.execute("/usr/bin/env", ["--ignore-signal=XFSZ", "prlimit", "--fsize=1024", "--",
+				OS.get_executable_path(), "--headless",
+				"--path", ProjectSettings.globalize_path("res://"),
+				"--script", "tests/run_tests.gd", "--", "--only=test_full_disk_preserves_save",
+				"--limited-save"], output, true)
+		check(status == 0 and "PART PASS (1)" in output[0], "limited save %d: %s" % [status, output])
+		return
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_full.json"
+	check(save.write({"level": 3}), "seed good save")
+	var before := FileAccess.get_file_as_bytes(save.path)
+	check(not before.is_empty(), "seed has bytes")
+	check(not save.write({"cargo": "x".repeat(2048)}), "short write returns false")
+	check(FileAccess.get_file_as_bytes(save.path) == before, "good save survives byte for byte")
+	check(save.write({"level": 5}) and save.read().get("level") == 5, "retry replaces good save")
+	save.clear()
+
+
 func test_corrupt_save_is_ignored() -> void:
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_bad.json"

@@ -24,12 +24,17 @@ func write(state: Dictionary) -> bool:
 	if f == null:
 		push_warning("save failed: %s" % FileAccess.get_open_error())
 		return false
-	f.store_string(JSON.stringify(data))
+	var bytes := JSON.stringify(data).to_utf8_buffer()
+	var stored := f.store_buffer(bytes)
+	f.flush()
+	var error := f.get_error()
 	f.close()
 	var abs_tmp := ProjectSettings.globalize_path(tmp)
 	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(abs_path)
+	# Buffered writes can report OK even when flush leaves a short file.
+	if not stored or error != OK or FileAccess.get_file_as_bytes(tmp) != bytes:
+		DirAccess.remove_absolute(abs_tmp)
+		return false
 	return DirAccess.rename_absolute(abs_tmp, abs_path) == OK
 
 
