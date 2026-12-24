@@ -179,9 +179,11 @@ jobs:
       - name: Check the APK can update itself
         run: |
           AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt
-          $AAPT dump badging build/android/$APK | grep -E "^(package|application-label):"
+          $AAPT dump badging build/android/$APK | grep "^package:"
+          $AAPT dump badging build/android/$APK | grep "^application-label:"
           # The name under the icon is the game's name, read out of the finished app.
           NAME=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot)
+          test -n "$NAME"
           $AAPT dump badging build/android/$APK | grep -qxF "application-label:'$NAME'"
           $AAPT dump permissions build/android/$APK | tee perms.txt
           grep -q "REQUEST_INSTALL_PACKAGES" perms.txt

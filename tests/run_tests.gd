@@ -2075,6 +2075,7 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 			var words := shown_text(play)
 			check(words.contains("Godot Engine") and words.contains(Engine.get_license_text().strip_edges()), where + ": Godot's notice is there whole")
 			check(done_is_in_reach(play, canvas), where + ": the credits can be shut")
+			check(await reads_to_the_end(play), where + ": a thumb gets to the end of the license")
 			var more := shown_button(play, "OTHER LICENSES")
 			check(more != null, where + ": and the way to the rest")
 			if more != null and text_size in [0, 3]:
@@ -2088,45 +2089,98 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 					if not words.contains(str(Engine.get_license_info()[kind]).strip_edges()): missing.append(kind)
 				check(missing.is_empty(), where + ": every part and every license: %s" % [missing])
 				check(done_is_in_reach(play, canvas), where + ": the licenses can be shut")
+				check(await reads_to_the_end(play), where + ": and to the end of the licenses")
 			await leave_window(play)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 
 
-## Settings is longer than a phone. A thumb landing on its buttons has to scroll it, and must not press them.
+## Settings is longer than a phone. A thumb landing on its buttons has to scroll it, and must not press them,
+## or move a slider it passes over, not even for a moment.
 func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 	var settings: Node = root.get_node("Settings")
 	var before: Dictionary = settings.values.duplicate(true)
 	for text_size in [1, 3]:
+		var where := "text size %d" % text_size
 		settings.values["text_size"] = text_size
 		var play = await in_window("res://scenes/title.tscn", Vector2i(1560, 720))
 		shown_button(play, "SETTINGS").pressed.emit()
 		for i in 3: await process_frame
+		var sheet: Node = get_nodes_in_group("sheet")[-1]
 		var kept: Dictionary = settings.values.duplicate(true)
+		var touched := []
+		for button in play.find_children("*", "Button", true, false):
+			button.pressed.connect(func(): touched.append("pressed " + button.text))
+		for slider in sheet.find_children("*", "HSlider", true, false):
+			slider.value_changed.connect(func(to): touched.append("%s to %s" % [slider.name, to]))
+		var note := func(key): touched.append("set " + str(key))
+		settings.changed.connect(note)
 		var scroll: ScrollContainer = shown_button(play, "CREDITS").get_parent().get_parent()
 		var glass := scroll.get_global_rect()
-		# Starting on whichever button is lowest in view, like a thumb does.
-		for turn in 14:
+		for turn in 24:
+			# On whichever button is lowest in view, like a thumb does.
 			var under: Array = shown_buttons(scroll).filter(func(b): return glass.encloses(b.get_global_rect()))
-			var from: Vector2 = under[-1].get_global_rect().get_center() if not under.is_empty() else glass.get_center()
+			if under.is_empty(): break
+			var from: Vector2 = under[-1].get_global_rect().get_center()
+			var far := 0.0
 			await thumb(1, from, true)
 			for step in 10:
-				var slide := InputEventScreenDrag.new()
-				slide.index = 1
-				slide.position = root.get_final_transform() * (from - Vector2(0, 18 * (step + 1)))
-				slide.relative = Vector2(0, -18)
-				Input.parse_input_event(slide)
-				await process_frame
-			await thumb(1, from - Vector2(0, 180), false)
+				far = 18.0 * (step + 1)
+				await slide(from - Vector2(0, far), Vector2(0, -18))
+			await thumb(1, from - Vector2(0, far), false)
 			for i in 6: await process_frame
-			if glass.encloses(shown_button(play, "CREDITS").get_global_rect()): break
-		check(glass.encloses(shown_button(play, "CREDITS").get_global_rect()), "text size %d: swiping gets to CREDITS, at %s of %s" % [text_size, shown_button(play, "CREDITS").get_global_rect(), glass])
-		check(settings.values == kept, "text size %d: and changes nothing on the way" % text_size)
-		if glass.encloses(shown_button(play, "CREDITS").get_global_rect()):
-			await finger(shown_button(play, "CREDITS").get_global_rect().get_center())
-			for i in 3: await process_frame
-			check(shown_button(play, "OTHER LICENSES") != null, "text size %d: a tap still opens it" % text_size)
+			check(touched.is_empty() and settings.values == kept, "%s, swipe %d touches nothing: %s" % [where, turn, touched])
+			check(get_nodes_in_group("sheet")[-1] == sheet, "%s, swipe %d: Settings is still on top" % [where, turn])
+			if not touched.is_empty() or glass.encloses(shown_button(play, "CREDITS").get_global_rect()): break
+		check(glass.encloses(shown_button(play, "CREDITS").get_global_rect()), "%s: swiping gets to CREDITS, at %s of %s" % [where, shown_button(play, "CREDITS").get_global_rect(), glass])
+		# The list moves with the thumb, so a slider only passes under it when the list can't move: pulling down at the top.
+		scroll.scroll_vertical = 0
+		for i in 2: await process_frame
+		var start := shown_button(scroll, "GAME MUSIC").get_global_rect().get_center()
+		var sfx: Rect2 = sheet.find_child("sfx", true, false).get_global_rect()
+		var over := false
+		await thumb(1, start, true)
+		for step in 10:
+			var at := start.lerp(Vector2(start.x + 60, sfx.end.y + 20), (step + 1) / 10.0)
+			await slide(at, (Vector2(start.x + 60, sfx.end.y + 20) - start) / 10.0)
+			over = over or sheet.find_child("sfx", true, false).get_global_rect().has_point(at)
+		await thumb(1, Vector2(start.x + 60, sfx.end.y + 20), false)
+		for i in 6: await process_frame
+		check(over, where + ": a swipe really ran over a slider")
+		check(touched.is_empty() and settings.values == kept, where + ": and the slider stayed put: %s" % [touched])
+		scroll.scroll_vertical = 100000
+		for i in 2: await process_frame
+		check(glass.encloses(shown_button(play, "CREDITS").get_global_rect()), where + ": CREDITS is in view")
+		await finger(shown_button(play, "CREDITS").get_global_rect().get_center())
+		for i in 3: await process_frame
+		check(touched == ["pressed CREDITS"] and shown_button(play, "OTHER LICENSES") != null, where + ": one tap opens it, once: %s" % [touched])
+		settings.changed.disconnect(note)
 		await leave_window(play)
 	settings.values = before
+
+
+func slide(at: Vector2, by: Vector2) -> void:
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = root.get_final_transform() * at
+	drag.relative = by
+	Input.parse_input_event(drag)
+	await process_frame
+
+
+## The last line on the newest sheet can be brought onto the glass.
+func reads_to_the_end(under: Node) -> bool:
+	var sheets := get_nodes_in_group("sheet").filter(func(one): return under.is_ancestor_of(one) and not one.is_queued_for_deletion())
+	var pages: ScrollContainer = sheets[-1].find_children("*", "ScrollContainer", true, false)[0]
+	for turn in 1200:
+		var was := pages.scroll_vertical
+		var from := pages.get_global_rect().get_center() + Vector2(0, 80)
+		await thumb(1, from, true)
+		for step in 2: await slide(from - Vector2(0, 90 * (step + 1)), Vector2(0, -900))
+		await thumb(1, from - Vector2(0, 180), false)
+		for i in 2: await process_frame
+		if pages.scroll_vertical == was: break
+	var last: Control = pages.get_child(0).get_child(-1)
+	return last.get_global_rect().end.y <= pages.get_global_rect().end.y + 1.0 and last.get_global_rect().end.y > pages.get_global_rect().position.y
 
 
 ## The newest sheet's DONE is on the glass, whole.
