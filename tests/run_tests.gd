@@ -278,6 +278,48 @@ func test_salt_carved_people_are_whole() -> void:
 	check(load("res://scripts/salt/duel.gd").look_of("high_seal") == "commodore", "Slate is the commodore")
 
 
+## Each build ships one set of the carved art: the full one on a phone, the light one in a browser. LOW on a
+## phone has only the full set to draw from, so it keeps those pieces and drops to the cheap paint and no shadows.
+func test_salt_low_graphics_draws_from_the_phones_own_set() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var settings: Node = root.get_node("Settings")
+	var before: bool = settings.get_value("low_graphics")
+	var seen := {}
+	for low in [false, true]:
+		settings.set_value("low_graphics", low)
+		check(Look.tier() == "hi", "LOW %s: a phone loads the set it ships with, not %s" % [low, Look.tier()])
+		check(Look.light() == low, "LOW %s: light paint is %s" % [low, Look.light()])
+		var paint: ShaderMaterial = Look.paint("captain_body")
+		check(paint.shader == (Look.LIGHT if low else Look.FULL), "LOW %s: the right shader" % low)
+		check((paint.get_shader_parameter("t_col") as Texture2D).resource_path.begins_with("res://assets/salt/hi/"), "LOW %s: the full set's picture" % low)
+		var air: Node3D = load("res://scripts/salt/weather.gd").new()
+		root.add_child(air)
+		seen[low] = air.sun.shadow_enabled
+		air.free()
+	check(seen[false] and not seen[true], "only LOW drops the sun's shadow")
+	settings.set_value("low_graphics", before)
+	Look.force = "lo"
+	check(Look.light(), "the browser's set is always painted light")
+	Look.force = ""
+
+
+## The export settings leave out the set a build never loads. tools/test_export_sets.py checks the finished builds.
+func test_salt_each_build_leaves_out_the_other_set() -> void:
+	var presets := ConfigFile.new()
+	check(presets.load("res://export_presets.cfg") == OK, "export settings open")
+	var spare := {"Android": "assets/salt/lo/*", "Web": "assets/salt/hi/*"}
+	var found := 0
+	for part in presets.get_sections():
+		var named: String = str(presets.get_value(part, "name", ""))
+		if not spare.has(named): continue
+		found += 1
+		var out := []
+		for rule in str(presets.get_value(part, "exclude_filter", "")).split(","):
+			if rule.strip_edges().begins_with("assets/"): out.append(rule.strip_edges())
+		check(out == [spare[named]], "%s leaves out %s, not %s" % [named, spare[named], out])
+	check(found == 2, "both builds are checked")
+
+
 ## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
 ## cuff runs from inside the sleeve to inside the fist and bends with both. (The commodore's overlap.)
 func test_salt_hands_are_joined_to_sleeves() -> void:
@@ -472,8 +514,10 @@ func test_quality_tiers() -> void:
 		return
 	Q.apply(self, 0)
 	check(st.get_value("low_graphics") == true and st.get_value("tier") == 0 and is_equal_approx(root.scaling_3d_scale, 0.7), "LOW applies")
+	check(root.mesh_lod_threshold > 1.0, "LOW on a phone lets models go simple sooner")
 	Q.apply(self, 2)
 	check(st.get_value("low_graphics") == false and st.get_value("tier") == 2 and is_equal_approx(root.scaling_3d_scale, 1.0), "HIGH applies")
+	check(is_equal_approx(root.mesh_lod_threshold, 1.0), "HIGH draws them as carved")
 	check(Q.NAMES.size() == 3 and Q.SCALE.size() == 3, "three tiers")
 
 

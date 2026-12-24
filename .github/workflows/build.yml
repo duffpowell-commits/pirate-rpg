@@ -102,6 +102,8 @@ jobs:
           test -f build/web/index.html && test -f build/web/index.wasm && test -f build/web/index.pck
           (cd build/web && zip -q -r "../../$WEBZIP" .)
           ls -la build/web "$WEBZIP"
+      - name: The finished build carries only the browser's art
+        run: python3 tools/test_export_sets.py build/web/index.pck lo
       - uses: actions/upload-artifact@v4
         with:
           name: web
@@ -195,6 +197,8 @@ jobs:
         run: |
           command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null; }
           tools/test_export_menu.sh "build/android/$APK"
+      - name: The finished app carries only the phone's art
+        run: python3 tools/test_export_sets.py "build/android/$APK" hi
       - uses: actions/upload-artifact@v4
         with:
           name: apk

@@ -28,7 +28,11 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - `scripts/salt/duel.gd`: reads the duel clock and asks for sword work. It never changes a rule. Also
   the fight camera, which swings just far enough that neither fighter hides the other.
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
-- Two sets: `assets/salt/hi` (Android) and `lo` (browser, and LOW graphics). `lo` runs no light or shadow pass.
+- Two sets, one per build: `assets/salt/hi` ships in the Android app and `lo` in the browser build. The
+  `exclude_filter` lines in `export_presets.cfg` leave the other one out; CI runs `tools/test_export_sets.py` on
+  both finished builds. The browser, and LOW graphics on a phone, run no light or shadow pass.
+- LOW on a phone paints the full set the cheap way and lets models go simple sooner (`Quality.LOD`), but it still
+  holds the full set's pictures. Not yet tried on an older phone.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 46 MB for
@@ -48,7 +52,7 @@ Copy the `.glb` and `.png` files into `assets/salt/<set>/` and import. Pictures 
 `process/fix_alpha_border=false`, or the paint under them is lost.
 
 ## Weight (drawn at 1560x720 on a computer, shadows included)
-| Place | Before | Full | Light |
+| Place | Before | Full | Light (browser) |
 |---|---|---|---|
 | Tinwake Cut | 361k triangles, 376 draws | 229k, 61 | 74k, 44 |
 | Your deck | 361k, 333 | 224k, 65 | 76k, 47 |

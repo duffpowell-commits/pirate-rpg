@@ -1,6 +1,7 @@
 extends RefCounted
-## The locked look, in one place: which set of models this device gets, and the paint they wear.
-## FULL is the Android app, LIGHT is the browser and the LOW graphics setting (docs/ART_SALT.md).
+## The locked look, in one place: which set of models this build has, and the paint they wear.
+## Each build ships one set (export_presets.cfg): "hi" in the Android app, "lo" in the browser.
+## FULL is the Android app's paint, LIGHT is the browser's and the LOW graphics setting's (docs/ART_SALT.md).
 const Art = preload("res://scripts/pirate_assets.gd")
 const FULL := preload("res://shaders/salt/salt.gdshader")
 const LIGHT := preload("res://shaders/salt/salt_light.gdshader")
@@ -13,14 +14,16 @@ static var _kept_tier := ""
 
 static func tier() -> String:
 	if force != "": return force
-	if OS.has_feature("web"): return "lo"
+	return "lo" if OS.has_feature("web") else "hi"
+
+
+## The cheap way to draw: no light or shadow pass. The browser always, and a phone on LOW, which paints the
+## full set this way because the light one isn't in the app.
+static func light() -> bool:
+	if tier() == "lo": return true
 	var tree := Engine.get_main_loop() as SceneTree
 	var s: Node = tree.root.get_node_or_null("Settings") if tree != null else null
-	return "lo" if s != null and bool(s.get_value("low_graphics")) else "hi"
-
-
-static func light() -> bool:
-	return tier() == "lo"
+	return s != null and bool(s.get_value("low_graphics"))
 
 
 ## A finished piece from this device's set. The whole set is about 46 MB of pictures, so it stays open.
@@ -34,8 +37,7 @@ static func piece(file: String) -> Resource:
 
 static func paint(texture: String, tint := Color.WHITE, more := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	var set_name := tier()
-	m.shader = LIGHT if set_name == "lo" else FULL
+	m.shader = LIGHT if light() else FULL
 	for map in ["col", "nao"]:
 		m.set_shader_parameter("t_" + map, piece("%s_%s.png" % [texture, map]))
 	m.set_shader_parameter("tint", tint)
