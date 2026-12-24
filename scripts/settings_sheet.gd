@@ -15,6 +15,7 @@ static func open(parent: Node) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - (335 if parent.name == "Title" else 245), 270, 600))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
 	box.add_child(scroll)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -49,6 +50,8 @@ static func open(parent: Node) -> VBoxContainer:
 	_toggle(col, s, "SHARE ANONYMOUS STATS", "share_stats")
 	col.add_child(UI.button("CONTROLS", func(): open_controls(parent)))
 	col.add_child(UI.button("CREDITS", func(): _open_credits(parent)))
+	for b in col.find_children("*", "Button", true, false):
+		b.mouse_filter = Control.MOUSE_FILTER_PASS   # a thumb that lands on a button can still drag the list
 	if parent.name == "Title":
 		box.add_child(UI.button("REPORT A BUG", func(): BugReport.open(parent)))
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
@@ -56,10 +59,55 @@ static func open(parent: Node) -> VBoxContainer:
 
 
 static func _open_credits(parent: Node) -> void:
-	var box := UI.sheet(parent, 500)
+	var box := UI.sheet(parent, 760)
 	box.add_child(UI.label("CREDITS", 28, UI.ACCENT))
-	box.add_child(UI.label("Published by " + StudioSplash.PUBLISHER))
+	var col := _pages(box, parent)
+	col.add_child(UI.label("Published by " + StudioSplash.PUBLISHER))
+	col.add_child(UI.label("Title ship and animations by Quaternius, CC0", 18, UI.DIM))
+	# The license asks for these words to come with every copy, so they are here whole.
+	col.add_child(UI.label("This game uses Godot Engine, available under the following license:", 18, UI.DIM))
+	col.add_child(_print(Engine.get_license_text()))
+	box.add_child(UI.button("OTHER LICENSES", func(): _open_licenses(parent)))
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
+
+
+## Everything inside the engine that asks to be named, straight from the engine, so an upgrade keeps it right.
+static func _open_licenses(parent: Node) -> void:
+	var box := UI.sheet(parent, 760)
+	box.add_child(UI.label("OTHER LICENSES", 28, UI.ACCENT))
+	var col := _pages(box, parent)
+	col.add_child(UI.label("Godot Engine includes these. Their licenses are written out below the list.", 18, UI.DIM))
+	for one in Engine.get_copyright_info():
+		var lines := PackedStringArray([one["name"]])
+		for part in one["parts"]:
+			for holder in part["copyright"]: lines.append("(c) " + str(holder))
+			lines.append("License: " + str(part["license"]))
+		col.add_child(_print("\n".join(lines)))
+	var texts := Engine.get_license_info()
+	for kind in texts:
+		col.add_child(UI.label(str(kind), 20, UI.ACCENT))
+		col.add_child(_print(texts[kind]))
+	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
+
+
+## The part of a sheet that scrolls, sized so the buttons under it stay on the screen.
+static func _pages(box: VBoxContainer, parent: Node) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - 330, 270, 600))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+	box.add_child(scroll)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", UI.GAP)
+	scroll.add_child(col)
+	return col
+
+
+static func _print(words: String) -> Label:
+	var l := UI.label(words.strip_edges(), 16)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return l
 
 
 static func _reopen(box: VBoxContainer, parent: Node) -> void:
