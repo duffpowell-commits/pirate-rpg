@@ -93,6 +93,14 @@
       "tint": {"coat": "a03a24", "scarf": "4a4a52", "hair": "3a3a40"}, "lift": {"coat": 1.8}}
   },
   "carved_weapons": ["weapon_navigator"],
+  "class_gear": {
+    "weapon_duelist": {"kit": "duelist", "hide": ["hat", "plate", "horn", "ribbon", "tails"], "tint": {"coat": "f0dcf4"}},
+    "weapon_gunner": {"kit": "gunner", "hide": ["hat", "plate", "horn", "ribbon"], "tint": {"coat": "b0aaa4"}},
+    "weapon_tide_witch": {"kit": "tide_witch", "hide": ["hat", "plate", "horn"], "tint": {"coat": "c4f4d8", "scarf": "8fb0a0"}},
+    "weapon_surgeon": {"kit": "surgeon", "hide": ["hat", "plate", "horn", "ribbon"], "tint": {"coat": "f4f6ff"}, "lift": {"coat": 1.25}},
+    "weapon_silver_tongue": {"kit": "silver_tongue", "hide": ["hat", "plate", "horn", "ribbon", "scarf"], "tint": {"coat": "e2d2ee"}, "lift": {"coat": 1.2}},
+    "weapon_rigger": {"kit": "rigger", "hide": ["hat", "plate", "horn", "ribbon", "tails"], "tint": {"coat": "fff4e4"}, "lift": {"coat": 1.1}}
+  },
   "rivals": {"watcher": "berrit", "breaker": "pell", "high_seal": "commodore", "hunter": "rival"},
   "people": {"anyone": "townsfolk", "Iven Chalk": "iven", "Sada Lean": "sada", "Tern Low": "tern", "Berrit Rook": "berrit", "Pell Stave": "pell", "navy": "navy_officer"},
   "textures": {

@@ -8,6 +8,7 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | Piece | Where |
 |---|---|
 | The captain (Navigator kit, cutlass, horn, three faces) | the player, everywhere |
+| The other six classes: a weapon, a hat and an outfit each, over the captain | the player, once a class is picked |
 | Commodore Ness Slate (cane, cup, sneer and laugh) | the last fight |
 | Iven Chalk, Sada Lean and Tern Low, each with a face of their own | wherever they stand |
 | Berrit Rook and Pell Stave, each with a face of their own | the quay duel and every fight with them |
@@ -23,7 +24,7 @@ People with no model of their own wear finished pieces in other mixes: `looks` i
 The five with faces of their own still wear those two coats, cut to their size. Other navy hands get the
 commodore's coat with a plain face, other townsfolk and rival crews get the captain's coat
 in brown or rust with the hat off. Blue coats stay with the player and bone white stays with the navy.
-Six class weapons, the other eleven shores, the hulls at sea and the six rooms are still plain shapes,
+The other eleven shores, the hulls at sea and the six rooms are still plain shapes,
 painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 
 ## How it fits together
@@ -34,15 +35,16 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser, and LOW graphics). `lo` runs no light or shadow pass.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
-- Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 50 MB for
+- Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 55 MB for
   the whole full set, 19 MB for the light one. A test holds the line.
 - `port_walk` and `deck_walk` in `assets/pirate.json` keep you on the planks, in chapter one and
   when you sail back to Tinwake Cut. Spans, spawns, marks and
   every fight number are what they were, and old saves open.
+- `class_gear` in `assets/pirate.json` says what each class puts on and which of the captain's pieces it leaves off.
 
 ## Rebuild
 Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
-`salt-five-faces.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+`salt-five-faces.tgz` and `salt-six-classes.tgz`), about 110 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo

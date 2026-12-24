@@ -291,6 +291,33 @@ func test_salt_carved_people_are_whole() -> void:
 	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
 
 
+## Each class fights in its own outfit with its own weapon, and changing class changes all of it.
+func test_salt_every_class_wears_its_own() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+		root.add_child(who)
+		for kind: Dictionary in book["voyage"]["combat_profiles"] + [book["voyage"]["combat_profiles"][2]]:
+			var asset: String = kind["asset"]
+			who.wield(asset)
+			var worn := []
+			var faces := 0
+			for piece: MeshInstance3D in who.body.find_children("*", "MeshInstance3D", true, false):
+				if not piece.is_visible_in_tree() or piece.is_queued_for_deletion(): continue
+				worn.append(str(piece.name))
+				if str(piece.name).ends_with("_face"): faces += 1
+			check(faces == 1, "%s %s has one face" % [set_name, asset])
+			if asset == "weapon_navigator":
+				check("body_blade" in worn and "smirk_hat" in worn and not "blade_gear" in worn, "%s the navigator is the captain as carved: %s" % [set_name, worn])
+			else:
+				check("blade_gear" in worn and "worn_gear" in worn, "%s %s carries and wears its own" % [set_name, asset])
+				check(not "body_blade" in worn and not "smirk_hat" in worn and not "body_plate" in worn, "%s %s left the captain's hat, plate and cutlass behind: %s" % [set_name, asset, worn])
+		who.free()
+	Look.force = ""
+
+
 ## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
 ## cuff runs from inside the sleeve to inside the fist and bends with both. (The commodore's overlap.)
 func test_salt_hands_are_joined_to_sleeves() -> void:
