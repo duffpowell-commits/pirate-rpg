@@ -106,6 +106,8 @@ def weights(who,V,cmp,B,J):
     one=lambda b: (lambda P: {b:np.ones(len(P))}); two=lambda a,b,w: (lambda P: {a:np.full(len(P),1-w),b:np.full(len(P),w)})
     if who=='captain':
         F={0:torso,1:torso,2:lambda P: torso(P,.5),3:trunk,4:trunk,5:one('pelvis'),6:one('pelvis'),7:two('clavicle_l','upperarm_l',.65),8:two('clavicle_l','upperarm_l',.45),23:one('hand_r'),24:one('hand_l'),25:one('hand_r'),26:one('hand_r'),29:two('spine_03','neck_01',.35),30:two('spine_03','neck_01',.5),31:two('spine_03','neck_01',.7),36:lambda P: leg(P,'R'),37:lambda P: leg(P,'L'),38:lambda P: arm(P,'R'),42:lambda P: arm(P,'L'),46:one('hand_r'),47:one('hand_r'),48:one('hand_r'),49:one('hand_l')}
+        def wrist(P,k): s='_l' if k=='L' else '_r'; w=sst(-.055,.035,(P-J['wr'+k])@u_(J['wr'+k]-J['el'+k])); return {'lowerarm'+s:1-w,'hand'+s:w}
+        F[50]=lambda P: wrist(P,'R'); F[51]=lambda P: wrist(P,'L')
         for i in(39,40,41): F[i]=one('lowerarm_r')
         for i in(43,44,45): F[i]=one('lowerarm_l')
         for i in(9,10): F[i]=lambda P: boot(P,'R')
@@ -142,7 +144,24 @@ def headw(who,HM,hc,B,J):
         m=np.where(hc==i)[0]; _,t=hairco(who,HM,hc,V[m]); W[m]=0
         for k,v in chainw(t,['hair_1','hair_2','hair_3'],'Head',.12).items(): W[m,ix[k]]+=v
     return W,g
-GRP=dict(captain=lambda i: 'coat' if i in(1,27,28,29,38,39,40,42,43,44) else 'scarf' if i in(30,31,32,33,34,35) else 'plate' if i in(7,8) else 'blade' if i in(25,26,46,47,48) else 'horn' if i==49 else 'body',
+def wrists(who,tier,M,cmp,J):
+    """the captain's sleeves were carved a hand's breadth short of the gloves. a glove cuff closes the gap: it starts inside the sleeve and ends inside the fist"""
+    if who!='captain': return cmp
+    col=np.asarray(Image.open(O+f'{tier}_p6_hero_col.png').convert('RGB').resize((1024,1024),Image.BOX)).astype(float); orm=np.asarray(Image.open(O+f'{tier}_p6_hero_orm.png').convert('RGB').resize((1024,1024),Image.BOX)).astype(float)[...,0]; n=10
+    for k,hand in(('R',23),('L',24)):
+        el,wr,gc=J['el'+k],J['wr'+k],WHO[who]['gc'+k]; P=np.stack([el+(wr-el)*.62,el+(wr-el)*.84,el+(wr-el)*.98,wr*.52+gc*.48,gc]); r=[.040,.037,.031,.033,.024]
+        u=M['U'][cmp==hand]; x=(u*[col.shape[1],col.shape[0]]).astype(int).clip(0,col.shape[0]-1); c=col[x[:,1],x[:,0]]; best=np.argmin(np.abs(c-np.median(c,0)).sum(1)+(255-orm[x[:,1],x[:,0]])*.6); V,N=[],[]      # one spot of the glove's own leather
+        for i in range(5):
+            t=u_(P[min(i+1,4)]-P[max(i-1,0)]); a=u_(np.cross(t,[.3,.2,.9])); b=np.cross(t,a)
+            for j in range(n): d=a*np.cos(2*np.pi*j/n)+b*np.sin(2*np.pi*j/n); V.append(P[i]+d*r[i]); N.append(d)
+        F=[]; 
+        for i in range(4):
+            for j in range(n): q,w=i*n+j,i*n+(j+1)%n; F+=[(q,w,q+n),(w,w+n,q+n)]
+        V,N,F=A(V),A(N),np.array(F); f=F[0]; F=F if np.cross(V[f[1]]-V[f[0]],V[f[2]]-V[f[0]])@N[f[0]]*WIND(M)>0 else F[:,::-1]; o=len(M['V']); nv=len(V)
+        M['V']=np.concatenate([M['V'],V.astype('f4')]); M['N']=np.concatenate([M['N'],N.astype('f4')]); M['U']=np.concatenate([M['U'],np.repeat(u[best:best+1],nv,0)]); M['F']=np.concatenate([M['F'],(F+o).astype(M['F'].dtype)]); cmp=np.concatenate([cmp,np.full(nv,cmp.max()+1)])
+    return cmp
+def WIND(M): f=M['F']; V=M['V']; return np.sign(np.median((np.cross(V[f[:,1]]-V[f[:,0]],V[f[:,2]]-V[f[:,0]])*M['N'][f[:,0]]).sum(1)))
+GRP=dict(captain=lambda i: 'tails' if i in(27,28) else 'ribbon' if i in(32,33,34,35) else 'coat' if i in(1,29,38,39,40,42,43,44) else 'scarf' if i in(30,31) else 'plate' if i in(7,8) else 'blade' if i in(25,26,46,47,48) else 'horn' if i==49 else 'body',
          commodore=lambda i: 'medals' if i in(2,3,4,48,49,50,51,52,53) else 'cane' if i in(35,66) else 'cup' if i in(36,37,67) else 'body')
 class GLB:
     def __init__(s): s.b=bytearray(); s.v=[]; s.a=[]; s.j=dict(asset=dict(version='2.0',generator='salt rig.py'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],skins=[],accessors=s.a,bufferViews=s.v,materials=[])
@@ -160,7 +179,7 @@ def m4(R,t): M=np.eye(4); M[:3,:3]=R; M[:3,3]=t; return M
 def quat(R):
     K=np.array([[R[0,0]-R[1,1]-R[2,2],0,0,0],[R[0,1]+R[1,0],R[1,1]-R[0,0]-R[2,2],0,0],[R[0,2]+R[2,0],R[1,2]+R[2,1],R[2,2]-R[0,0]-R[1,1],0],[R[2,1]-R[1,2],R[0,2]-R[2,0],R[1,0]-R[0,1],R[0,0]+R[1,1]+R[2,2]]])/3; w,v=np.linalg.eigh(K,UPLO='L'); q=v[:,-1]; return q/np.linalg.norm(q)
 def build(who,tier,out):
-    W=WHO[who]; bn=tier+'_'+W['body']; M=load(bn); cmp,_=comps(M); h0=list(W['heads'].values())[0]; HM=load(tier+'_'+h0); hc,_=comps(HM); B,J=skeleton(who,M,cmp,HM,hc); names=list(B); ix={k:i for i,k in enumerate(names)}
+    W=WHO[who]; bn=tier+'_'+W['body']; M=load(bn); cmp,_=comps(M); h0=list(W['heads'].values())[0]; HM=load(tier+'_'+h0); hc,_=comps(HM); B,J=skeleton(who,M,cmp,HM,hc); cmp=wrists(who,tier,M,cmp,J); names=list(B); ix={k:i for i,k in enumerate(names)}
     if who=='commodore':       # he fences with the cane, so it sits the other way up in his fist: knob behind, point ahead
         g,c=W['gaR'],W['gcR']; m=np.isin(cmp,(35,66)); a=u_(np.cross(g,[0,0,1.])); R=2*np.outer(a,a)-np.eye(3); q=(M['V'][m]-c)@R.T; al=q@g; q=q-np.outer(np.maximum(al-0,0)*.30,g); M['V'][m]=(q+c+g*-.02).astype('f4'); M['N'][m]=M['N'][m]@R.T
     Ru={n:A(UAL[UI[n]]['b']).reshape(3,3) if n in UI else np.eye(3) for n in names}; G=GLB(); Pst={n:B[n][1] for n in names}; T={}

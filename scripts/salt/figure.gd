@@ -20,6 +20,7 @@ const MOVES := {
 const WALK_SPEED := 1.45               # ground each clip covers in a second at its own pace
 const RUN_SPEED := 3.7
 const ELBOW_ROOM := 1.55
+const CUT_FROM := {"tails": "coat", "ribbon": "scarf"}      # same cloth, but a look can leave them off
 
 @export var look := "captain"
 var blade: Node3D                      # the old pieces moved a box here; the clips do it now
@@ -126,6 +127,7 @@ func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
 func _wear(kit: String, piece: MeshInstance3D, spec: Dictionary) -> void:
 	var part := str(piece.name).get_slice("_", 0)
 	var group := str(piece.name).get_slice("_", 1)
+	group = CUT_FROM.get(group, group)
 	var tint: String = str(spec.get("tint", {}).get(group, "ffffff"))
 	var glare: float = spec.get("lift", {}).get(group, 1.0)
 	var c := Color.html(tint)
