@@ -2078,7 +2078,7 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 			check(await reads_to_the_end(play), where + ": a thumb gets to the end of the license")
 			var more := shown_button(play, "OTHER LICENSES")
 			check(more != null, where + ": and the way to the rest")
-			if more != null and text_size in [0, 3]:
+			if more != null:
 				more.pressed.emit()
 				for i in 3: await process_frame
 				words = shown_text(play)
@@ -2089,7 +2089,8 @@ func test_salt_the_licenses_come_with_the_game() -> void:
 					if not words.contains(str(Engine.get_license_info()[kind]).strip_edges()): missing.append(kind)
 				check(missing.is_empty(), where + ": every part and every license: %s" % [missing])
 				check(done_is_in_reach(play, canvas), where + ": the licenses can be shut")
-				check(await reads_to_the_end(play), where + ": and to the end of the licenses")
+				# Some hundred real swipes long, so once at normal text and once at huge.
+				if canvas.x == 1560 and text_size in [1, 3]: check(await reads_to_the_end(play), where + ": and to the end of the licenses")
 			await leave_window(play)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 
@@ -2147,6 +2148,7 @@ func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 		for i in 6: await process_frame
 		check(over, where + ": a swipe really ran over a slider")
 		check(touched.is_empty() and settings.values == kept, where + ": and the slider stayed put: %s" % [touched])
+		check(get_nodes_in_group("sheet")[-1] == sheet, where + ": with Settings still on top")
 		scroll.scroll_vertical = 100000
 		for i in 2: await process_frame
 		check(glass.encloses(shown_button(play, "CREDITS").get_global_rect()), where + ": CREDITS is in view")
@@ -2171,13 +2173,16 @@ func slide(at: Vector2, by: Vector2) -> void:
 func reads_to_the_end(under: Node) -> bool:
 	var sheets := get_nodes_in_group("sheet").filter(func(one): return under.is_ancestor_of(one) and not one.is_queued_for_deletion())
 	var pages: ScrollContainer = sheets[-1].find_children("*", "ScrollContainer", true, false)[0]
-	for turn in 1200:
+	var glass := pages.get_global_rect()
+	for turn in 600:
 		var was := pages.scroll_vertical
-		var from := pages.get_global_rect().get_center() + Vector2(0, 80)
+		# From near the foot of the page to near its head, and the page is told exactly how far the thumb went.
+		var from := Vector2(glass.get_center().x, glass.end.y - 30)
+		var by := Vector2(0, -(glass.size.y - 60) / 4.0)
 		await thumb(1, from, true)
-		for step in 2: await slide(from - Vector2(0, 90 * (step + 1)), Vector2(0, -900))
-		await thumb(1, from - Vector2(0, 180), false)
-		for i in 2: await process_frame
+		for step in 4: await slide(from + by * (step + 1), by)
+		await thumb(1, from + by * 4, false)
+		await process_frame
 		if pages.scroll_vertical == was: break
 	var last: Control = pages.get_child(0).get_child(-1)
 	return last.get_global_rect().end.y <= pages.get_global_rect().end.y + 1.0 and last.get_global_rect().end.y > pages.get_global_rect().position.y
