@@ -1,0 +1,2 @@
+D=$(mktemp -d); mkdir -p /tmp/packed; cd $D; XDG_DATA_HOME=$D timeout 110 xvfb-run -a -s "-screen 0 1600x800x24" godot --main-pack $1 --rendering-driver opengl3 --resolution 1560x720 --script /home/user/art/cap.gd -- /tmp/packed $2 $3 port,duel,deck,sada,slate,gunner > /tmp/packed_$2.log 2>&1
+echo "$2: $(grep -cE '^OK' /tmp/packed_$2.log) shots"; grep -E "ERROR|WARN" /tmp/packed_$2.log | sort | uniq -c | head -4

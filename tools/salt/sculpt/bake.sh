@@ -1,0 +1,3 @@
+# bake.sh <hi|lo> <LOWF> <res> who...
+export LODTAG=$1 LOWF=$2 LOWRES=$3 NUMBA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1; shift 3; cd /home/user/art/sculpt
+printf '%s\n' "$@" | xargs -P4 -I{} sh -c 's=$(date +%s); timeout 900 ../venv/bin/python p7.py {} $LOWRES > /home/user/work/out/log_${LODTAG}_{} 2>&1 || echo "FAIL {}"; echo "{} $(($(date +%s)-s))s"; tail -1 /home/user/work/out/log_${LODTAG}_{} | cut -c1-200'

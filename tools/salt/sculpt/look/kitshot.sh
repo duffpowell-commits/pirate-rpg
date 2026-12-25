@@ -1,0 +1,1 @@
+D=$(mktemp -d); cd /home/user/salt-isles; XDG_DATA_HOME=$D timeout 60 xvfb-run -a -s "-screen 0 1600x1100x24" godot --path . --rendering-driver opengl3 --resolution 520x346 --script /home/user/art/kitshot.gd -- $1 $2 $3 $4 2>&1 | grep -E "^OK|SCRIPT|Parse|gd:" | head -5
