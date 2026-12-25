@@ -472,9 +472,34 @@ func test_quality_tiers() -> void:
 		return
 	Q.apply(self, 0)
 	check(st.get_value("low_graphics") == true and st.get_value("tier") == 0 and is_equal_approx(root.scaling_3d_scale, 0.7), "LOW applies")
+	check(root.mesh_lod_threshold > 1.0, "LOW lets models go simple sooner")
 	Q.apply(self, 2)
 	check(st.get_value("low_graphics") == false and st.get_value("tier") == 2 and is_equal_approx(root.scaling_3d_scale, 1.0), "HIGH applies")
-	check(Q.NAMES.size() == 3 and Q.SCALE.size() == 3, "three tiers")
+	check(is_equal_approx(root.mesh_lod_threshold, 1.0), "HIGH draws them as carved")
+	check(Q.NAMES.size() == 3 and Q.SCALE.size() == 3 and Q.LOD.size() == 3, "three tiers")
+
+
+## Each build carries one set of the look and leaves the other out, so nothing a phone can be set to may
+## ask for the set it doesn't have. LOW draws the full set the cheap way instead.
+func test_salt_each_build_carries_one_set() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Q = load("res://scripts/quality.gd")
+	for tier in 3:
+		Q.apply(self, tier)
+		check(Look.tier() == "hi", "a phone on %s uses the full set, the only one it has" % Q.NAMES[tier])
+		check(Look.light() == (tier == 0), "only LOW is drawn the cheap way (%s)" % Q.NAMES[tier])
+	Q.apply(self, 0)
+	check(Look.paint("captain_body").shader == Look.LIGHT, "LOW wears the light paint")
+	Q.apply(self, 2)
+	check(Look.paint("captain_body").shader == Look.FULL, "HIGH wears the full paint")
+	var presets := ConfigFile.new()
+	check(presets.load("res://export_presets.cfg") == OK, "the export settings open")
+	var left_out := {"Android": "lo", "Web": "hi"}
+	for i in 2:
+		var named: String = presets.get_value("preset.%d" % i, "name")
+		var skipped: String = presets.get_value("preset.%d" % i, "exclude_filter")
+		for set_name in ["hi", "lo"]:
+			check(("assets/salt/%s/*" % set_name in skipped) == (left_out[named] == set_name), "%s %s the %s set" % [named, "leaves out" if left_out[named] == set_name else "carries", set_name])
 
 
 ## The rulebook stays split: every standards/ file is listed in the GROK_STANDARDS.md index,
