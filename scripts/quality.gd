@@ -5,7 +5,7 @@ extends RefCounted
 ##   LOW    = low_graphics on (no shadows, particles trimmed, death clip instead of ragdoll), 3D at 70 %
 ##   MEDIUM = full effects, 3D at 85 %
 ##   HIGH   = full effects, 3D at 100 %
-##   LOW also lets models drop to their simpler shapes sooner (LOD), so it needs no second set of models.
+##   On a phone LOW also lets models drop to their simpler shapes sooner (LOD), so it needs no second set of models.
 
 const NAMES := ["LOW", "MEDIUM", "HIGH"]
 const SCALE := [0.7, 0.85, 1.0]        # 3D render scale per tier (UI always stays sharp)
@@ -36,7 +36,7 @@ static func restore(tree: SceneTree) -> void:
 
 static func _draw_at(view: Viewport, tier: int) -> void:
 	view.scaling_3d_scale = SCALE[tier]
-	view.mesh_lod_threshold = LOD[tier]
+	view.mesh_lod_threshold = 1.0 if OS.has_feature("web") else LOD[tier]   # the browser's models are already the simple ones
 
 
 ## First launch: draw a small lit 3D scene off-screen for a few frames, time it, pick a tier.

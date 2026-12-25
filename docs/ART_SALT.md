@@ -37,7 +37,7 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
   leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
-  models go simple sooner (`Quality.LOD`).
+  models go simple sooner (`Quality.LOD`). CI opens both finished builds and counts what is inside (`tools/test_export_art.sh`).
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps
@@ -63,5 +63,7 @@ Copy the `.glb` and `.png` files into `assets/salt/<set>/` and import. Pictures 
 | Tinwake Cut | 361k triangles, 376 draws | 229k, 61 | 74k, 44 |
 | Your deck | 361k, 333 | 224k, 65 | 76k, 47 |
 | Commodore Slate | 392k, 334 | 231k, 73 | 65k, 53 |
+
+LOW on a phone draws the full set with the light paint and a higher LOD threshold: about 100k triangles at Tinwake Cut.
 
 Not yet run on a real phone.
