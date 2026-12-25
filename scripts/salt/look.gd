@@ -13,7 +13,7 @@ static var _kept_tier := ""
 
 
 ## The browser gets the light set. A phone gets the full one, whatever its graphics setting: only one
-## set ships in each build (docs/ART_SALT.md, "Size").
+## set ships in each build (docs/ART_SALT.md).
 static func tier() -> String:
 	if force != "": return "hi" if force == "low" else force
 	return "lo" if OS.has_feature("web") else "hi"
