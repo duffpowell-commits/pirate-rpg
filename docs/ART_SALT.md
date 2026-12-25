@@ -30,7 +30,7 @@ painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
   leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
-  models go simple sooner (`Quality.LOD`).
+  models go simple sooner (`Quality.LOD`). CI opens both finished builds and counts what is inside (`tools/test_export_art.sh`).
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory: about 46 MB for
