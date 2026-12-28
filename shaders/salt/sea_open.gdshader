@@ -50,7 +50,7 @@ void fragment() {
 	c = mix(c, lite, smoothstep(0.62, 0.655, t) * 0.62);
 	float line = abs(fract(t * 7.0) - 0.5) * 2.0;                     // the chisel's grooves
 	c = mix(c, lite, 0.15 * smoothstep(0.84, 0.95, line) * near);
-	float ghost = below.w * smoothstep(1.0, 0.15, length((p - below.xy) + (cut - 0.5) * 1.6) / max(below.z, 0.01));
+	float ghost = below.w * (1.0 - smoothstep(0.15, 1.0, length((p - below.xy) + (cut - 0.5) * 1.6) / max(below.z, 0.01)));
 	c = mix(c, foam, ghost * 0.62);
 	float cap = smoothstep(0.80, 0.83, t + 0.10 * noise(p * vec2(1.6, 4.4)));
 	// Foam round the hull and the two arms of the wake.
@@ -58,11 +58,11 @@ void fragment() {
 	vec2 along = vec2(dot(q, hull.zw), dot(q, vec2(hull.w, -hull.z))) / girth;
 	float ragged = noise(p * 2.3 + clock * 0.7) * 0.5 + noise(p * 5.3 - clock) * 0.3;
 	float ring = length(along / vec2(3.75, 1.42));
-	cap = max(cap, smoothstep(1.16, 0.98, ring + ragged * 0.22) * (0.35 + 0.65 * way));
+	cap = max(cap, (1.0 - smoothstep(0.98, 1.16, ring + ragged * 0.22)) * (0.35 + 0.65 * way));
 	float back = -along.x - 1.6;
 	float arm = abs(abs(along.y) - 1.0 - back * 0.30);
-	cap = max(cap, way * step(0.0, back) * smoothstep(0.62, 0.40, arm + ragged * 0.55 + back * 0.022) * smoothstep(17.0, 4.0, back));
-	cap = max(cap, way * 0.7 * step(0.0, back) * smoothstep(0.95, 0.5, abs(along.y) + ragged * 0.9) * smoothstep(9.0, 1.0, back));
+	cap = max(cap, way * step(0.0, back) * (1.0 - smoothstep(0.40, 0.62, arm + ragged * 0.55 + back * 0.022)) * (1.0 - smoothstep(4.0, 17.0, back)));
+	cap = max(cap, way * 0.7 * step(0.0, back) * (1.0 - smoothstep(0.5, 0.95, abs(along.y) + ragged * 0.9)) * (1.0 - smoothstep(1.0, 9.0, back)));
 	c = mix(c, foam, clamp(cap, 0.0, 1.0));
 	ALBEDO = mix(c, hz, smoothstep(26.0, 112.0, d));
 }

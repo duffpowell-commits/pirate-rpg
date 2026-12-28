@@ -364,9 +364,15 @@ func test_salt_every_shore_is_carved() -> void:
 		Look.force = set_name
 		for port in range(1, 12):
 			var shore: Dictionary = sea.port_data(port)
-			var stage: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			var whole: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			root.add_child(whole)
+			var stage := Node3D.new()                # the same shore with its pieces still loose
+			Isle.lay(stage, whole.style)
 			root.add_child(stage)
-			var asked: int = Isle.plan()["shore"].size() + Isle.plan()["isles"][stage.style]["pieces"].size()
+			var asked: int = Isle.plan()["shore"].size() + Isle.plan()["isles"][whole.style]["pieces"].size()
+			check(_tris(whole) == _tris(stage), "%s %s draws every triangle once joined: %d of %d" % [set_name, shore["name"], _tris(whole), _tris(stage)])
+			check(whole.get_child_count() <= 13, "%s %s is joined into few pieces, not %d" % [set_name, shore["name"], whole.get_child_count()])
+			whole.free()
 			check(stage.get_child_count() == asked, "%s %s has all %d pieces, not %d" % [set_name, shore["name"], asked, stage.get_child_count()])
 			var marks := [Vector2(0, 4.9), Vector2(0, -0.85)]
 			for spot in shore["spots"]: marks.append(Waters.point(spot))
@@ -389,6 +395,24 @@ func test_salt_every_shore_is_carved() -> void:
 			check(card.is_empty(), "%s %s leaves room at its marks: %s" % [set_name, shore["name"], card])
 			stage.free()
 	Look.force = ""
+
+
+func _tris(under: Node3D) -> int:
+	var count := 0
+	for piece in under.get_children():
+		for surface in piece.mesh.get_surface_count():
+			var at: Array = piece.mesh.surface_get_arrays(surface)
+			count += (at[Mesh.ARRAY_INDEX].size() if at[Mesh.ARRAY_INDEX] else at[Mesh.ARRAY_VERTEX].size()) / 3
+	return count
+
+
+## A step written backwards, smoothstep(high, low, x), has no set answer on some phones: every one runs low to high.
+func test_salt_shaders_step_forwards() -> void:
+	var steps := RegEx.create_from_string("smoothstep\\(\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)")
+	for file in DirAccess.get_files_at("res://shaders/salt"):
+		if not file.ends_with(".gdshader"): continue
+		for step in steps.search_all(FileAccess.get_file_as_string("res://shaders/salt/" + file)):
+			check(float(step.get_string(1)) < float(step.get_string(2)), "%s steps forwards: %s" % [file, step.get_string()])
 
 
 ## Every ship that sails has its carved hull, in both sets, about the size of the plain one it replaced.

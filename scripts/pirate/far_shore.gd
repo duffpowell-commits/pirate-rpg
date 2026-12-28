@@ -3,4 +3,4 @@ extends "res://scripts/pirate/nearwater_picture.gd"
 
 
 func _ready() -> void:
-	Isle.lay(self,style)
+	_shore()

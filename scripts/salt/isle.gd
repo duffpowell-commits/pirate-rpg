@@ -53,3 +53,26 @@ static func _paint(picture: String, tint: Color) -> ShaderMaterial:
 		var h: Array = HAZE[picture]
 		more.merge({"hz": Color.html(h[0]), "hz0": h[1], "hz1": h[2], "hzm": h[3]})
 	return Look.paint(picture, tint, more)
+
+
+## Joins the loose pieces that share a picture, so the phone draws a shore in a dozen goes and not sixty.
+## The landmark and the far backdrop keep their own nodes: one is looked up by name, the other gets hidden.
+static func join(on: Node3D) -> void:
+	var piles := {}
+	for piece in on.get_children():
+		if piece is MeshInstance3D and piece.name != "ArrivalLandmark" and not piece.get_meta("backdrop", true):
+			piles.get_or_add([piece.material_override, piece.cast_shadow], []).append(piece)
+	for kind: Array in piles:
+		var pile: Array = piles[kind]
+		if pile.size() < 2: continue
+		var one := SurfaceTool.new()
+		for piece: MeshInstance3D in pile:
+			for surface in piece.mesh.get_surface_count(): one.append_from(piece.mesh, surface, piece.transform)
+			piece.free()
+		var whole := MeshInstance3D.new()
+		whole.mesh = one.commit()
+		whole.material_override = kind[0]
+		whole.cast_shadow = kind[1]
+		whole.set_meta("backdrop", false)
+		whole.name = "Joined"
+		on.add_child(whole, true)

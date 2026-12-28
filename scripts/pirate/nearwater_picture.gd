@@ -13,7 +13,7 @@ func _ready() -> void:
 		"wake": carved("ravel","beast")
 		"drake","lantern","coil": carved(style,"beast")
 		"room": room()
-		"knucklemere","caulk","pennies": Isle.lay(self,style)
+		"knucklemere","caulk","pennies": _shore()
 
 
 ## The finished hulls and beasts (docs/ART_SALT.md), one piece each. "cutter" is the navy's; yours is "ship".
@@ -27,6 +27,11 @@ func carved(id: String, kind: String) -> void:
 	for piece: MeshInstance3D in whole.find_children("*","MeshInstance3D",true,false):
 		piece.material_override=Look.paint("%s_%s" % [id,kind],Color.WHITE,{"rim":0.22})
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _shore() -> void:
+	Isle.lay(self,style)
+	Isle.join(self)
 
 
 ## Seen from the water a shore is only what stands on it, none of the far backdrop.
