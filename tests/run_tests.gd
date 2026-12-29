@@ -370,6 +370,7 @@ func test_salt_every_shore_is_carved() -> void:
 			Isle.lay(stage, whole.style)
 			root.add_child(stage)
 			var asked: int = Isle.plan()["shore"].size() + Isle.plan()["isles"][whole.style]["pieces"].size()
+			if Look.light(): asked += Isle.plan()["isles"][whole.style].get("shade", []).size()
 			check(_tris(whole) == _tris(stage), "%s %s draws every triangle once joined: %d of %d" % [set_name, shore["name"], _tris(whole), _tris(stage)])
 			check(whole.get_child_count() <= 13, "%s %s is joined into few pieces, not %d" % [set_name, shore["name"], whole.get_child_count()])
 			whole.free()
@@ -404,7 +405,8 @@ func test_salt_dig_clues_point_at_the_cache() -> void:
 	var Isle = load("res://scripts/salt/isle.gd")
 	var sea := Waters.new()
 	# port: the piece at the spot, then the landmark the clue names, how far it may stand off, and which way it lies
-	var said := {3: ["boulders", "penny", 2.0, Vector2(0, 1)], 4: ["lens", "", 0.0, Vector2.ZERO], 5: ["linepole", "", 0.0, Vector2.ZERO],
+	var said := {3: ["boulders", "penny", Waters.WALK_REACH, Vector2(3.4, 3.8).normalized()],   # up the sun's own line, so its shadow falls on the dig
+		4: ["lens", "", 0.0, Vector2.ZERO], 5: ["linepole", "", 0.0, Vector2.ZERO],
 		6: ["bells", "", 0.0, Vector2.ZERO], 8: ["board", "loft", 1.9, Vector2(0, -1)], 9: ["boards", "", 0.0, Vector2.ZERO], 10: ["mud", "whiterail", 1.9, Vector2(0, -1)]}
 	for port in range(1, 12): check(said.has(port) == (port == 3 or sea.port_data(port).has("dig")), "%s has its clue checked" % sea.port_data(port)["name"])
 	for set_name in ["hi", "lo"]:
@@ -416,13 +418,25 @@ func test_salt_dig_clues_point_at_the_cache() -> void:
 			var whole: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
 			Isle.lay(stage, whole.style)
 			whole.free()
+			# From the shore camera, a captain standing on the dig is in plain sight.
+			var eye := Vector3(spot.x, 4.3, spot.y + 6.4)
+			var seen := 0
+			for i in 9:
+				var bit := Vector3(spot.x + 0.3 * (i % 3 - 1), 0.4 + 0.55 * floorf(i / 3.0), spot.y)
+				var hid := false
+				for piece: MeshInstance3D in stage.get_children():
+					if piece.get_meta("backdrop") or not (piece.transform * piece.get_aabb()).intersects_segment(eye, bit): continue
+					var into := piece.transform.affine_inverse()
+					if not piece.mesh.generate_triangle_mesh().intersect_segment(into * eye, into * bit).is_empty(): hid = true
+				seen += int(not hid)
+			check(seen >= 8, "%s %s: you can see yourself at the dig, %d parts of 9" % [set_name, shore["name"], seen])
 			var cue := INF
 			var mark := INF
 			for piece: MeshInstance3D in stage.get_children():
 				var stem := str(piece.get_meta("what", ""))
 				var off := Vector2(piece.position.x, piece.position.z) - spot
 				if stem == said[port][0] and piece.scale.x < 0.95: cue = minf(cue, off.length())
-				if stem == said[port][1] and absf(off.x) <= 0.4 and off.normalized().dot(said[port][3]) > 0.9: mark = minf(mark, off.length())
+				if stem == said[port][1] and (port == 3 or absf(off.x) <= 0.4) and off.normalized().dot(said[port][3]) > 0.98: mark = minf(mark, off.length())
 			check(cue <= 1.0, "%s %s: the %s its clue names is at the dig, not %.1f m off" % [set_name, shore["name"], said[port][0], cue])
 			if said[port][1] != "": check(mark <= said[port][2], "%s %s: the %s lines up with the dig, not %.1f m off" % [set_name, shore["name"], said[port][1], mark])
 			stage.free()

@@ -3,7 +3,9 @@ extends RefCounted
 ## [piece, x, z, turn in degrees, size, height], faced toward the landing at turn 0. Every island shares
 ## the same pieces and pictures, so a new shore is a few lines there and no new art.
 const Look = preload("res://scripts/salt/look.gd")
+const Weather = preload("res://scripts/salt/weather.gd")
 const PLAN := "res://assets/isles.json"
+const SHADE = preload("res://shaders/salt/blob.gdshader")
 const HAZE := {"cliffs": ["c3bfc4", 16.0, 74.0, 0.74]}
 static var _plan := {}
 
@@ -40,6 +42,29 @@ static func lay(on: Node3D, id: String) -> void:
 		if what == isle.get("landmark", "") and not on.has_node("ArrivalLandmark"):
 			piece.name = "ArrivalLandmark"
 			piece.set_meta("name", isle["landmark_name"])
+	if Look.light(): for cast: Array in isle.get("shade", []): on.add_child(_shade(cast))
+
+
+## The long shadow a clue steers by, drawn where the light setting casts none: [x, z, width, length] from the foot
+## of the thing that throws it, laid the way the sun throws the rest.
+static func _shade(cast: Array) -> MeshInstance3D:
+	var sun: Vector3 = Weather.MOODS["dawn"]["sun"]
+	var away := -Vector3(sun.x, 0, sun.z).normalized()
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(cast[2], cast[3])
+	var patch := MeshInstance3D.new()
+	patch.mesh = sheet
+	var dark := ShaderMaterial.new()
+	dark.shader = SHADE
+	dark.set_shader_parameter("k", 0.62)
+	dark.set_shader_parameter("core", 0.72)
+	patch.material_override = dark
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.name = "Shade"
+	patch.position = Vector3(cast[0], 0.035, cast[1]) + away * float(cast[3]) * 0.5
+	patch.rotation.y = atan2(away.x, away.z)
+	patch.set_meta("backdrop", false)
+	return patch
 
 
 static func _find(file: Node3D, what: String) -> MeshInstance3D:
