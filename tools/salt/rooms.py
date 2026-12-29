@@ -5,8 +5,9 @@ from PIL import Image
 from bins import load,O
 from rig import GLB
 import tang
-SZ=dict(hi=dict(shell=1024,fit=256,room=1024),lo=dict(shell=512,fit=128,room=512))
-WHAT=dict(shell='shell',cabin='room',cabin_fit='fit')
+SZ=dict(hi=dict(shell=1024,fit=512,room=1024),lo=dict(shell=512,fit=256,room=512))
+ROOMS='cabin chart hold galley quarters bilge'.split()
+WHAT=dict(shell='shell',**{r:'room' for r in ROOMS},**{r+'_fit':'fit' for r in ROOMS})
 SRC=dict(cabin_fit='lamp')
 if __name__=='__main__':
     t=sys.argv[1]; out=os.path.join(os.environ.get('SALT_OUT','/tmp/salt'),t); os.makedirs(out,exist_ok=True)

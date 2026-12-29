@@ -12,6 +12,7 @@ const Card = preload("res://scripts/pirate/card.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
 const OpenSea = preload("res://scripts/salt/open_sea.gd")
+const Isle = preload("res://scripts/salt/isle.gd")
 const Look=preload("res://scripts/salt/look.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
@@ -131,7 +132,8 @@ func _scene() -> void:
 	bout=null
 	last_battle=""
 	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
-	realm.add_child(Weather.new("storm" if logbook.boarding else "below" if logbook.room>=0 else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0))
+	var air:=Weather.new("storm" if logbook.boarding else "below" if logbook.room>=0 else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
+	realm.add_child(air)
 	if logbook.boarding:
 		_board_intro()
 	elif logbook.room>=0:
@@ -158,7 +160,8 @@ func _scene() -> void:
 		guest=null
 	else:
 		var world: Dictionary=logbook.port_data(logbook.port)
-		instantiate(str(world["art"]),Vector3.ZERO)
+		var shore: Node3D=instantiate(str(world["art"]),Vector3.ZERO)
+		if logbook.port>0: air.shine(Isle.sun(shore.style))
 		driver=instantiate("voyage_hero",at(logbook.foot))
 		_dress_captain()
 		driver.rotation.y=PI

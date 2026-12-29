@@ -41,9 +41,7 @@ func _ready() -> void:
 	sun.shadow_normal_bias = 1.4
 	sun.shadow_blur = 1.4
 	add_child(sun)
-	sun.look_at_from_position(m["sun"], Vector3.ZERO)
-	# The light setting works the same sun out in its own shader, with no light pass.
-	RenderingServer.global_shader_parameter_set("salt_sun", (m["sun"] as Vector3).normalized())
+	shine(m["sun"])
 	RenderingServer.global_shader_parameter_set("salt_sun_tint", Color.html(m["tint"]) * float(m["power"]))
 	var air := WorldEnvironment.new()
 	var env := Environment.new()
@@ -57,6 +55,12 @@ func _ready() -> void:
 	add_child(air)
 	_sky = _sheet("sky", SKY, m["sky"])
 	if with_sea: _sheet(m["sheet"], SEA, m["sea"])
+
+
+## Stand the sun somewhere else. The light setting works the same sun out in its own shader, with no light pass.
+func shine(from: Vector3) -> void:
+	sun.look_at_from_position(from, Vector3.ZERO)
+	RenderingServer.global_shader_parameter_set("salt_sun", from.normalized())
 
 
 func _sheet(file: String, shader: Shader, paint: Dictionary) -> MeshInstance3D:
