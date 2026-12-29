@@ -21,11 +21,11 @@ func vessel() -> void:
 	carved({"ship":"cutter","cutter":"navy"}.get(style,style),"hull")
 
 
-func carved(id: String, kind: String) -> void:
+func carved(id: String, kind: String, more := {"rim":0.22}) -> void:
 	var whole: Node3D=(Look.piece("%s_%s.glb" % [kind,id]) as PackedScene).instantiate()
 	add_child(whole)
 	for piece: MeshInstance3D in whole.find_children("*","MeshInstance3D",true,false):
-		piece.material_override=Look.paint("%s_%s" % [id,kind],Color.WHITE,{"rim":0.22})
+		piece.material_override=Look.paint("%s_%s" % [id,kind],Color.WHITE,more)
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Look.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
@@ -39,7 +39,15 @@ func from_sea() -> void:
 	for piece in get_children(): if piece.get_meta("backdrop",false): piece.hide()
 
 
+## Below deck: one carved hull cut open, what the room is for, and the thing you buy once it is fitted.
+const ROOMS := {0:"cabin"}
+
+
 func room() -> void:
+	if ROOMS.has(room_index):
+		for part: String in ["shell",ROOMS[room_index]]+([ROOMS[room_index]+"_fit"] if furnished else []):
+			carved(part,"room",{"rim":0.22,"glow_from_alpha":0.0 if part=="shell" else 1.0})
+		return
 	var accents:=["terracotta","signal","rock","rival","lichen","water"]
 	var trim:String=accents[clampi(room_index,0,5)]
 	for i in range(-4,5):

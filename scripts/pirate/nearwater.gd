@@ -131,7 +131,7 @@ func _scene() -> void:
 	bout=null
 	last_battle=""
 	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
-	realm.add_child(Weather.new("storm" if logbook.boarding else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0))
+	realm.add_child(Weather.new("storm" if logbook.boarding else "below" if logbook.room>=0 else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0))
 	if logbook.boarding:
 		_board_intro()
 	elif logbook.room>=0:
