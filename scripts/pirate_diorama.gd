@@ -2,15 +2,18 @@ extends SubViewportContainer
 ## A title-only live hero ship. Fit its actual projected bounds to the space
 ## reserved by the title UI, independent of physical phone aspect.
 
-const SHIP = preload("res://assets/title_ship/Ship_Large.gltf")
-const ATLAS = preload("res://assets/title_ship/Atlas_Pirate.png")
-const FINISH = preload("res://assets/title_ship/ship_finish.gdshader")
-const SEA = preload("res://assets/title_ship/dusk_sea.gdshader")
+const Look = preload("res://scripts/salt/look.gd")
+const Weather = preload("res://scripts/salt/weather.gd")
+const OpenSea = preload("res://scripts/salt/open_sea.gd")
+const HULL := "packet"                 # the biggest of the three you can sail
 
+const HEADING := -1.15                 # her bow to the left, toward the sign
 var camera: Camera3D
 var _view: SubViewport
 var _ship_points: Array[Vector3] = []
 var _center := Vector3.ZERO
+var _ship: Node3D
+var _sea: OpenSea
 var _elapsed := 0.0
 var _frame := Rect2(0.50, 0.055, 0.47, 0.72)
 
@@ -21,10 +24,15 @@ func set_ship_frame(frame: Rect2) -> void:
 func _process(delta: float) -> void:
 	if camera == null: return
 	_elapsed += delta
+	var ride := _sea.height(Vector2.ZERO)
+	_ship.position.y = ride * 0.8
+	_ship.rotation = Vector3(sin(_elapsed * 0.61) * 0.018, HEADING, sin(_elapsed * 0.83 + 0.6) * 0.030)
 	_fit_camera()
 
 func _ready() -> void:
+	stretch_shrink = 2 if Look.light() else 1
 	_view = SubViewport.new()
+	_view.msaa_3d = Viewport.MSAA_DISABLED if Look.light() else Viewport.MSAA_2X
 	_view.size = Vector2i(700, 720)
 	_view.world_3d = World3D.new()
 	_view.gui_disable_input = true
@@ -32,24 +40,22 @@ func _ready() -> void:
 	var stage := Node3D.new()
 	_view.add_child(stage)
 
-	var ship := SHIP.instantiate() as Node3D
-	ship.name = "TitleShip"
-	stage.add_child(ship)
-	var finish := ShaderMaterial.new()
-	finish.shader = FINISH
-	finish.set_shader_parameter("atlas", ATLAS)
-	var bounds := AABB()
-	var found := false
-	for node in ship.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		mesh.material_override = finish
-		var box := mesh.global_transform * mesh.get_aabb()
-		bounds = bounds.merge(box) if found else box
-		found = true
-	# The entire hero silhouette is conservatively fitted using all AABB corners.
+	stage.add_child(Weather.new("dawn", false))
+	_sea = OpenSea.new()
+	stage.add_child(_sea)
+	_sea.follow(Vector2.ZERO, HEADING, 0.30, 1.25)
+	_ship = (Look.piece("hull_%s.glb" % HULL) as PackedScene).instantiate()
+	_ship.name = "TitleShip"
+	stage.add_child(_ship)
+	_ship.rotation.y = HEADING
+	for mesh: MeshInstance3D in _ship.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = Look.paint("%s_hull" % HULL, Color.WHITE, {"rim": 0.22})
+		# The whole ship is fitted by the corners of its own box, with a little room for the sea to lift it.
+		var box := mesh.get_aabb().grow(0.12)
+		for corner in range(8): _ship_points.append(mesh.global_transform * box.get_endpoint(corner))
+	var bounds := AABB(_ship_points[0], Vector3.ZERO)
+	for point in _ship_points: bounds = bounds.expand(point)
 	_center = bounds.get_center()
-	for corner in range(8):
-		_ship_points.append(bounds.get_endpoint(corner))
 
 	camera = Camera3D.new()
 	camera.name = "DriftCamera"
@@ -60,57 +66,8 @@ func _ready() -> void:
 	camera.far = 380.0
 	stage.add_child(camera)
 	camera.make_current()
-
-	var world := WorldEnvironment.new()
-	world.environment = Environment.new()
-	var env := world.environment
-	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
-	var dusk := ProceduralSkyMaterial.new()
-	dusk.sky_top_color = Color("182c48")
-	dusk.sky_horizon_color = Color("e8ad7e")
-	dusk.ground_horizon_color = Color("ba836c")
-	dusk.ground_bottom_color = Color("263b4a")
-	dusk.sky_curve = 0.26
-	dusk.ground_curve = 0.45
-	dusk.sun_angle_max = 12.0
-	dusk.sun_curve = 0.14
-	env.sky.sky_material = dusk
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("a0b4ce")
-	env.ambient_light_energy = 0.58
-	stage.add_child(world)
-
-	# Warm face light, cool rim, and low amber sunset. One shadowed key only.
-	_light(stage, Vector3(-12, 16, 16), Color("ffd3a0"), 1.65, true)
-	_light(stage, Vector3(7, 9, -15), Color("99bde8"), 0.78, false)
-	_light(stage, Vector3(8, 3, -18), Color("ffad63"), 0.65, false)
-
-	var sea := MeshInstance3D.new()
-	sea.name = "DuskSea"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(330, 330)
-	sea.mesh = plane
-	sea.position.y = -0.55
-	var water := ShaderMaterial.new()
-	water.shader = SEA
-	sea.material_override = water
-	stage.add_child(sea)
 	_fit_camera()
 
-func _light(stage: Node3D, at: Vector3, color: Color, energy: float, key: bool) -> void:
-	var light := DirectionalLight3D.new()
-	light.light_color = color
-	light.light_energy = energy
-	# Only the low amber sunset contributes a sky disc, not the two fill lights.
-	if key or color == Color("99bde8"):
-		light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	light.shadow_enabled = key and not bool(get_node("/root/Settings").get_value("low_graphics"))
-	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	light.directional_shadow_max_distance = 65.0
-	stage.add_child(light)
-	light.position = at
-	light.look_at(Vector3.ZERO)
 
 func _fit_camera() -> void:
 	if _ship_points.is_empty(): return

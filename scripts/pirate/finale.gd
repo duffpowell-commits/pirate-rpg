@@ -2,6 +2,7 @@ extends Node3D
 const Art=preload("res://scripts/pirate_assets.gd")
 const Story=preload("res://scripts/pirate/finale_rules.gd")
 const UI=preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const File=preload("res://scripts/save_game.gd")
 const StuckSave=preload("res://scripts/pirate/stuck_save.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
@@ -116,12 +117,13 @@ func _button(text:String, at:Vector2, size:Vector2, action:Callable) -> Button:
 
 
 func _paper(size:Vector2) -> Card:
-	var a:=Card.new(size,_paper_look(),10)
+	var a:=Card.new(size,_paper_look(),24)
 	overlay.add_child(a)
 	return a
 
 
-func _paper_look() -> StyleBoxFlat:
+func _paper_look() -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20,15))
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("#191826")
 	style.border_color=Color("#b38c54")
@@ -167,7 +169,7 @@ func _draw() -> void:
 			header.add_child(status)
 			header.add_child(caption)
 			header.add_child(beats)
-			_button("PAUSE",Vector2(1055,22),Vector2(190,61),_help)
+			_button("PAUSE",Vector2(1056,18),Vector2(200,70),_help)
 			thumb=Stick.new()
 			overlay.pin(thumb,Vector2(24,508),Vector2(178,178))
 			if story.stage=="duel":
@@ -176,13 +178,13 @@ func _draw() -> void:
 				Duel.recolour(cast,"rival")
 				Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 				bout=Duel.new(hero,cast)
-				guard=_button("PARRY",Vector2(650,608),Vector2(184,69),_parry)
-				dodge=_button("DODGE",Vector2(843,608),Vector2(187,69),_dodge)
-				cut=_button("CUT",Vector2(1041,608),Vector2(206,69),_strike)
+				guard=_button("PARRY",Vector2(646,612),Vector2(170,78),_parry)
+				dodge=_button("DODGE",Vector2(846,612),Vector2(170,78),_dodge)
+				cut=_button("CUT",Vector2(1046,612),Vector2(210,78),_strike)
 				overlay.on_touch([guard,dodge,cut])
-				_button("CLASS TRICKS",Vector2(1014,528),Vector2(233,60),_tricks)
+				_button("CLASS TRICKS",Vector2(1009,512),Vector2(247,70),_tricks)
 			else:
-				deck_action=_button("",Vector2(812,606),Vector2(435,75),_objective)
+				deck_action=_button("",Vector2(821,612),Vector2(435,78),_objective)
 				hint.visible=true
 			_status()
 

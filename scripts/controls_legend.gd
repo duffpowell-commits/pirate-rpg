@@ -6,6 +6,7 @@ extends PanelContainer
 
 const ControlsLegend = preload("res://scripts/controls_legend.gd")
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 
 var actions: Array = []
 var top := 120.0                      # distance from the top edge (clear the scene's HUD)
@@ -26,7 +27,7 @@ func _ready() -> void:
 	sb.bg_color = Color(UI.panel_color(), 0.8)
 	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", sb if UI.contrast() else Board.cut("board", Vector2(16, 14), 0.9))
 	_label = UI.label("", 18)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF

@@ -43,11 +43,11 @@ static func issue_url(text: String) -> String:
 
 
 static func open(parent: Node) -> VBoxContainer:
-	var box := UI.sheet(parent, 480)
+	var box := UI.sheet(parent, 620)
 	box.add_child(UI.label("REPORT A BUG", 28, UI.ACCENT))
 	box.add_child(UI.label("What went wrong? Build and phone details are added for you.", 18, UI.DIM))
 	var note := TextEdit.new()
-	note.custom_minimum_size = Vector2(0, 200)
+	note.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - 600.0 * UI.font_size(100) / 100.0, 90, 200))
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.placeholder_text = "I tapped... and then..."
 	note.add_theme_font_size_override("font_size", UI.font_size(20))
