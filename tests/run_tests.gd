@@ -15,6 +15,7 @@ var bad := 0
 
 func _initialize() -> void:
 	Engine.max_fps = 0   # nothing here is drawn, so don't wait for a 60 fps clock
+	OS.low_processor_usage_mode_sleep_usec = 1   # with no window the engine naps 6.9 ms every frame
 	await process_frame   # autoloads are ready after the first frame
 	var only := PackedStringArray()   # -- --only=test_a,test_b runs just those; it can never print ALL PASS
 	for arg in OS.get_cmdline_user_args():
@@ -23,6 +24,7 @@ func _initialize() -> void:
 		if m.name.begins_with("test_") and (only.is_empty() or only.has(m.name)):
 			n += 1
 			var before := bad
+			Engine.max_fps = 0   # the battery saver puts the 60 fps clock back as it changes state
 			await call(m.name)
 			print(("ok   " if bad == before else "FAIL ") + m.name)
 	print(("ALL PASS (%d)" if only.is_empty() else "PART PASS (%d)") % n if bad == 0 else "FAILED %d of %d" % [bad, n])
