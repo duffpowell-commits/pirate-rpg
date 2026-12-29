@@ -35,6 +35,7 @@ static func lay(on: Node3D, id: String) -> void:
 		var size: float = spot[4] if spot.size() > 4 else 1.0
 		piece.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(spot[3] if spot.size() > 3 else 0.0)).scaled_local(Vector3.ONE * size), Vector3(spot[1], spot[5] if spot.size() > 5 else 0.0, spot[2]))
 		piece.set_meta("backdrop", HAZE.has(picture))
+		piece.set_meta("what", what)
 		on.add_child(piece)
 		if what == isle.get("landmark", "") and not on.has_node("ArrivalLandmark"):
 			piece.name = "ArrivalLandmark"

@@ -397,6 +397,38 @@ func test_salt_every_shore_is_carved() -> void:
 	Look.force = ""
 
 
+## The words of a dig clue name a thing on the shore. That thing has to stand where the digging is, in both sets:
+## a carved cue at your feet, near the authored spot, and any landmark the words steer by lined up with it.
+func test_salt_dig_clues_point_at_the_cache() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Isle = load("res://scripts/salt/isle.gd")
+	var sea := Waters.new()
+	# port: the piece at the spot, then the landmark the clue names, how far it may stand off, and which way it lies
+	var said := {3: ["boulders", "penny", 2.0, Vector2(0, 1)], 4: ["lens", "", 0.0, Vector2.ZERO], 5: ["linepole", "", 0.0, Vector2.ZERO],
+		6: ["bells", "", 0.0, Vector2.ZERO], 8: ["board", "loft", 1.9, Vector2(0, -1)], 9: ["boards", "", 0.0, Vector2.ZERO], 10: ["mud", "whiterail", 1.9, Vector2(0, -1)]}
+	for port in range(1, 12): check(said.has(port) == (port == 3 or sea.port_data(port).has("dig")), "%s has its clue checked" % sea.port_data(port)["name"])
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for port: int in said:
+			var shore: Dictionary = sea.port_data(port)
+			var spot: Vector2 = Waters.point(sea.data["treasure"]["at"] if port == 3 else shore["dig"]["at"])
+			var stage := Node3D.new()
+			var whole: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			Isle.lay(stage, whole.style)
+			whole.free()
+			var cue := INF
+			var mark := INF
+			for piece: MeshInstance3D in stage.get_children():
+				var stem := str(piece.get_meta("what", ""))
+				var off := Vector2(piece.position.x, piece.position.z) - spot
+				if stem == said[port][0] and piece.scale.x < 0.95: cue = minf(cue, off.length())
+				if stem == said[port][1] and absf(off.x) <= 0.4 and off.normalized().dot(said[port][3]) > 0.9: mark = minf(mark, off.length())
+			check(cue <= 1.0, "%s %s: the %s its clue names is at the dig, not %.1f m off" % [set_name, shore["name"], said[port][0], cue])
+			if said[port][1] != "": check(mark <= said[port][2], "%s %s: the %s lines up with the dig, not %.1f m off" % [set_name, shore["name"], said[port][1], mark])
+			stage.free()
+	Look.force = ""
+
+
 func _tris(under: Node3D) -> int:
 	var count := 0
 	for piece in under.get_children():
@@ -501,7 +533,38 @@ func test_salt_hulls_ride_the_sea_they_show() -> void:
 		check(Vector2(play.driver.position.x, play.driver.position.z).distance_to(play.logbook.boat) < 0.01, "the hull is where the rules say")
 	check(high - low > 0.08 and high < 0.6 and low > -0.6, "it rises and falls a little: %.2f to %.2f" % [low, high])
 	check(absf(play.logbook.yaw - 1.0) < 0.01, "and the course is untouched")
+	# Under a card the hulls hold still, so the water has to hold still with them, then both go on.
+	play._log()
+	await physics_frame
+	await process_frame
+	var held: float = play.open_sea.clock
+	for i in 20: await process_frame
+	check(play.panel != null and play.open_sea.clock == held, "the sea waits while a card is open")
+	play._close()
+	for i in 20: await physics_frame
+	await process_frame
+	check(play.open_sea.clock > held, "and moves again after")
 	await leave_window(play)
+
+
+## A named head turns with the head bone and its neck bends into the collar, in both sets.
+func test_salt_every_carved_neck_bends() -> void:
+	for set_name in ["hi", "lo"]:
+		for named in ["berrit", "pell", "iven", "sada", "tern"]:
+			var who: Node3D = (load("res://assets/salt/%s/%s.glb" % [set_name, named]) as PackedScene).instantiate()
+			var head: MeshInstance3D = who.find_children("head_face", "MeshInstance3D", true, false)[0]
+			var arrays: Array = head.mesh.surface_get_arrays(0)
+			var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+			var each: int = arrays[Mesh.ARRAY_BONES].size() / count
+			var neck := 0
+			for i in count:
+				for k in each:
+					var bind: int = arrays[Mesh.ARRAY_BONES][i * each + k]
+					var bone := str(head.skin.get_bind_name(bind))
+					if bone.is_empty(): bone = head.get_node(head.skeleton).get_bone_name(head.skin.get_bind_bone(bind))
+					if arrays[Mesh.ARRAY_WEIGHTS][i * each + k] > 0.2 and bone == "neck_01": neck += 1
+			check(neck >= 20, "%s %s has a neck that bends, %d points of it" % [set_name, named, neck])
+			who.free()
 
 
 ## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a

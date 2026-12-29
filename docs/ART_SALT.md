@@ -38,6 +38,8 @@ The six ship rooms are still plain shapes, painted by `shaders/salt/salt_plain.g
 - `scripts/salt/place.gd`, `weather.gd`, `look.gd`: a place, its sun, sky and sea, and which set to load.
 - `scripts/salt/isle.gd`: lays out an island from loose pieces. `assets/isles.json` says what stands where, so a new
   shore is a few lines and no new art. A test keeps every mark clear.
+  A dig clue names a thing on the shore, so a small carved piece stands at each dig and its landmark lines up with it.
+  Move one and `test_salt_dig_clues_point_at_the_cache` says so.
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
   leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
   models go simple sooner (`Quality.LOD`). CI opens both finished builds and counts what is inside (`tools/test_export_art.sh`).

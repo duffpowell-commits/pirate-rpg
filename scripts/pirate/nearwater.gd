@@ -398,6 +398,8 @@ func _update() -> void:
 
 
 func _physics_process(dt:float) -> void:
+	# The hulls stop under a card, so the water they sit on stops with them.
+	if is_instance_valid(open_sea): open_sea.still=panel!=null or pause
 	if stick==null or panel!=null or pause:
 		return
 	if _crew_word(): return

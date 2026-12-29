@@ -6,6 +6,7 @@ const WATER := preload("res://shaders/salt/sea_open.gdshader")
 const LEVEL := -0.12
 const SPAN := 236.0
 var clock := 0.0
+var still := false
 var _paint := ShaderMaterial.new()
 var _cell := 2.0
 
@@ -25,6 +26,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	if still: return
 	clock += dt
 	_paint.set_shader_parameter("clock", clock)
 
