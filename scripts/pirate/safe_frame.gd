@@ -115,9 +115,20 @@ func _keep_clear() -> void:
 		if node is PanelContainer and node.anchor_top < 0.5: under = maxf(under,node.position.y+node.size.y+8.0)
 		elif node.anchor_top > 0.5 and node.anchor_left > 0.5: right = minf(right,node.position.x-12.0)
 		elif node.anchor_top > 0.5: left = maxf(left,node.position.x+node.size.x+12.0)
-	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion(): _shout.offset_top = under
+	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion():
+		# A long warning in big letters would run across the compass. It drops below it instead.
+		for node in _held:
+			if node.is_in_group("compass") and node.visible and size.x*0.5+_shout.size.x*0.5 > node.position.x-8.0: under = maxf(under,node.position.y+node.size.y+8.0)
+		_shout.offset_top = under
 	var subs := get_node_or_null("/root/Subs")
 	if subs != null: subs.keep_between(global_position.x+left,global_position.x+right)
+
+
+## The four sword buttons, in the same place in every duel: two rows of two under the right thumb.
+func duel_pad(attack: Button, parry: Button, dodge: Button, tricks: Button) -> void:
+	for pair in [[parry,Vector2(806,474)],[tricks,Vector2(1036,474)],[dodge,Vector2(806,590)],[attack,Vector2(1036,590)]]:
+		pin(pair[0],pair[1],Vector2(220,108))
+	on_touch([attack,parry,dodge])
 
 
 ## Fight buttons go off as the thumb lands. A warning is about 0.6 s, too short to spend part of it

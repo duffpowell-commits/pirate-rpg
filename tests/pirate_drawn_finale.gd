@@ -43,12 +43,12 @@ func run() -> void:
 	if not await click("CONTINUE"): quit(1); return
 	await frames(12)
 	Options.apply(self,0 if lower else 1)
-	if not await click("READ THE LAST WATCH") or not await click("SAIL OUT TO THE LAST WATCH"): quit(1); return
+	if not await click("FACE THE NAVY") or not await click("SAIL TO THE LAST WATCH"): quit(1); return
 	await frames(10)
 	await shot("m6_navy_choice_"+route)
 	var specs:=End.new()
 	var outcome:Dictionary=specs.storybook["routes"][route]
-	if not await click(str(outcome["title"]).to_upper()) or not await click("STEP ONTO THE PIER"): quit(1); return
+	if not await click(str(outcome["title"]).to_upper()) or not await click("DO IT THIS WAY"): quit(1); return
 	for i in outcome["actions"].size():
 		var label_at:=str(outcome["labels"][i]).to_upper()
 		if not await find_mark(label_at): quit(1); return
@@ -62,7 +62,7 @@ func run() -> void:
 		live_mark=Time.get_ticks_usec()
 		RenderingServer.frame_post_draw.connect(_sample_live_frame)
 		await press_axis(Vector2(0,-1),24)
-		await fight_by_cue("CUT",func(): return not buttons("READ THE FINAL CREDITS").is_empty())
+		await fight_by_cue("ATTACK",func(): return not buttons("READ THE FINAL CREDITS").is_empty())
 		RenderingServer.frame_post_draw.disconnect(_sample_live_frame)
 		if live_ticks.size()<12: bad("too few actual rendered duel samples")
 		else: _print_frame_samples("steel_duel",lower,live_ticks)

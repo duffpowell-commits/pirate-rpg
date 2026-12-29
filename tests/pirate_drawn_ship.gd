@@ -65,22 +65,21 @@ func run() -> void:
 		if text_has("TURN OR BRAKE"):
 			await shot("m4_volley_ring")
 			await press_axis(Vector2(0,-1),16)
-		elif not buttons("PORT GUNS").is_empty(): await click("PORT GUNS")
-		elif not buttons("STARBOARD").is_empty(): await click("STARBOARD")
+		elif not buttons("FIRE LEFT").is_empty(): await click("FIRE LEFT")
+		elif not buttons("FIRE RIGHT").is_empty(): await click("FIRE RIGHT")
+		elif compass()==null: await tick(4)
 		else:
-			var aim:=RegEx.create_from_string("^Target (right|left) ([0-9]+)° · ([0-9]+) m").search(text_start("Target "))
-			if aim==null: await tick(4); continue
-			var bearing:=float(aim.get_string(2))*(-1.0 if aim.get_string(1)=="right" else 1.0)
-			var off:=(90.0 if bearing>=0 else -90.0)-bearing
+			var bearing:=rad_to_deg(compass().heading)
+			var off:=bearing-(90.0 if bearing>0 else -90.0)
 			await press_axis(Vector2(clampf(off/31.0,-1.0,1.0),0),10) if absf(off)>8.0 else await tick(8)
 	await shot("m4_crippled_choice")
 	if not await click("BOARD ·"): quit(1); return
 	await frames(14)
 	await shot("m4_boarded")
 	await press_axis(Vector2(0,-1),26)
-	await fight_by_cue("CUT",func(): return not text_start("Bow toward ").is_empty() or not buttons("CARRY ON").is_empty())
+	await fight_by_cue("ATTACK",func(): return not text_start("Goal: Sail to ").is_empty() or not buttons("CARRY ON").is_empty())
 	await read_news()
-	if text_start("Bow toward ").is_empty(): bad("had to win the actual boarding fight to get back to sea"); quit(1); return
+	if text_start("Goal: Sail to ").is_empty(): bad("had to win the actual boarding fight to get back to sea"); quit(1); return
 	await shot("m4_boarded_result")
 	# The fight wandered off, so sail home.
 	for leg in 120:
@@ -90,11 +89,11 @@ func run() -> void:
 		var off:=wrapf(atan2(home.x,home.y)-log_now.yaw,-PI,PI)
 		await press_axis(Vector2(clampf(-off*1.6,-1,1),0.0 if absf(off)>0.7 else (-1.0 if home.length()>9 else -0.4)),10)
 	if not await click("LAND TINWAKE"): quit(1); return
-	if not await click("SHIPYARD") or not await click("Limebank Ketch"): quit(1); return
+	if not await from_menu("SHIPYARD") or not await click("Limebank Ketch"): quit(1); return
 	await frames(8)
-	if not await click("SHIPYARD") or not await click("Copper Packet"): quit(1); return
+	if not await from_menu("SHIPYARD") or not await click("Copper Packet"): quit(1); return
 	for name in ["Captain’s cabin","Chart room","Cargo hold","Galley","Crew quarters","Bilge deck"]:
-		if not await click("SHIPYARD"): quit(1); return
+		if not await from_menu("SHIPYARD"): quit(1); return
 		await frames(5)
 		var entries:=buttons(name)
 		if entries.is_empty(): bad("missing real room button "+name); quit(1); return
@@ -104,11 +103,11 @@ func run() -> void:
 		await frames(3)
 		if not await click(name): quit(1); return
 		for i in 8:
-			if not buttons("FIT ·").is_empty(): break
+			if not buttons("BUILD ·").is_empty(): break
 			await press_axis(Vector2(0,-1),15)
-		if not await click("FIT ·"): quit(1); return
+		if not await click("BUILD ·"): quit(1); return
 		await shot("m4_room_"+name.to_snake_case().replace("’",""))
-		if not name.begins_with("Bilge") and not await click("BACK ON DECK"): quit(1); return
+		if not name.begins_with("Bilge") and not await click("LEAVE THE ROOM"): quit(1); return
 	await tick(70)
 	print("PIRATE SHIP DRAWN PASS · real boarding swordfight and six walked/fitted rooms; purchased both larger hulls")
 	quit(1 if failed else 0)

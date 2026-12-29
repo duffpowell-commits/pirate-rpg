@@ -1,5 +1,7 @@
 extends Control
-## One pointer owns the joystick until release. A second finger can tap Swing.
+## One pointer owns the joystick until release. A second finger can tap Attack.
+const PLACE := Vector2(24,484)      # on the 1280x720 sheet
+const EXTENT := Vector2(214,214)
 var axis := Vector2.ZERO
 var _touch := -2
 

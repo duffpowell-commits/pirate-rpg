@@ -42,3 +42,14 @@ carved again from the portraits. Still plain: the six ship rooms, and heads for 
 
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.
+
+### Easier to play (Claude, Dec 29, 2026)
+Duff: "salt needs those bigger buttons and a better translation for each action and why, the narration needs to be spoken
+plainer and there should be a compass pointing to quest objectives". Rules, odds, rewards, art and saves are untouched.
+- **Buttons:** `scripts/pirate/big.gd`. 84 canvas units is the shortest (48 dp on Duff's phone); each says what it does, with
+  a line under it for why. The gold one moves the story on. Seldom-used buttons moved into MENU. All duels share `duel_pad`.
+- **Compass:** `scripts/pirate/compass.gd`, aimed by `_shore_goal` and `_sea_goal` in `nearwater.gd`. Optional digs stay a
+  riddle unless the "clue" class skill is won; the Three Pennies dig is needed for the story, so the compass leads to it.
+- **Words:** all in `assets/pirate.json` and the rules files. Every change, side by side: [PLAIN-WORDS](PLAIN-WORDS.md).
+  "Guard" used to mean both health and blocking. Now health is health and guard is only blocking.
+- **Checks:** the drawn region test sails and walks by the compass alone (`PIRATE COMPASS PASS`).

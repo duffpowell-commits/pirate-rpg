@@ -60,7 +60,7 @@ for voyage_arg in --region-new --region-resume; do
 	if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL|Condition "child->data.parent != this"' "$LOG"; then
 		cat "$LOG"; rm -f "$LOG"; exit 1
 	fi
-	grep -E '^PIRATE NEARWATER (DRAWN|COLD)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
+	grep -E '^PIRATE (NEARWATER (DRAWN|COLD)|COMPASS PASS)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
 	rm -f "$LOG"
 done
 # Boarding and physical room upgrades, followed by a cold process resume.

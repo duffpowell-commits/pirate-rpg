@@ -7,6 +7,8 @@ const StuckSave=preload("res://scripts/pirate/stuck_save.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame=preload("res://scripts/pirate/safe_frame.gd")
 const Card=preload("res://scripts/pirate/card.gd")
+const Big=preload("res://scripts/pirate/big.gd")
+const Compass=preload("res://scripts/pirate/compass.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
 const SAVE:="user://pirate_finale_v1.json"
@@ -25,6 +27,7 @@ var cut:Button
 var guard:Button
 var dodge:Button
 var status:Label
+var compass:Control
 var caption:Label
 var beats:Label
 var panel:Control
@@ -110,7 +113,7 @@ func _copy(value:String, points:int, tint:Color=Color("#ffe9bf")) -> Label:
 
 
 func _button(text:String, at:Vector2, size:Vector2, action:Callable) -> Button:
-	var b:=UI.button(text,action,60)
+	var b:=Big.button(text,action)
 	overlay.pin(b,at,size)
 	return b
 
@@ -144,6 +147,7 @@ func _clear() -> void:
 		cast.queue_free()
 		cast=null
 	thumb=null
+	compass=null
 	panel=null
 
 
@@ -158,7 +162,7 @@ func _draw() -> void:
 			var slate:=PanelContainer.new()
 			slate.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			slate.add_theme_stylebox_override("panel",_paper_look())
-			overlay.pin(slate,Vector2(24,18),Vector2(751,145))
+			overlay.pin(slate,Vector2(24,18),Vector2(900,145))
 			var header:=VBoxContainer.new()
 			slate.add_child(header)
 			status=_copy("",25,Color("#dfad71"))
@@ -167,22 +171,25 @@ func _draw() -> void:
 			header.add_child(status)
 			header.add_child(caption)
 			header.add_child(beats)
-			_button("PAUSE",Vector2(1055,22),Vector2(190,61),_help)
+			_button("PAUSE",Vector2(1072,20),Vector2(184,84),_help)
+			compass=Compass.new()
+			overlay.pin(compass,Vector2(1030,118),Compass.SIZE)
 			thumb=Stick.new()
-			overlay.pin(thumb,Vector2(24,508),Vector2(178,178))
+			overlay.pin(thumb,Stick.PLACE,Stick.EXTENT)
 			if story.stage=="duel":
 				cast=_drop("voyage_hero",_at(story.rival_foot))
 				Duel.wear(cast,Duel.look_of(story.duel.enemy))
 				Duel.recolour(cast,"rival")
 				Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 				bout=Duel.new(hero,cast)
-				guard=_button("PARRY",Vector2(650,608),Vector2(184,69),_parry)
-				dodge=_button("DODGE",Vector2(843,608),Vector2(187,69),_dodge)
-				cut=_button("CUT",Vector2(1041,608),Vector2(206,69),_strike)
-				overlay.on_touch([guard,dodge,cut])
-				_button("CLASS TRICKS",Vector2(1014,528),Vector2(233,60),_tricks)
+				guard=Big.button("PARRY",_parry,"Stops a quick cut")
+				dodge=Big.button("DODGE",_dodge,"Avoids a heavy blow")
+				cut=Big.main(Big.button("ATTACK",_strike))
+				Big.explain(cut,"Wait for an opening")
+				overlay.duel_pad(cut,guard,dodge,Big.button("TRICKS",_tricks,"Special class moves"))
 			else:
-				deck_action=_button("",Vector2(812,606),Vector2(435,75),_objective)
+				deck_action=Big.main(Big.button("",_objective))
+				overlay.pin(deck_action,Vector2(900,590),Vector2(356,108))
 				hint.visible=true
 			_status()
 
@@ -193,8 +200,8 @@ func _choose() -> void:
 	sheet.add_child(_copy(str(story.storybook["opening"]),24))
 	for route in story.storybook["routes"]:
 		var info: Dictionary=story.storybook["routes"][route]
-		sheet.add_child(UI.button(str(info["title"]).to_upper(),func():_confirm(route),62))
-	sheet.add_child(UI.button("SAVE AND TITLE",_exit,54))
+		sheet.add_child(Big.button(str(info["title"]).to_upper(),func():_confirm(route),str({"words":"Use proof, not swords","water":"Sneak everyone out","steel":"One duel to settle it"}.get(route,""))))
+	sheet.add_child(Big.button("SAVE AND QUIT",_exit))
 
 
 func _confirm(route:String) -> void:
@@ -205,32 +212,37 @@ func _confirm(route:String) -> void:
 	var sheet:=_paper(Vector2(870,410)).column
 	sheet.add_child(_copy(str(details["title"]).to_upper(),34,Color("#dfad71")))
 	sheet.add_child(_copy(str(details["stakes"]),25))
-	sheet.add_child(UI.button("STEP ONTO THE PIER",func():
+	sheet.add_child(Big.main(Big.button("DO IT THIS WAY",func():
 		if story.pick(route):
 			_save()
-			_draw(),65))
-	sheet.add_child(UI.button("HEAR THE OTHER OPTIONS",_draw,59))
+			_draw())))
+	sheet.add_child(Big.button("LOOK AT THE OTHER WAYS",_draw,"Nothing is decided yet"))
 
 
 func _status() -> void:
 	if story.stage=="objectives":
 		var v:Dictionary=story.storybook["routes"][story.route]
-		status.text="%s · %d / %d" % [v["title"],story.stage_step+1,v["actions"].size()]
-		caption.text=scene_hint if not scene_hint.is_empty() else "Walk into the ring before committing the next action."
-		hint.position=_at(story.marker())
-		deck_action.text=str(v["labels"][story.stage_step]).to_upper()
-		deck_action.disabled=story.foot.distance_to(story.marker())>1.64
 		var gap:=story.marker()-story.foot
-		beats.text="Ring · %s %.1f m · %s %.1f m" % ["right" if gap.x>=0 else "left",absf(gap.x),"up" if gap.y<=0 else "down",absf(gap.y)]
+		var there:=gap.length()<=1.64
+		var what:=str(v["labels"][story.stage_step])
+		status.text="%s   ·   Step %d of %d" % [v["title"],story.stage_step+1,v["actions"].size()]
+		caption.text=scene_hint if not scene_hint.is_empty() else str(v["stakes"])
+		hint.position=_at(story.marker())
+		compass.aim(what,gap,1.64)
+		deck_action.text=what.to_upper()
+		Big.explain(deck_action,str(v["whys"][story.stage_step]))
+		deck_action.disabled=not there
+		beats.text="You’re here. Press the gold button." if there else "Goal: %s. Follow the compass to the gold ring." % what
 	elif story.stage=="duel":
-		status.text="%s · %d GUARD / %d" % [story.duel.rival_profile()["name"],story.duel.vigour,story.duel.rival_vigour]
-		var cue:=story.duel.cue()
-		overlay.shout(cue)
-		caption.text="Their guard blocks every cut: %s." % story.duel.rival_profile()["teach"]
-		beats.text="Range %.1f m · %s" % [story.foot.distance_to(story.rival_foot),story.duel.exchange]
+		compass.rest()
+		status.text="YOUR HEALTH %d   ·   %s %d" % [story.duel.vigour,str(story.duel.rival_profile()["name"]).to_upper(),story.duel.rival_vigour]
+		overlay.shout(story.duel.cue())
+		caption.text=story.duel.exchange if not story.duel.exchange.is_empty() else "Attacks bounce off until you %s." % story.duel.rival_profile()["teach"]
+		beats.text="Goal: Break the Commodore’s guard, then attack."
 		guard.disabled=not story.duel.sword_telegraph() or story.duel.answer_due()!="parry" or story.duel.parry_wait>0
 		dodge.disabled=story.duel.evade_wait>0
 		cut.disabled=story.duel.swing_wait>0
+		Big.explain(cut,"Now! They’re open" if story.duel.rival_open() else "Wait for an opening")
 
 
 func _camera(alpha:float) -> void:
@@ -260,9 +272,9 @@ func _physics_process(dt:float) -> void:
 		if bout!=null: bout.tick(story.duel)
 		hint.position=cast.position
 		hint.visible=story.duel.sword_telegraph()
-		if hint.visible and not was: get_node("/root/Subs").cue("[Slate raises a cut]" if story.duel.answer_due()=="parry" else "[Slate winds up a heavy blow]")
+		if hint.visible and not was: get_node("/root/Subs").cue("[Quick cut coming: parry it]" if story.duel.answer_due()=="parry" else "[Heavy blow coming: dodge it]")
 		if story.stage!="duel":
-			scene_hint="The line is still open. You can face the Commodore again."
+			scene_hint="You lost this one. You can fight the Commodore again."
 			_save()
 			_draw()
 			return
@@ -294,7 +306,7 @@ func _objective() -> void:
 
 func _parry() -> void:
 	if _held(): return
-	if story.parry(): story.duel.exchange="Parry held."
+	if story.parry(): story.duel.exchange="Good timing! Hold on…"
 	_save()
 
 
@@ -325,16 +337,15 @@ func _tricks() -> void:
 	var sheet:=_paper(Vector2(870,438))
 	panel=sheet
 	var box:=sheet.column
-	box.add_child(_copy("LAST WATCH · CLASS TRICKS",31,Color("#dfad71")))
+	box.add_child(_copy("TRICKS",31,Color("#dfad71")))
 	for i in 4:
 		var facts:Dictionary=story.duel.trick_preview(i)
 		if facts.is_empty(): continue
-		var line:="%s · need %d · %d/36" % [facts["label"],facts["target"],facts["pairs"]]
-		box.add_child(UI.button(line,func():
+		box.add_child(Big.button(str(facts["label"]),func():
 			story.trick(i)
 			_save()
-			_draw(),57))
-	box.add_child(UI.button("BACK TO THE DUEL",_draw,56))
+			_draw(),Big.trick(facts)))
+	sheet.foot.add_child(Big.button("BACK TO THE FIGHT",_draw))
 
 
 func _ending(credits:bool) -> void:
@@ -355,13 +366,13 @@ func _ending(credits:bool) -> void:
 	if credits:
 		for row in story.storybook["credits"]: text.add_child(_copy(row,22))
 	else:
-		text.add_child(_copy("THE EIGHT BERTHS",23,Color("#dfad71")))
+		text.add_child(_copy("WHAT HAPPENED TO YOUR CREW",23,Color("#dfad71")))
 		var names:=story.fates()
 		for who in names: text.add_child(_copy("%s · %s" % [who,names[who]],21))
 	if not credits:
-		paper.foot.add_child(UI.button("READ THE FINAL CREDITS",func():
-			if story.review_credits(): _save(); _draw(),64))
-	paper.foot.add_child(UI.button("SAVE AND TITLE",_exit,58))
+		paper.foot.add_child(Big.main(Big.button("READ THE FINAL CREDITS",func():
+			if story.review_credits(): _save(); _draw())))
+	paper.foot.add_child(Big.button("SAVE AND QUIT",_exit))
 
 
 func _help() -> void:
@@ -373,10 +384,10 @@ func _help() -> void:
 	var sheet:=_paper(Vector2(780,368))
 	panel=sheet
 	var n:=sheet.column
-	n.add_child(_copy("THE WATCH IS PAUSED",32,Color("#dfad71")))
-	n.add_child(_copy("Your exact stage and remaining guard are saved.",22))
-	n.add_child(UI.button("RESUME",func(): pause=false; _draw(),64))
-	n.add_child(UI.button("SAVE AND TITLE",_exit,58))
+	n.add_child(_copy("PAUSED",32,Color("#dfad71")))
+	n.add_child(_copy("Your game is saved.",22))
+	n.add_child(Big.main(Big.button("RESUME",func(): pause=false; _draw())))
+	n.add_child(Big.button("SAVE AND QUIT",_exit,"Go back to the title screen"))
 
 
 func _unhandled_key_input(event:InputEvent) -> void:

@@ -145,9 +145,9 @@ func fates() -> Dictionary:
 		var line:=str(member["text"])
 		if member["status"]=="aboard":
 			match navy_result:
-				"charter": line+=" A witness list names the people they answer to."
-				"crossing": line+=" Their next watch runs the free channel."
-				"yield": line+=" They carry testimony from the Commodore's pier."
+				"charter": line+=" They help run the harbour now."
+				"crossing": line+=" They help keep the open channel safe."
+				"yield": line+=" They tell everyone what happened on the pier."
 		epilogue[name]=line
 	return epilogue
 
