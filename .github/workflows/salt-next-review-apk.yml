@@ -1,0 +1,198 @@
+name: Salt pinned Android review (private transport)
+# Workflow-only review copy of the Android export lane, derived from build #47.
+# NO PR, merge, release, or plaintext artifact. The committed certificate is a
+# one-time public encryption recipient, never the studio APK signing key.
+on:
+  push:
+    branches: [gpt/salt-next-review-apk-6eae3d3f]
+    paths: [".github/workflows/salt-next-review-apk.yml"]
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.8-stable
+  SOURCE_SHA: 6eae3d3fae2f6631990fc07afdb6a5e2b3b4c631
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Assert frozen source
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Check build permissions
+        run: /usr/bin/python3 tools/test_build_permissions.py
+      - name: Install Godot
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          # 4.8.x only: fail if CI or the project drifts off 4.8.
+          godot --version | grep -q "^4\.8\." || { echo "Godot must be 4.8.x, got $(godot --version)"; exit 1; }
+          grep -q 'config/features=PackedStringArray("4.8"' project.godot || { echo "project.godot config/features must be 4.8"; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg >/dev/null   # update first: a stale runner index 404s (Nov 25)
+      - name: Import
+        run: timeout 300 godot --headless --path . --import || true
+      - name: Parse every script
+        # With autoloads loaded (plain --check-only reports false errors for them). A parse
+        # error makes a scene hang instead of failing, so this runs first.
+        run: timeout 120 godot --headless --path . --script tools/check_scripts.gd 2>&1 | tee check.log; grep -q "^SCRIPTS OK" check.log
+      - name: Buffer sender only makes drafts
+        run: python3 tools/test_buffer_drafts.py
+      - name: Audio intake converts, levels and logs uploads; every clip has a SOURCES.md row
+        run: python3 tools/test_audio_intake.py
+      - name: Rule lock + duff-ok guard
+        run: sh tools/test_rule_lock.sh
+      - name: Rule tests
+        # A test that crashes stops without failing a check, so a SCRIPT ERROR is a failure too.
+        run: XDG_DATA_HOME=$(mktemp -d) timeout 120 godot --headless --path . --script tests/run_tests.gd 2>&1 | tee tests.log; grep -q "^ALL PASS" tests.log && ! grep -q "SCRIPT ERROR" tests.log
+      - name: Autoplay (boot -> intro -> title -> play -> pause -> settings -> continue -> game over -> title)
+        run: |
+          mkdir -p renders
+          tools/autoplay.sh $PWD/renders
+          ! grep -qE "^FAIL|SCRIPT ERROR" autoplay.log
+          grep -q "^CLIP PASS" autoplay.log
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Assert frozen source
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot + export templates
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          # 4.8.x only: fail if CI or the project drifts off 4.8.
+          godot --version | grep -q "^4\.8\." || { echo "Godot must be 4.8.x, got $(godot --version)"; exit 1; }
+          grep -q 'config/features=PackedStringArray("4.8"' project.godot || { echo "project.godot config/features must be 4.8"; exit 1; }
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+      - name: Signing key (the keystone)
+        # Android only installs an update over an app signed with the SAME key. The keystone signs
+        # every Duff game except Lethemoor (own key). Pirate RPG has no throwaway fallback.
+        env:
+          KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
+        run: |
+          bash signing/unlock.sh
+          mkdir -p ~/.config/godot
+          MM=$(echo "$GODOT_VERSION" | cut -d- -f1 | cut -d. -f1,2)
+          cat > ~/.config/godot/editor_settings-$MM.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$PWD/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          TRES
+          cp ~/.config/godot/editor_settings-$MM.tres ~/.config/godot/editor_settings-4.tres
+      - name: Stamp build number, repo and package name
+        run: |
+          REVIEW_CODE=$((47 + GITHUB_RUN_NUMBER))
+          echo "REVIEW_CODE=$REVIEW_CODE" >> "$GITHUB_ENV"
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          SLUG=$(echo "$REPO_NAME" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')
+          case "$SLUG" in [0-9]*) SLUG="g$SLUG";; esac
+          # sed reads a bare & as "the text I matched", so the name is escaped: Salt & Articles.
+          TITLE=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot | sed 's/[&/\]/\\&/g')
+          echo "${SOURCE_SHA::7} $(date -u +%Y-%m-%d) #$REVIEW_CODE" > build.txt
+          echo "$REVIEW_CODE" > build_code.txt
+          echo "$GITHUB_REPOSITORY" > repo.txt
+          sed -i "s/^version\/code=.*/version\/code=$REVIEW_CODE/; s/^version\/name=.*/version\/name=\"0.1.$REVIEW_CODE\"/" export_presets.cfg
+          sed -i "s/^package\/unique_name=.*/package\/unique_name=\"com.duffpowell.$SLUG\"/; s/^package\/name=.*/package\/name=\"$TITLE\"/" export_presets.cfg
+          grep -nE "^(version|package)/" export_presets.cfg
+          echo "APK=$REPO_NAME.apk" >> $GITHUB_ENV
+      - name: Import
+        run: timeout 300 godot --headless --path . --import || true
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -o pipefail
+          mkdir -p build/android
+          godot --headless --path . --export-debug "Android" build/android/$APK 2>&1 | tee export.log
+          grep -A8 "configuration errors" export.log || true
+          test -f build/android/$APK
+          bash signing/unlock.sh --verify-apk "build/android/$APK"
+          ls -la build/android
+      - name: Check the APK can update itself
+        run: |
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt
+          $AAPT dump badging build/android/$APK | grep "^package:"
+          $AAPT dump badging build/android/$APK | grep "^application-label:"
+          # The name under the icon is the game's name, read out of the finished app.
+          NAME=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot)
+          test -n "$NAME"
+          $AAPT dump badging build/android/$APK | grep -qxF "application-label:'$NAME'"
+          $AAPT dump permissions build/android/$APK | tee perms.txt
+          grep -q "REQUEST_INSTALL_PACKAGES" perms.txt
+          grep -q "android.permission.INTERNET" perms.txt
+          grep -q "android.permission.VIBRATE" perms.txt
+          $AAPT dump badging build/android/$APK | grep -q "versionCode='$REVIEW_CODE'"
+      - name: The finished app has no testers' menu
+        # Runs the app's own files on the same kind of engine, and tries every way in on its title.
+        run: |
+          command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null; }
+          tools/test_export_menu.sh "build/android/$APK"
+      - name: The app carries its own set of the art, whole, and not the browser's
+        run: tools/test_export_art.sh "build/android/$APK" hi
+
+      - name: Prepare private review transport
+        run: |
+          set -euo pipefail
+          APK_PATH="build/android/$APK"
+          sha256sum "$APK_PATH"
+          stat -c 'APK bytes: %s' "$APK_PATH"
+          cat > "$RUNNER_TEMP/review-encryption-cert.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEKzCCApOgAwIBAgIUT0ao3qpcO2WmGrrFTKJVRsr6OVwwDQYJKoZIhvcNAQEL
+          BQAwJTEjMCEGA1UEAwwaU2FsdCByZXZpZXcgdHJhbnNwb3J0IG9ubHkwHhcNMjYx
+          MjI5MTc0NzU1WhcNMjYxMjMxMTc0NzU1WjAlMSMwIQYDVQQDDBpTYWx0IHJldmll
+          dyB0cmFuc3BvcnQgb25seTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AItFN1FKwmtx0L4aTLf6Jpll+6kTDpBkKD2q33V4keCpKwRnFevn8JGPJmUOBjTO
+          8/UFGfXxcgt6PQN6Zn6UpQnSP5E5FBVQ/O+LHxOFlXI/zk+yBOGoEYrqKUstBSN3
+          EsuNHBstNJXbpmPwGk1A4cKzGhHZlT6nT90BeYPyYZs38vYZ+Rv4qDVtVzMEDWWC
+          /1BttUostdDUVNa3qFpp53dxi5tBLzk1dOzir7me0yLp+oxlII8YL5HHq4PPefKc
+          YyC0Zh9d+SX+CgXM01OAmw4WqRc3PNu51CYK7XUntbguEhG6h5kFP2brotAwyGA4
+          8Clmk84P62MtAHE5F/I0DY8HMiIvp209ULH9v5JEUX2NZg4tNoduGO6+Uz4ez61N
+          U1X36qUz025d2eXpNsxV3Q9G+83h2YNVFcYW4NLqB5FjbLVrmXQZQf3u0jmH1eox
+          IASCw23dpSWE1qrUm7Qz9oqwSe1B/30fDdd4LEm0CsoozsZDfl6EkD6ZDTn9iiSA
+          ewIDAQABo1MwUTAdBgNVHQ4EFgQUR50y+8j5ysI2HjtgXLcBwYOA+dkwHwYDVR0j
+          BBgwFoAUR50y+8j5ysI2HjtgXLcBwYOA+dkwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAVlnmhhSWXtpltnpUcX7vWbb3C898aT+xlj3GWKyQB3ED
+          19a7fZNZAwk+FpyL/7RowOflfGxZe1e9MzHVeEC0LuXpSH9OifTZ3oLZVwq1/swQ
+          7vHAVV3AyiXmu6HHyWk3Mj6v3P6ujbOf1BuVNfzFZSZE/yeKQOnaB3Yfqa5Nbmnm
+          fXY+0LtAPqXj6UywACqT3rg6BmoFijtQbIfzgrKsbxykFXt2yTRMKyVsh/yH1HoL
+          8D85gqjB/KAkpkY3AFqNLYQxekYrXp38GhmkLqvgCGlPwQmxeJydIs8TIiwX5LXC
+          e4naSI03r2pHWeX0+pv7l5vi/cl6cGCxmMUM0l4ZvxPRFT6laGImfoWBzJx4uVzy
+          4/0l37sXdoKEr/PrrbHAMvkzVUOEumdgNoBhZOty2G7HtrBQX0t8bYzAZ8Ji+msx
+          zxjdTJUj0Knqh//FUKMyehkumkVwXDTOhidapO5giwnJqI8pEhaDo3x3YHfS+ReM
+          nkU6FiTzFzGpZSLn5rWL
+          -----END CERTIFICATE-----
+          CERT
+          openssl cms -encrypt -binary -aes-256-gcm -in "$APK_PATH" -outform DER -out "$RUNNER_TEMP/salt-review.apk.cms" "$RUNNER_TEMP/review-encryption-cert.pem"
+          test -s "$RUNNER_TEMP/salt-review.apk.cms"
+          sha256sum "$RUNNER_TEMP/salt-review.apk.cms"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salt-review-encrypted-6eae3d3f
+          path: ${{ runner.temp }}/salt-review.apk.cms
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
