@@ -38,7 +38,9 @@ for Iven Chalk, Sada Lean, Tern Low, Berrit Rook and Pell Stave. Read
 saves are untouched. After touching a fight, run `test_salt_sword_work_follows_the_rules`.
 
 Dec 29: the second batch is in too (class outfits, ships, open sea, four beasts, eleven shores), and the five heads were
-carved again from the portraits. Still plain: the six ship rooms, and heads for Eda, Pip, Hali, Lav and Moss.
+carved again from the portraits. Then the rest: six ship rooms, ten more heads, the title ship, the ring you stand in, both
+charts, and every menu and button. Nothing a player sees is a plain shape any more. Buttons also stand further apart, and
+the sea and shore menus are two columns.
 
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.
@@ -52,4 +54,5 @@ plainer and there should be a compass pointing to quest objectives". Rules, odds
   riddle unless the "clue" class skill is won; the Three Pennies dig is needed for the story, so the compass leads to it.
 - **Words:** all in `assets/pirate.json` and the rules files. Every change, side by side: [PLAIN-WORDS](PLAIN-WORDS.md).
   "Guard" used to mean both health and blocking. Now health is health and guard is only blocking.
+- **Joined with the art pass (#16):** its painted planks, boards and 30-unit gaps are kept; `big.gd` paints the gold button.
 - **Checks:** the drawn region test sails and walks by the compass alone (`PIRATE COMPASS PASS`).

@@ -2,6 +2,7 @@ extends Node3D
 const Art=preload("res://scripts/pirate_assets.gd")
 const Story=preload("res://scripts/pirate/finale_rules.gd")
 const UI=preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const File=preload("res://scripts/save_game.gd")
 const StuckSave=preload("res://scripts/pirate/stuck_save.gd")
 const Stick=preload("res://scripts/pirate/spine_stick.gd")
@@ -119,12 +120,13 @@ func _button(text:String, at:Vector2, size:Vector2, action:Callable) -> Button:
 
 
 func _paper(size:Vector2) -> Card:
-	var a:=Card.new(size,_paper_look(),10)
+	var a:=Card.new(size,_paper_look(),24)
 	overlay.add_child(a)
 	return a
 
 
-func _paper_look() -> StyleBoxFlat:
+func _paper_look() -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20,15))
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("#191826")
 	style.border_color=Color("#b38c54")
@@ -171,9 +173,9 @@ func _draw() -> void:
 			header.add_child(status)
 			header.add_child(caption)
 			header.add_child(beats)
-			_button("PAUSE",Vector2(1072,20),Vector2(184,84),_help)
+			_button("PAUSE",Vector2(1072,18),Vector2(184,84),_help)
 			compass=Compass.new()
-			overlay.pin(compass,Vector2(1030,118),Compass.SIZE)
+			overlay.pin(compass,Compass.PLACE,Compass.SIZE)
 			thumb=Stick.new()
 			overlay.pin(thumb,Stick.PLACE,Stick.EXTENT)
 			if story.stage=="duel":
@@ -189,7 +191,7 @@ func _draw() -> void:
 				overlay.duel_pad(cut,guard,dodge,Big.button("TRICKS",_tricks,"Special class moves"))
 			else:
 				deck_action=Big.main(Big.button("",_objective))
-				overlay.pin(deck_action,Vector2(900,590),Vector2(356,108))
+				overlay.pin(deck_action,Vector2(900,594),Vector2(356,104))
 				hint.visible=true
 			_status()
 

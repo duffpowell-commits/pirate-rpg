@@ -6,8 +6,9 @@ extends RefCounted
 ## is ~0.77 dp, so 48 dp is ~62 units. MIN_TOUCH = 72 leaves room for fat fingers; GAP keeps
 ## buttons from touching.
 
+const Board = preload("res://scripts/salt/board.gd")
 const MIN_TOUCH := 72
-const GAP := 18
+const GAP := 26
 
 const BG := Color("12161f")
 const PANEL := Color("1d2433")
@@ -58,14 +59,14 @@ static func theme() -> Theme:
 	t.default_font_size = font_size(22)
 	var hc := contrast()
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		if not hc:
+			t.set_stylebox(state, "Button", Board.cut({"hover": "plank_over", "pressed": "plank_down", "disabled": "plank_dead"}.get(state, "plank"), Vector2(20, 10)))
+			continue
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("2b3448"), "hover": Color("33405a"), "pressed": Color("4a5878"),
-			"focus": Color("2b3448"), "disabled": Color("1f2533")}[state]
-		if hc:
-			sb.bg_color = Color.BLACK if state != "pressed" else Color("333333")
+		sb.bg_color = Color.BLACK if state != "pressed" else Color("333333")
 		sb.set_corner_radius_all(14)
-		sb.set_border_width_all(3 if hc else 2)
-		sb.border_color = Color.WHITE if hc else (ACCENT if state == "pressed" else Color("4a5878"))
+		sb.set_border_width_all(3)
+		sb.border_color = Color.WHITE
 		sb.content_margin_left = 18
 		sb.content_margin_right = 18
 		sb.content_margin_top = 10
@@ -74,34 +75,28 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Button", ink())
 	t.set_color("font_pressed_color", "Button", ACCENT)
 	t.set_color("font_hover_color", "Button", ink())
-	t.set_color("font_disabled_color", "Button", DIM)
+	t.set_color("font_disabled_color", "Button", DIM if hc else Color("c3bab0"))
 	t.set_color("font_color", "Label", ink())
 	var p := StyleBoxFlat.new()
 	p.bg_color = panel_color()
 	p.set_corner_radius_all(20)
-	p.set_border_width_all(3 if hc else 2)
-	p.border_color = Color.WHITE if hc else ACCENT.darkened(0.3)
+	p.set_border_width_all(3)
+	p.border_color = Color.WHITE
 	p.content_margin_left = 24
 	p.content_margin_right = 24
 	p.content_margin_top = 22
 	p.content_margin_bottom = 22
-	t.set_stylebox("panel", "PanelContainer", p)
+	t.set_stylebox("panel", "PanelContainer", p if hc else Board.cut("board", Vector2(24, 22)))
+	if not hc:
+		for state in ["normal", "focus"]: t.set_stylebox(state, "TextEdit", Board.cut("plank_dead", Vector2(20, 16)))
+		t.set_color("font_placeholder_color", "TextEdit", Color("c3bab0"))
+	t.set_color("font_color", "TextEdit", ink())
 	# Sliders: a fat grabber so a thumb can hold it.
-	var grab := GradientTexture2D.new()
-	grab.width = 44
-	grab.height = 44
-	grab.fill = GradientTexture2D.FILL_RADIAL
-	grab.fill_from = Vector2(0.5, 0.5)
-	grab.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, ACCENT)
-	g.set_offset(1, 0.98)
-	g.set_color(1, Color(ACCENT, 0))
-	grab.gradient = g
+	var grab := preload("res://assets/salt/ui/ui_grab.png")
 	t.set_icon("grabber", "HSlider", grab)
 	t.set_icon("grabber_highlight", "HSlider", grab)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("4a5878")
+	track.bg_color = Color("5a4a46")
 	track.content_margin_top = 8
 	track.content_margin_bottom = 8
 	track.set_corner_radius_all(6)

@@ -1,5 +1,6 @@
 extends Control
 ## One pointer owns the joystick until release. A second finger can tap Attack.
+const Board = preload("res://scripts/salt/board.gd")
 const PLACE := Vector2(24,484)      # on the 1280x720 sheet
 const EXTENT := Vector2(214,214)
 var axis := Vector2.ZERO
@@ -52,6 +53,5 @@ func cancel() -> void:
 func _draw() -> void:
 	var center := size / 2
 	var radius := size.x * 0.44
-	draw_circle(center,radius,Color("#211f33b0"),true,-1,true)
-	draw_arc(center,radius,0,TAU,48,Color("#f5cb79"),3,true)
-	draw_circle(center+axis*radius*0.60,radius*0.32,Color("#f4d7a8"),true,-1,true)
+	draw_texture_rect(Board.RING,Rect2(center-Vector2.ONE*radius*1.03,Vector2.ONE*radius*2.06),false)
+	draw_texture_rect(Board.KNOB,Rect2(center+axis*radius*0.60-Vector2.ONE*radius*0.33,Vector2.ONE*radius*0.66),false)

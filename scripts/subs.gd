@@ -5,11 +5,13 @@ extends CanvasLayer
 ## Lines queue up; each shows for about a second plus a bit per word.
 
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 
 var _queue: Array[String] = []
 var _label: Label
 var _bg: PanelContainer
 var _left := 0.0
+var hush := false                      # a card is up: sounds in [brackets] wait behind it, so they never cover its buttons
 
 
 func _ready() -> void:
@@ -20,6 +22,7 @@ func _ready() -> void:
 	_bg.anchor_right = 0.95
 	_bg.anchor_top = 0.78
 	_bg.anchor_bottom = 0.78
+	_bg.grow_vertical = Control.GROW_DIRECTION_BOTH      # four lines of big text stay on the screen
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0, 0, 0, 0.75)
@@ -28,7 +31,7 @@ func _ready() -> void:
 	sb.content_margin_right = 14
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
-	_bg.add_theme_stylebox_override("panel", sb)
+	_bg.add_theme_stylebox_override("panel", sb if UI.contrast() else Board.cut("board", Vector2(20, 11), 0.94))
 	add_child(_bg)
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -58,6 +61,7 @@ func tell(line: String) -> void:
 func clear() -> void:
 	_queue.clear()
 	_left = 0.0
+	hush = false
 	_bg.visible = false
 	_bg.offset_left = 0
 	_bg.offset_right = 0
@@ -87,3 +91,4 @@ func _process(dt: float) -> void:
 		_label.add_theme_color_override("font_color", UI.ink())
 		_bg.visible = true
 		_left = 1.2 + 0.3 * line.split(" ").size()
+	if _left > 0.0: _bg.visible = not (hush and _label.text.begins_with("["))

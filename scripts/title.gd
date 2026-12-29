@@ -83,34 +83,11 @@ func _plank(node_name: String, label: String, action: Callable) -> Button:
 	return button
 
 func _style_plank(button: Button, font: int) -> void:
-	var hc := UI.contrast()
+	# The planks come from the theme, the same ones every other screen uses.
 	button.add_theme_font_size_override("font_size", UI.font_size(font))
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal": Color("56321e"), "hover": Color("70462c"), "pressed": Color("382313"), "disabled": Color("352923"), "focus": Color("56321e")}[state]
-		if hc: style.bg_color = Color.BLACK
-		style.border_color = Color.WHITE if hc else (Color("66554a") if state == "disabled" else Color("be9251"))
-		style.set_border_width_all(3)
-		style.border_width_bottom = 6
-		style.set_corner_radius_all(5)
-		style.shadow_color = Color(0.05,0.02,0.01,0.8)
-		style.shadow_size = 6
-		style.shadow_offset = Vector2(0, 4)
-		style.content_margin_left = 12
-		style.content_margin_right = 12
-		button.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(state, Color.WHITE if hc else Color("f8e0ad"))
+		button.add_theme_color_override(state, Color.WHITE if UI.contrast() else Color("f8e0ad"))
 	button.add_theme_color_override("font_disabled_color", Color("c2aa91"))
-	# Brass fasteners are part of the plank surface, not extra controls.
-	if not button.has_meta("fittings"):
-		button.set_meta("fittings", true)
-		button.draw.connect(func():
-			if not UI.contrast():
-				for y in [10.0, 15.0, button.size.y - 17.0]:
-					button.draw_line(Vector2(18,y), Vector2(button.size.x - 18,y + 1), Color(0.15,0.07,0.02,0.45), 2.0)
-			for x in [12.0, button.size.x - 12.0]:
-				button.draw_circle(Vector2(x, button.size.y * 0.5), 4.0, Color("ba8a4b") if not button.disabled else Color("776354")))
 
 func _layout() -> void:
 	if size.x < 1.0 or size.y < 1.0: return

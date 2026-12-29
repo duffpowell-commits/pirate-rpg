@@ -3,8 +3,10 @@ extends Control
 ## up is ahead of you. The words under it say what that is and how far.
 
 const UI = preload("res://scripts/ui.gd")
-const SIZE := Vector2(226,226)
-const DIAL := 62.0
+const Board = preload("res://scripts/salt/board.gd")
+const PLACE := Vector2(1030,128)      # on the 1280x720 sheet
+const SIZE := Vector2(226,230)
+const DIAL := 58.0
 var heading := 0.0          # clockwise from straight up, in radians
 var metres := 0.0
 var goal := ""
@@ -18,8 +20,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_to_group("compass")
 	visible = false
-	_far = _words(20,"#ffd98a",DIAL*2+10,28)
-	_name = _words(17,"#fff0ce",DIAL*2+36,SIZE.y-DIAL*2-42)
+	_far = _words(20,"#ffd98a",DIAL*2+18,28)
+	_name = _words(17,"#fff0ce",DIAL*2+42,SIZE.y-DIAL*2-54)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name.max_lines_visible = 2
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -62,13 +64,11 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color.BLACK if UI.contrast() else Color(0.11,0.10,0.16,0.9)
-	plate.border_color = Color.WHITE if UI.contrast() else Color("#b78d61")
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(12)
-	draw_style_box(plate,Rect2(Vector2.ZERO,size))
-	var mid := Vector2(size.x*0.5,DIAL+9)
+	if UI.contrast():
+		draw_rect(Rect2(Vector2.ZERO,size),Color.BLACK)
+		draw_rect(Rect2(Vector2.ZERO,size),Color.WHITE,false,3.0)
+	else: draw_style_box(Board.cut("board",Vector2.ZERO,0.94),Rect2(Vector2.ZERO,size))
+	var mid := Vector2(size.x*0.5,DIAL+16)
 	draw_circle(mid,DIAL,Color("#251a1d"),true,-1,true)
 	draw_circle(mid,DIAL-5,Color("#c9a06b"),true,-1,true)
 	draw_circle(mid,DIAL-13,Color("#ead2a4"),true,-1,true)

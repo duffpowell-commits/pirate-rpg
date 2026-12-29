@@ -1,6 +1,7 @@
 extends Node3D
 const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const Rules = preload("res://scripts/pirate/nearwater_rules.gd")
 const StateFile = preload("res://scripts/save_game.gd")
 const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
@@ -134,7 +135,7 @@ func _scene() -> void:
 	bout=null
 	last_battle=""
 	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
-	var air:=Weather.new("storm" if logbook.boarding else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
+	var air:=Weather.new("storm" if logbook.boarding else "below" if logbook.room>=0 else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
 	realm.add_child(air)
 	if logbook.boarding:
 		_board_intro()
@@ -199,7 +200,8 @@ func plate(pos: Vector2, extent: Vector2, opacity:float) -> PanelContainer:
 	return pad
 
 
-func _plate_look(opacity:float) -> StyleBoxFlat:
+func _plate_look(opacity:float) -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20,15),opacity)
 	var s:=StyleBoxFlat.new()
 	s.bg_color=Color(0.09,0.08,0.14,opacity)
 	s.border_color=Color("#b98f65")
@@ -224,7 +226,7 @@ func _hud() -> void:
 		c.queue_free()
 	panel=null
 	dim=null
-	var header:=plate(Vector2(24,18),Vector2(900,148),0.91)
+	var header:=plate(Vector2(24,18),Vector2(866,148),0.91)
 	var words:=VBoxContainer.new()
 	header.add_child(words)
 	place=label("",22,"#edc589")
@@ -242,9 +244,9 @@ func _hud() -> void:
 	action=null
 	boat_button=null
 	compass=Compass.new()
-	canvas.pin(compass,Vector2(1030,118),Compass.SIZE)
-	if not logbook.boarding and logbook.room<0: button("MAP",Vector2(944,20),Vector2(146,84),_world_chart)
-	button("MENU",Vector2(1106,20),Vector2(150,84),_menu)
+	canvas.pin(compass,Compass.PLACE,Compass.SIZE)
+	if not logbook.boarding and logbook.room<0: button("MAP",Vector2(924,18),Vector2(146,84),_world_chart)
+	button("MENU",Vector2(1100,18),Vector2(156,84),_menu)
 	stick=Stick.new()
 	canvas.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if logbook.boarding:
@@ -255,20 +257,20 @@ func _hud() -> void:
 		canvas.duel_pad(board_swing,board_guard,board_dash,Big.button("TRICKS",_board_tricks,"Special class moves"))
 	elif logbook.room>=0:
 		action=_gold("BUILD IT",_room_fit)
-		Big.explain(button("LEAVE THE ROOM",Vector2(900,474),Vector2(356,108),_room_leave),"Go back to your ship")
+		Big.explain(button("LEAVE THE ROOM",Vector2(900,460),Vector2(356,104),_room_leave),"Go back to your ship")
 	elif logbook.port<0:
-		port_fire=button("FIRE LEFT",Vector2(804,590),Vector2(220,108),func():_fire("port"))
-		starboard_fire=button("FIRE RIGHT",Vector2(1036,590),Vector2(220,108),func():_fire("starboard"))
+		port_fire=button("FIRE LEFT",Vector2(806,594),Vector2(210,104),func():_fire("port"))
+		starboard_fire=button("FIRE RIGHT",Vector2(1046,594),Vector2(210,104),func():_fire("starboard"))
 		canvas.on_touch([port_fire,starboard_fire])
 		dock=_gold("LAND",_dock)
-		job_button=button("SEA JOBS",Vector2(900,474),Vector2(356,108),_jobs)
+		job_button=button("SEA JOBS",Vector2(900,460),Vector2(356,104),_jobs)
 	else:
 		action=_gold("LOOK AROUND",_land)
-		boat_button=button("LEAVE PORT",Vector2(900,474),Vector2(356,108),_cast)
+		boat_button=button("LEAVE PORT",Vector2(900,460),Vector2(356,104),_cast)
 		if logbook.port>=4 or not logbook.faction_reaction().is_empty():
-			shore_parley=button("MAKE A DEAL",Vector2(660,590),Vector2(228,108),_show_shore_check)
+			shore_parley=button("MAKE A DEAL",Vector2(642,594),Vector2(228,104),_show_shore_check)
 		if logbook.port>0 and not logbook.signature_here().is_empty():
-			signature_button=button("CLASS SKILL",Vector2(660,474),Vector2(228,108),_show_signature)
+			signature_button=button("CLASS SKILL",Vector2(642,460),Vector2(228,104),_show_signature)
 			Big.explain(signature_button,"Only a %s can do this" % str(Art.catalog()["voyage"]["classes"][logbook.class_choice]).to_lower())
 	_update()
 
@@ -276,7 +278,7 @@ func _hud() -> void:
 ## The big gold button at the bottom right: the thing to do next.
 func _gold(words:String, on_press:Callable) -> Button:
 	var b:=Big.main(Big.button(words,on_press))
-	canvas.pin(b,Vector2(900,590),Vector2(356,108))
+	canvas.pin(b,Vector2(900,594),Vector2(356,104))
 	return b
 
 
@@ -374,7 +376,7 @@ func _update() -> void:
 		if fighting:
 			job_button.visible=false
 			var foe: Dictionary=logbook.opponent()
-			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING AT YOU" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
+			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
 			place.text="YOUR SHIP %d / %d   ·   %s %d / %d" % [logbook.hull,logbook.max_hull,str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())]
 			task.text=words if not words.is_empty() else str(foe["label"])
 			var gap:float=logbook.boat.distance_to(logbook.target)
@@ -621,7 +623,7 @@ func _modal(title:String, description:String) -> VBoxContainer:
 	_close()
 	stick.cancel()
 	dim=canvas.shade(Color(0.03,0.03,0.06,0.48))
-	panel=Card.new(Vector2(870,464),_plate_look(0.98),14)
+	panel=Card.new(Vector2(870,464),_plate_look(0.98),24)
 	canvas.add_child(panel)
 	var col:VBoxContainer=panel.column
 	col.add_child(label(title,35,"#edc589"))
@@ -774,8 +776,8 @@ func _menu() -> void:
 	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
 	var grid:=GridContainer.new()
 	grid.columns=2
-	grid.add_theme_constant_override("h_separation",14)
-	grid.add_theme_constant_override("v_separation",12)
+	grid.add_theme_constant_override("h_separation",26)
+	grid.add_theme_constant_override("v_separation",24)
 	panel.column.add_child(grid)
 	panel.column.move_child(grid,2)
 	for row in [["SHIPYARD","Buy a bigger ship or build rooms",_shipyard],["SEA JOBS","Hunts, treasure and curses for silver",_job_list],
@@ -1050,18 +1052,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func const_chart(lead: Dictionary) -> Control:
-	var paper:=ColorRect.new()
-	paper.color=Color("#dbbe92")
-	paper.custom_minimum_size=Vector2(820,134)
-	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var paper:=Art.picture("textures","deck_chart_paper",Vector2(820,134))
+	paper.stretch_mode=TextureRect.STRETCH_SCALE
 	var chart_rect:=Rect2(70,14,670,106)
-	for i in 8:
-		var waking:=ColorRect.new()
-		waking.color=Color("#b08f6a")
-		waking.size=Vector2(580,1)
-		waking.position=Vector2(126,18+i*14)
-		waking.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		paper.add_child(waking)
 	for mark in logbook.harbours:
 		var bay:=label("◊",19,"#4d4235")
 		bay.position=_chart_pos(chart_rect,mark)
@@ -1093,7 +1086,7 @@ func _shot_line(from: Vector3, toward: Vector3) -> void:
 	flight.mesh=core
 	var glow:=StandardMaterial3D.new()
 	glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color=Art.color("gold")
+	glow.albedo_color=Art.color("foam")
 	flight.material_override=glow
 	realm.add_child(flight)
 	flight.global_position=from

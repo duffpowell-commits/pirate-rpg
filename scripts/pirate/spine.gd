@@ -2,6 +2,7 @@ extends Node3D
 ## M1: a walkable port/deck around the deterministic voyage spine.
 const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const Rules = preload("res://scripts/pirate/voyage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
@@ -208,7 +209,8 @@ func _glass(name: String, at: Vector2, extent: Vector2) -> PanelContainer:
 	return pane
 
 
-func _glass_look(opacity: float) -> StyleBoxFlat:
+func _glass_look(opacity: float) -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20, 15),opacity)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11,0.10,0.16,opacity)
 	style.border_color = Color("#b78d61")
@@ -261,7 +263,7 @@ func _creator_grid(into: Control, gap: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation",gap)
-	grid.add_theme_constant_override("v_separation",8)
+	grid.add_theme_constant_override("v_separation",20)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	into.add_child(grid)
 	return grid
@@ -269,8 +271,7 @@ func _creator_grid(into: Control, gap: int) -> GridContainer:
 
 ## Page one: where you come from and what you do.
 func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
-	screen.add_child(_wrap("WHO ARE YOU?",34))
-	screen.add_child(_wrap("Pick where you grew up and what kind of pirate you are.",21))
+	screen.add_child(_wrap("WHO ARE YOU?",32))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",36)
 	screen.add_child(row)
@@ -282,7 +283,7 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		col.add_theme_constant_override("separation",10)
 		row.add_child(col)
 		col.add_child(_wrap("Where you grew up" if side == 0 else "What you do",23,"#edc589"))
-		var grid := _creator_grid(col,10)
+		var grid := _creator_grid(col,22)
 		var names: Array = voyage.data["origins"].map(func(o): return o["name"]) if side == 0 else voyage.data["classes"]
 		for i in names.size():
 			var pick := Big.button(("◊  " if i == (origin if side == 0 else role) else "")+str(names[i]),func():
@@ -295,7 +296,14 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		var gifts := PackedStringArray()
 		for i in start.size():
 			if int(start[i]) > 0: gifts.append("+%d %s" % [int(start[i]),voyage.data["stats"][i]])
-		col.add_child(_wrap("%s You start with %s." % [voyage.data["origins"][origin]["opening"],", ".join(gifts)] if side == 0 else "%s: %s" % [voyage.data["classes"][role],voyage.data["class_help"][role]],20))
+		if side == 0: col.add_child(_wrap("%s You start with %s." % [voyage.data["origins"][origin]["opening"],", ".join(gifts)],20))
+		else:
+			# Seven classes leave the eighth place free for what the picked one is like.
+			var about := _wrap(str(voyage.data["class_help"][role]),18)
+			about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			grid.add_child(about)
 	ways.add_child(Big.button("BACK TO TITLE",_leave))
 	ways.add_child(Big.main(Big.button("NEXT",func(): spending = true; _creator())))
 
@@ -306,11 +314,10 @@ func _creator_points(screen: VBoxContainer, ways: HBoxContainer) -> void:
 	screen.add_child(_wrap("WHAT ARE YOU GOOD AT?",34))
 	screen.add_child(_wrap("You have %d point%s left to spend. Higher numbers make your dice rolls easier." % [left,"" if left == 1 else "s"],21,"#edc589"))
 	var grid := _creator_grid(screen,48)
-	grid.add_theme_constant_override("v_separation",16)
 	for i in Rules.ORIGIN_STATS:
 		var stat := HBoxContainer.new()
 		stat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stat.add_theme_constant_override("separation",10)
+		stat.add_theme_constant_override("separation",22)
 		var words := VBoxContainer.new()
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -363,7 +370,7 @@ func _hud() -> void:
 	if voyage.step in ["ending","credits"]:
 		_ending_panel()
 		return
-	var pane := _glass("Ledger",Vector2(24,18),Vector2(900,148))
+	var pane := _glass("Ledger",Vector2(24,18),Vector2(866,148))
 	var words := VBoxContainer.new()
 	pane.add_child(words)
 	purse = _wrap("",22,"#edc589")
@@ -372,10 +379,10 @@ func _hud() -> void:
 	words.add_child(body)
 	clue = _wrap("",20,"#edc589")
 	words.add_child(clue)
-	overlay.pin(Big.button("MAP",_chart),Vector2(944,20),Vector2(146,84))
-	overlay.pin(Big.button("MENU",_menu),Vector2(1106,20),Vector2(150,84))
+	overlay.pin(Big.button("MAP",_chart),Vector2(924,18),Vector2(146,84))
+	overlay.pin(Big.button("MENU",_menu),Vector2(1100,18),Vector2(156,84))
 	compass = Compass.new()
-	overlay.pin(compass,Vector2(1030,118),Compass.SIZE)
+	overlay.pin(compass,Compass.PLACE,Compass.SIZE)
 	stick = Stick.new()
 	overlay.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if voyage.step == "fight":
@@ -393,8 +400,8 @@ func _hud() -> void:
 			var says: Array = PHASE_BUTTON.get(voyage.step,["CONTINUE","","Carry on"])
 			action = Big.main(Big.button(says[0],_check_button if voyage.step == "check" else _interact))
 			Big.explain(action,says[1])
-			if scene_kind == "deck": overlay.pin(Big.button("SET SAIL",_sail,"Go and explore the islands"),Vector2(900,474),Vector2(356,100))
-		overlay.pin(action,Vector2(900,590),Vector2(356,108))
+			if scene_kind == "deck": overlay.pin(Big.button("SET SAIL",_sail,"Go and explore the islands"),Vector2(900,460),Vector2(356,104))
+		overlay.pin(action,Vector2(900,594),Vector2(356,104))
 	_sync_hud()
 
 
@@ -592,7 +599,7 @@ func _dialog(name: String, size: Vector2) -> VBoxContainer:
 	if stick != null:
 		stick.cancel()
 	modal_shade = overlay.shade(Color(0.05,0.04,0.075,0.46))
-	var pane := Card.new(size,_glass_look(0.99),16)
+	var pane := Card.new(size,_glass_look(0.99),24)
 	pane.name = name
 	overlay.add_child(pane)
 	scroll_menu = pane
@@ -638,7 +645,7 @@ func _show_dice() -> void:
 	panel.add_child(_wrap(Big.sums(shown,str(voyage.data["stats"][shown["stat"]])),21))
 	panel.add_child(_wrap("If it fails you pay %d coin, and the story goes on. You only get one try." % shown["cost"],21))
 	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation",16)
+	controls.add_theme_constant_override("separation",24)
 	scroll_menu.foot.add_child(controls)
 	controls.add_child(Big.button("GO BACK",_dice,"Pick another way"))
 	var commit := Big.main(Big.button("ROLL THE DICE",func():
@@ -676,12 +683,18 @@ func _chart() -> void:
 	var map := Control.new()
 	map.custom_minimum_size = Vector2(930,385)
 	chart.add_child(map)
+	var cloth := TextureRect.new()
+	cloth.texture = Board.SEA
+	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cloth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map.add_child(cloth)
+	cloth.size = map.custom_minimum_size
 	var landed: Array = Nearwater.landed()
 	for i in voyage.data["islands"].size():
 		var entry: Array = voyage.data["islands"][i]
 		var idx: int = int(entry[1])
 		var body_label := "%s  %s" % ["◊" if i == 0 or landed.has(i) else "–",entry[0]]
-		var nameplate := _wrap(body_label,18,["#eed39b","#a3d4cd","#e0a0a1"][idx])
+		var nameplate := _wrap(body_label,18,["#4a2c14","#123c44","#6e1f1c"][idx])
 		map.add_child(nameplate)
 		nameplate.position = Vector2(float(entry[2])*790-45,float(entry[3])*360-35)
 		nameplate.size = Vector2(150,34)
