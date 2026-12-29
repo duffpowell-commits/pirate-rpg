@@ -20,6 +20,7 @@ const MOVES := {
 const WALK_SPEED := 1.45               # ground each clip covers in a second at its own pace
 const RUN_SPEED := 3.7
 const ELBOW_ROOM := 1.55
+const CUT_FROM := {"tails": "coat", "ribbon": "scarf"}      # same cloth, but a look can leave them off
 
 @export var look := "captain"
 var blade: Node3D                      # the old pieces moved a box here; the clips do it now
@@ -64,6 +65,7 @@ var _mood_t := 0.0
 var _flash := 0.0
 var _parts: Array[MeshInstance3D] = []
 var _held: Node3D
+var _gear := ""                        # the class weapon whose whole outfit is on
 var _cup := {}
 
 
@@ -72,8 +74,15 @@ func _ready() -> void:
 
 
 func set_look(id: String) -> void:
+	if id != look: _gear = ""
 	look = id
-	var spec: Dictionary = Art.catalog().get("looks", {}).get(id, {})
+	var spec: Dictionary = Art.catalog().get("looks", {}).get(id, {}).duplicate(true)
+	if _gear != "":                    # a class: its hat, its weapon and what hangs off its coat, over the captain
+		var kit: Dictionary = Art.catalog()["class_gear"][_gear]
+		spec["hide"] = spec.get("hide", []) + ["blade"] + kit.get("hide", [])
+		spec["borrow"] = {kit["kit"]: ["worn_gear", "blade_gear"]}
+		spec["tint"] = kit.get("tint", {})
+		spec["lift"] = kit.get("lift", {})
 	if body != null:
 		remove_child(body)
 		body.queue_free()
@@ -84,7 +93,8 @@ func set_look(id: String) -> void:
 	add_child(body)
 	sk = body.find_children("*", "Skeleton3D", true, false)[0]
 	var tall: float = spec.get("height", 1.0)
-	body.scale = Vector3.ONE * tall
+	var broad: float = spec.get("width", 1.0) * tall
+	body.scale = Vector3(broad, tall, broad)
 	face = str(spec.get("face", "smirk"))
 	_dress(str(spec.get("kit", "captain")), body, spec)
 	# Anything borrowed from the other kit: same bones, so its skin fits this skeleton too.
@@ -114,8 +124,8 @@ func _kit(id: String) -> Node3D:
 func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
 	var hide: Array = spec.get("hide", [])
 	for piece: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var id := str(piece.name)
-		if hide.has(id) or hide.has(id.get_slice("_", 1)):
+		var id := str(piece.name)          # "smirk_hat" goes by its whole name, or all smirks, or all hats
+		if hide.has(id) or hide.has(id.get_slice("_", 0)) or hide.has(id.get_slice("_", 1)):
 			piece.get_parent().remove_child(piece)
 			piece.queue_free()
 		else:
@@ -125,6 +135,7 @@ func _dress(kit: String, root: Node3D, spec: Dictionary) -> void:
 func _wear(kit: String, piece: MeshInstance3D, spec: Dictionary) -> void:
 	var part := str(piece.name).get_slice("_", 0)
 	var group := str(piece.name).get_slice("_", 1)
+	group = CUT_FROM.get(group, group)
 	var tint: String = str(spec.get("tint", {}).get(group, "ffffff"))
 	var glare: float = spec.get("lift", {}).get(group, 1.0)
 	var c := Color.html(tint)
@@ -216,6 +227,11 @@ func _shade_patch() -> void:
 
 ## Class weapons that have no carved model yet still sit in the fist and follow the arm.
 func wield(asset: String) -> void:
+	var gear := asset if look == "captain" and Art.catalog().get("class_gear", {}).has(asset) else ""
+	if gear != _gear:
+		_gear = gear
+		set_look(look)
+	if gear != "": return
 	if is_instance_valid(_held): _held.queue_free()
 	_held = null
 	var carved: Array = Art.catalog().get("carved_weapons", [])

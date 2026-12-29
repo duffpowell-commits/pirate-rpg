@@ -43,6 +43,6 @@ void fragment() {
 void light() {
 	float d = clamp((dot(NORMAL, LIGHT) + 0.18) / 1.18, 0.0, 1.0);
 	d = mix(d, floor(d * 4.0 + 0.5) / 4.0, 0.45);
-	vec3 warm = mix(vec3(1.0), term, smoothstep(0.5, 0.0, d) * 0.55);
+	vec3 warm = mix(vec3(1.0), term, (1.0 - smoothstep(0.0, 0.5, d)) * 0.55);
 	DIFFUSE_LIGHT += d * warm * ATTENUATION * LIGHT_COLOR / PI;
 }

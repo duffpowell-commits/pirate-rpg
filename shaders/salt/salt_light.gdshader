@@ -43,6 +43,6 @@ void fragment() {
 	e += c.rgb * lamp * emit;
 	float d = clamp((dot(nw, normalize(salt_sun)) + 0.18) / 1.18, 0.0, 1.0);
 	d = mix(d, floor(d * 4.0 + 0.5) / 4.0, 0.45);
-	vec3 l = c.rgb * (1.0 - lamp) * d * mix(vec3(1.0), term, smoothstep(0.5, 0.0, d) * 0.55) * salt_sun_tint.rgb * 0.3183 * mix(0.35, 1.0, ao);
+	vec3 l = c.rgb * (1.0 - lamp) * d * mix(vec3(1.0), term, (1.0 - smoothstep(0.0, 0.5, d)) * 0.55) * salt_sun_tint.rgb * 0.3183 * mix(0.35, 1.0, ao);
 	ALBEDO = pow(lift(mix(e, hz, hk)) + lift(l * pow(1.0 - hk, 2.6)), vec3(2.2)) + vec3(flash);
 }

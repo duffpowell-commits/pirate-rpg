@@ -32,9 +32,13 @@ plays the exact build. Rule files, workflows, signing and art are untouched. Sea
 still load. After touching duel, sea, crew, ending or layout code, run `python3 tools/pirate_mutants.py`.
 
 ### The locked look (Claude, Dec 24, 2026)
-The finished carved pieces are in: the captain, Commodore Slate, your deck, Tinwake Cut and the last pier. Read
+The finished carved pieces are in: the captain, Commodore Slate, your deck, Tinwake Cut and the last pier, then faces
+for Iven Chalk, Sada Lean, Tern Low, Berrit Rook and Pell Stave. Read
 [the art guide](ART_SALT.md) for where each plays, the stand-ins, and how to rebuild. Rules, odds, story, names and
 saves are untouched. After touching a fight, run `test_salt_sword_work_follows_the_rules`.
+
+Dec 29: the second batch is in too (class outfits, ships, open sea, four beasts, eleven shores), and the five heads were
+carved again from the portraits. Still plain: the six ship rooms, and heads for Eda, Pip, Hali, Lav and Moss.
 
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.

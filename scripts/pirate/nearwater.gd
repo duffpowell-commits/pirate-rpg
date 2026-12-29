@@ -11,6 +11,8 @@ const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
+const OpenSea = preload("res://scripts/salt/open_sea.gd")
+const Isle = preload("res://scripts/salt/isle.gd")
 const Look=preload("res://scripts/salt/look.gd")
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
@@ -18,6 +20,8 @@ var camera: Camera3D
 var realm: Node3D
 var driver: Node3D
 var target_model: Node3D
+var open_sea: MeshInstance3D
+var foe_draft := 0.0
 var marker: Node3D
 var guest: Node3D
 var canvas: Control
@@ -127,24 +131,20 @@ func _scene() -> void:
 	board_enemy=null
 	bout=null
 	last_battle=""
-	# Carved places bring their own sea; the older shores still sit in a flat one.
-	var carved:bool=logbook.boarding or logbook.port==0
-	realm.add_child(Weather.new("storm" if logbook.boarding else "dawn",carved and logbook.room<0))
+	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
+	var air:=Weather.new("storm" if logbook.boarding else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
+	realm.add_child(air)
 	if logbook.boarding:
 		_board_intro()
 	elif logbook.room>=0:
 		instantiate("nearwater_room",Vector3.ZERO,{"room_index":logbook.room,"furnished":logbook.upgrades.has(logbook.room)})
 		driver=instantiate("voyage_hero",at(logbook.room_foot))
+		_dress_captain()
 		driver.rotation.y=PI
 		marker=instantiate("voyage_marker",Vector3(0,0,-1.40))
 	elif logbook.port<0:
-		var water:=MeshInstance3D.new()
-		var plane:=PlaneMesh.new()
-		plane.size=Vector2(181,366)
-		water.mesh=plane
-		water.position=Vector3(0,-0.19,-136)
-		water.material_override=Look.plain("water",false)
-		realm.add_child(water)
+		open_sea=OpenSea.new()
+		realm.add_child(open_sea)
 		_sync_coasts()
 		for storm: Dictionary in logbook.data["storms"]:
 			for i in 4:
@@ -154,13 +154,16 @@ func _scene() -> void:
 		var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
 		driver=instantiate(body["art"],at(logbook.boat))
 		driver.scale=Vector3.ONE*float(body["silhouette"])
+		_ride()
 		driver.rotation.y=logbook.yaw
 		marker=null
 		guest=null
 	else:
 		var world: Dictionary=logbook.port_data(logbook.port)
-		instantiate(str(world["art"]),Vector3.ZERO)
+		var shore: Node3D=instantiate(str(world["art"]),Vector3.ZERO)
+		if logbook.port>0: air.shine(Isle.sun(shore.style))
 		driver=instantiate("voyage_hero",at(logbook.foot))
+		_dress_captain()
 		driver.rotation.y=PI
 		marker=instantiate("voyage_marker",at(logbook.marker()))
 		var rope:=instantiate("voyage_marker",Vector3(0,0.02,5.05))
@@ -398,6 +401,8 @@ func _update() -> void:
 
 
 func _physics_process(dt:float) -> void:
+	# The hulls stop under a card, so the water they sit on stops with them.
+	if is_instance_valid(open_sea): open_sea.still=panel!=null or pause
 	if stick==null or panel!=null or pause:
 		return
 	if _crew_word(): return
@@ -413,8 +418,7 @@ func _physics_process(dt:float) -> void:
 		_camera(minf(dt*7.4,1))
 	elif logbook.port<0:
 		logbook.steer(dt,-axis.x,-axis.y)
-		driver.position=at(logbook.boat)
-		driver.rotation.y=logbook.yaw
+		_ride()
 		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
@@ -424,12 +428,20 @@ func _physics_process(dt:float) -> void:
 			if active!="":
 				var enemy_art: String=logbook.opponent(active).get("art","nearwater_monster" if logbook.seabeast() else "nearwater_enemy")
 				target_model=instantiate(enemy_art,at(logbook.target))
+				foe_draft=0.0 if logbook.surfaced() else -1.9
+			else: open_sea.haunt(logbook.target,0.0)
 			last_battle=active
 			_save()
 		if is_instance_valid(target_model):
-			target_model.position=at(logbook.target)
-			target_model.position.y=-0.28 if not logbook.capture.is_empty() else (0.0 if logbook.surfaced() else -0.75)
-			target_model.rotation.y=logbook.foe_yaw
+			# A beast that can't be hit is out of sight, all but its pale wake.
+			# Both change on the very frame the rules do, so what you see is always what you can hit.
+			var caught: bool=not logbook.capture.is_empty()
+			var shows: bool=caught or logbook.surfaced()
+			if shows: foe_draft=lerpf(maxf(foe_draft,-0.5),-0.28 if caught else 0.0,minf(dt*7.0,1.0))
+			else: foe_draft=-1.9
+			target_model.visible=shows
+			open_sea.float_on(target_model,logbook.target,logbook.foe_yaw,foe_draft)
+			open_sea.haunt(logbook.target,0.0 if shows else 1.0)
 		_sync_splash()
 		_sync_job_mark()
 		if not logbook.capture.is_empty(): _capture_card()
@@ -455,9 +467,17 @@ func _sync_splash() -> void:
 	splash_mark.position=at(logbook.aim_spot)
 
 
+## The hull rides the swell. Only the picture moves: the rules keep their own flat position.
+func _ride() -> void:
+	var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
+	open_sea.float_on(driver,logbook.boat,logbook.yaw)
+	open_sea.follow(logbook.boat,logbook.yaw,absf(logbook.speed)/float(body["speed"]),float(body["silhouette"]))
+
+
 func _camera(blend:float) -> void:
 	var pos:=driver.position
 	var ocean: bool=logbook.port<0 and not logbook.boarding and logbook.room<0
+	if ocean: pos.y=0.0
 	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
 	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
 	var look:=pos+dir*2.1+Vector3(0,0.8,0)
@@ -854,9 +874,7 @@ func _board_intro() -> void:
 		if logbook.upgrades.has(0): board.vigour+=1
 	driver=instantiate("voyage_hero",at(Rules.point(state.get("hero",[0,3.4]))))
 	driver.rotation.y=PI
-	var weapon: String=board.role_profile().get("asset","")
-	if not weapon.is_empty():
-		Duel.arm(driver,weapon)
+	Duel.arm(driver,str(board.role_profile().get("asset","")))
 	board_enemy=instantiate("voyage_hero",at(Rules.point(state.get("foe",[0,-1.8]))))
 	Duel.wear(board_enemy,Duel.look_of(board.enemy))
 	Duel.recolour(board_enemy,"rival")
@@ -864,6 +882,11 @@ func _board_intro() -> void:
 	board_dodge=at(Rules.point(state.get("dash",[0,0])))
 	marker=instantiate("voyage_marker",board_enemy.position)
 	marker.visible=false
+
+
+## Your captain wears their class everywhere they walk, not only in a fight.
+func _dress_captain() -> void:
+	Duel.arm(driver,str(Art.catalog()["voyage"]["combat_profiles"][logbook.class_choice]["asset"]))
 
 
 func _board_bounds(at_feet: Vector3) -> Vector3:

@@ -270,12 +270,332 @@ func test_salt_carved_people_are_whole() -> void:
 			for piece: MeshInstance3D in worn.values():
 				if str(piece.name).ends_with("_face") and piece.visible: faces += 1
 			check(faces == 1, "%s %s shows one face, not %d" % [set_name, id, faces])
-			for hidden in looks[id].get("hide", []): check(not worn.has(hidden), "%s %s left off %s" % [set_name, id, hidden])
+			var lent := []
+			for other in looks[id].get("borrow", {}): lent.append_array(looks[id]["borrow"][other])
+			for hidden in looks[id].get("hide", []):
+				for piece in worn: check(lent.has(piece) or not (piece == hidden or hidden in piece.split("_")), "%s %s left off %s" % [set_name, id, hidden])
 			who.free()
 	Look.force = ""
 	for named in ["watcher", "breaker", "high_seal", "hunter"]:
 		check(looks.has(load("res://scripts/salt/duel.gd").look_of(named)), "%s has a look" % named)
 	check(load("res://scripts/salt/duel.gd").look_of("high_seal") == "commodore", "Slate is the commodore")
+	# The five with faces of their own wear them wherever they turn up, and nobody else borrows one.
+	var Duel = load("res://scripts/salt/duel.gd")
+	var faces_of := {"Iven Chalk": "iven", "Sada Lean": "sada", "Tern Low": "tern", "Berrit Rook": "berrit", "Pell Stave": "pell"}
+	for named in faces_of:
+		var own: String = faces_of[named]
+		check(Duel.look_for(named) == own, "%s has their own face" % named)
+		check(looks[own]["borrow"].get(own, []) == ["head_face"], "%s wears the head carved for them" % named)
+	check(Duel.look_of("watcher") == Duel.look_for("Berrit Rook"), "Berrit is the same person in a duel and at the mark")
+	check(Duel.look_of("breaker") == Duel.look_for("Pell Stave"), "Pell is the same person in a duel and at the mark")
+	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
+
+
+## Each class fights in its own outfit with its own weapon, and changing class changes all of it.
+func test_salt_every_class_wears_its_own() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+		root.add_child(who)
+		for kind: Dictionary in book["voyage"]["combat_profiles"] + [book["voyage"]["combat_profiles"][2]]:
+			var asset: String = kind["asset"]
+			who.wield(asset)
+			var worn := []
+			var faces := 0
+			for piece: MeshInstance3D in who.body.find_children("*", "MeshInstance3D", true, false):
+				if not piece.is_visible_in_tree() or piece.is_queued_for_deletion(): continue
+				worn.append(str(piece.name))
+				if str(piece.name).ends_with("_face"): faces += 1
+			check(faces == 1, "%s %s has one face" % [set_name, asset])
+			if asset == "weapon_navigator":
+				check("body_blade" in worn and "smirk_hat" in worn and not "blade_gear" in worn, "%s the navigator is the captain as carved: %s" % [set_name, worn])
+			else:
+				check("blade_gear" in worn and "worn_gear" in worn, "%s %s carries and wears its own" % [set_name, asset])
+				check(not "body_blade" in worn and not "smirk_hat" in worn and not "body_plate" in worn, "%s %s left the captain's hat, plate and cutlass behind: %s" % [set_name, asset, worn])
+		who.free()
+	Look.force = ""
+
+
+## The captain keeps their class on wherever they walk after chapter one: boarding a ship, ashore, below, and the last pier.
+func test_salt_captain_stays_dressed() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for role in [1, 6]:                 # 2, the navigator, is the captain as carved
+			var game := duel_with("watcher", role)
+			keep(VOYAGE_SAVE, game.snapshot())
+			var kit: String = game.role_profile()["asset"]
+			for place in ["boarding", "port", "room"]:
+				var sea := Waters.new()
+				sea.open(role)
+				sea.port = 1
+				if place == "room": sea.port = -1; sea.room = 0
+				if place == "boarding": sea.port = -1; sea.boarding = true
+				keep(SEA_SAVE, sea.snapshot())
+				var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+				play.logbook.port = sea.port; play.logbook.room = sea.room; play.logbook.boarding = sea.boarding
+				play._scene()
+				check(wears(play.driver, kit), "%s: %s is still %s in the %s" % [set_name, role, kit, place])
+				await leave_window(play)
+			var tale = load("res://scripts/pirate/finale_rules.gd").new()
+			check(tale.begin(finished_sea(), game.snapshot()), "the last watch opens")
+			keep(WATCH_SAVE, tale.snapshot())
+			var pier = await in_window("res://scenes/pirate/finale.tscn", Vector2i(1560, 720))
+			check(wears(pier.hero, kit), "%s: %s is still %s on the last pier" % [set_name, role, kit])
+			await leave_window(pier)
+	Look.force = ""
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
+
+
+func wears(who: Node3D, asset: String) -> bool:
+	var own := false
+	for piece in who.find_children("*", "MeshInstance3D", true, false): if str(piece.name) == "blade_gear" and piece.is_visible_in_tree(): own = true
+	return own and who.get("_gear") == asset
+
+
+## Every shore past Tinwake Cut is laid out from finished pieces, in both sets, with room to stand at every mark.
+func test_salt_every_shore_is_carved() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Isle = load("res://scripts/salt/isle.gd")
+	var sea := Waters.new()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for port in range(1, 12):
+			var shore: Dictionary = sea.port_data(port)
+			var whole: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			root.add_child(whole)
+			var stage := Node3D.new()                # the same shore with its pieces still loose
+			Isle.lay(stage, whole.style)
+			root.add_child(stage)
+			var asked: int = Isle.plan()["shore"].size() + Isle.plan()["isles"][whole.style]["pieces"].size()
+			if Look.light(): asked += Isle.plan()["isles"][whole.style].get("shade", []).size()
+			check(_tris(whole) == _tris(stage), "%s %s draws every triangle once joined: %d of %d" % [set_name, shore["name"], _tris(whole), _tris(stage)])
+			check(whole.get_child_count() <= 13, "%s %s is joined into few pieces, not %d" % [set_name, shore["name"], whole.get_child_count()])
+			whole.free()
+			check(stage.get_child_count() == asked, "%s %s has all %d pieces, not %d" % [set_name, shore["name"], asked, stage.get_child_count()])
+			var marks := [Vector2(0, 4.9), Vector2(0, -0.85)]
+			for spot in shore["spots"]: marks.append(Waters.point(spot))
+			if shore.has("dig"): marks.append(Waters.point(shore["dig"]["at"]))
+			if port == 3: marks.append(Waters.point(sea.data["treasure"]["at"]))
+			var card: Dictionary = {}
+			for piece: MeshInstance3D in stage.get_children():
+				check(piece.material_override is ShaderMaterial, "%s %s is painted" % [shore["name"], piece.name])
+				if piece.get_meta("backdrop"): continue
+				var round := {}                # which ways out of a mark this piece stands in: all of them means you'd be inside it
+				for surface in piece.mesh.get_surface_count():
+					for v: Vector3 in piece.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						var at := piece.transform * v
+						if at.y < 0.35 or at.y > 1.7: continue
+						for mark: Vector2 in marks:
+							var off := Vector2(at.x, at.z) - mark
+							if off.length() < 0.5: card[str(piece.name)] = mark
+							if off.length() < 3.0: round.get_or_add(mark, {})[int(floor((off.angle() + PI) / TAU * 7.999))] = true
+				for mark in round: if round[mark].size() == 8: card[str(piece.name)] = mark
+			check(card.is_empty(), "%s %s leaves room at its marks: %s" % [set_name, shore["name"], card])
+			stage.free()
+	Look.force = ""
+
+
+## The words of a dig clue name a thing on the shore. That thing has to stand where the digging is, in both sets:
+## a carved cue at your feet, near the authored spot, and any landmark the words steer by lined up with it.
+func test_salt_dig_clues_point_at_the_cache() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Isle = load("res://scripts/salt/isle.gd")
+	var sea := Waters.new()
+	# port: the piece at the spot, then the landmark the clue names, how far it may stand off, and which way it lies
+	var said := {3: ["boulders", "penny", Waters.WALK_REACH, Vector2(Isle.sun("pennies").x, Isle.sun("pennies").z).normalized()],   # up the sun's own line, so its shadow falls on the dig
+		4: ["lens", "", 0.0, Vector2.ZERO], 5: ["linepole", "", 0.0, Vector2.ZERO],
+		6: ["bells", "", 0.0, Vector2.ZERO], 8: ["board", "loft", 1.9, Vector2(0, -1)], 9: ["boards", "", 0.0, Vector2.ZERO], 10: ["mud", "whiterail", 1.9, Vector2(0, -1)]}
+	for port in range(1, 12): check(said.has(port) == (port == 3 or sea.port_data(port).has("dig")), "%s has its clue checked" % sea.port_data(port)["name"])
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for port: int in said:
+			var shore: Dictionary = sea.port_data(port)
+			var spot: Vector2 = Waters.point(sea.data["treasure"]["at"] if port == 3 else shore["dig"]["at"])
+			var stage := Node3D.new()
+			var whole: Node3D = (load("res://scripts/pirate_assets.gd").asset("models", shore["art"]) as PackedScene).instantiate()
+			Isle.lay(stage, whole.style)
+			whole.free()
+			# From the shore camera, a captain standing on the dig is in plain sight.
+			var walk: Array[Vector2] = [spot]
+			if port == 3:
+				# The words, walked as they read on the screen: east from Iven's step to the tall stone, two steps on toward the water.
+				var tall: MeshInstance3D
+				for piece: MeshInstance3D in stage.get_children():
+					if str(piece.get_meta("what", "")) == "penny" and (tall == null or piece.scale.x > tall.scale.x): tall = piece
+				var stone := Vector2(tall.position.x, -5.0)
+				for step in 13: walk.append(Vector2(-2.9, -5.0).lerp(stone, step / 12.0))
+				var on := stone + Vector2(1.5, 0.0)
+				walk.append(on)
+				check(on.distance_to(spot) < Waters.WALK_REACH, "two steps on from the stone reach the dig")
+			for foot in walk:
+				var seen := _captain_seen(stage, foot)
+				check(seen >= 8, "%s %s: you can see yourself at %s, %d parts of 9" % [set_name, shore["name"], foot, seen])
+			var cue := INF
+			var mark := INF
+			for piece: MeshInstance3D in stage.get_children():
+				var stem := str(piece.get_meta("what", ""))
+				var off := Vector2(piece.position.x, piece.position.z) - spot
+				if stem == said[port][0] and piece.scale.x < 0.95: cue = minf(cue, off.length())
+				if stem == said[port][1] and (port == 3 or absf(off.x) <= 0.4) and off.normalized().dot(said[port][3]) > 0.98: mark = minf(mark, off.length())
+			check(cue <= 1.0, "%s %s: the %s its clue names is at the dig, not %.1f m off" % [set_name, shore["name"], said[port][0], cue])
+			if said[port][1] != "": check(mark <= said[port][2], "%s %s: the %s lines up with the dig, not %.1f m off" % [set_name, shore["name"], said[port][1], mark])
+			stage.free()
+	Look.force = ""
+
+
+func _captain_seen(stage: Node3D, foot: Vector2) -> int:
+	var eye := Vector3(foot.x, 4.3, foot.y + 6.4)
+	var seen := 0
+	for i in 9:
+		var bit := Vector3(foot.x + 0.3 * (i % 3 - 1), 0.4 + 0.55 * floorf(i / 3.0), foot.y)
+		var hid := false
+		for piece: MeshInstance3D in stage.get_children():
+			if piece.get_meta("backdrop") or not (piece.transform * piece.get_aabb()).intersects_segment(eye, bit): continue
+			var into := piece.transform.affine_inverse()
+			if not piece.mesh.generate_triangle_mesh().intersect_segment(into * eye, into * bit).is_empty(): hid = true
+		seen += int(not hid)
+	return seen
+
+
+func _tris(under: Node3D) -> int:
+	var count := 0
+	for piece in under.get_children():
+		for surface in piece.mesh.get_surface_count():
+			var at: Array = piece.mesh.surface_get_arrays(surface)
+			count += (at[Mesh.ARRAY_INDEX].size() if at[Mesh.ARRAY_INDEX] else at[Mesh.ARRAY_VERTEX].size()) / 3
+	return count
+
+
+## A step written backwards, smoothstep(high, low, x), has no set answer on some phones: every one runs low to high.
+func test_salt_shaders_step_forwards() -> void:
+	var steps := RegEx.create_from_string("smoothstep\\(\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)")
+	for file in DirAccess.get_files_at("res://shaders/salt"):
+		if not file.ends_with(".gdshader"): continue
+		for step in steps.search_all(FileAccess.get_file_as_string("res://shaders/salt/" + file)):
+			check(float(step.get_string(1)) < float(step.get_string(2)), "%s steps forwards: %s" % [file, step.get_string()])
+
+
+## Every ship that sails has its carved hull, in both sets, about the size of the plain one it replaced.
+func test_salt_ships_are_carved() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	var arts := {"nearwater_enemy": true}
+	for hull in book["voyage"]["nearwater"]["hulls"]: arts[hull["art"]] = true
+	for foe in book["voyage"]["nearwater"]["watch"].values(): if str(foe["art"]).contains("hull"): arts[foe["art"]] = true
+	check(arts.size() == 4, "your three hulls and the navy's: %s" % [arts.keys()])
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for art in arts:
+			var boat: Node3D = (load(book["models"][art]) as PackedScene).instantiate()
+			root.add_child(boat)
+			var pieces := boat.find_children("*", "MeshInstance3D", true, false)
+			check(pieces.size() == 1, "%s %s is one carved piece, not %d" % [set_name, art, pieces.size()])
+			var box: AABB = pieces[0].get_aabb()
+			check(box.size.z > 6.0 and box.size.z < 9.8 and box.size.x < 4.2 and box.position.y < -0.2, "%s %s sits in the water at its old size: %s" % [set_name, art, box])
+			check(box.end.z > -box.position.z, "%s %s points the way it sails" % [set_name, art])
+			boat.free()
+	Look.force = ""
+
+
+## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
+func test_salt_beasts_are_carved_and_dive() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for art in ["nearwater_monster", "nearwater_drake", "nearwater_lantern", "nearwater_coil"]:
+			var beast: Node3D = (load(book["models"][art]) as PackedScene).instantiate()
+			root.add_child(beast)
+			var pieces := beast.find_children("*", "MeshInstance3D", true, false)
+			check(pieces.size() == 1 and pieces[0].get_aabb().get_longest_axis_size() > 2.4, "%s %s is one carved piece" % [set_name, art])
+			beast.free()
+	Look.force = ""
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.boat = Vector2(-8, -60)
+	sea.begin("monster")
+	sea.target = sea.boat + Vector2(6, -7)
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	# It changes with the rules on the same frame, down and up again, not a moment later.
+	for up in [true, false, true, false]:
+		play.logbook.enemy_wait = 3.5 if up else 1.0
+		play._physics_process(0.016)
+		play.logbook.enemy_wait = 3.5 if up else 1.0
+		for later in 2:
+			check(play.logbook.surfaced() == up, "the rules say it is %s" % ("up" if up else "under"))
+			var box: AABB = play.target_model.find_children("*", "MeshInstance3D", true, false)[0].get_aabb()
+			var top: float = play.target_model.position.y + box.end.y
+			var wake: float = (play.open_sea._paint.get_shader_parameter("below") as Vector4).w
+			var when := "at once" if later == 0 else "and later"
+			if up: check(play.target_model.visible and top > 0.4 and wake == 0.0, "it shows %s, its back at %.2f" % [when, top])
+			else: check(not play.target_model.visible and wake == 1.0, "it is out of sight %s, all but the pale wake (%.2f)" % [when, wake])
+			for i in 40:
+				play.logbook.enemy_wait = 3.5 if up else 1.0
+				await physics_frame
+	await leave_window(play)
+
+
+## The open sea and the hulls agree on the waves, and none of it reaches the rules.
+func test_salt_hulls_ride_the_sea_they_show() -> void:
+	var water := FileAccess.get_file_as_string("res://shaders/salt/sea_open.gdshader").get_slice("float swell(vec2 p) {", 1).get_slice("return ", 1).get_slice(";", 0)
+	var hull := FileAccess.get_file_as_string("res://scripts/salt/open_sea.gd").get_slice("func height(p: Vector2) -> float:", 1).get_slice("return ", 1).get_slice("\n", 0)
+	check(water == hull and water.length() > 60, "the same waves in the shader and under the boat")
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.boat = Vector2(4, -160)
+	sea.yaw = 1.0
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	var low := 9.0
+	var high := -9.0
+	for i in 90:
+		play.open_sea.clock += 0.1
+		await physics_frame
+		low = minf(low, play.driver.position.y)
+		high = maxf(high, play.driver.position.y)
+		check(Vector2(play.driver.position.x, play.driver.position.z).distance_to(play.logbook.boat) < 0.01, "the hull is where the rules say")
+	check(high - low > 0.08 and high < 0.6 and low > -0.6, "it rises and falls a little: %.2f to %.2f" % [low, high])
+	check(absf(play.logbook.yaw - 1.0) < 0.01, "and the course is untouched")
+	# Under a card the hulls hold still, so the water has to hold still with them, then both go on.
+	play._log()
+	await physics_frame
+	await process_frame
+	var held: float = play.open_sea.clock
+	for i in 20: await process_frame
+	check(play.panel != null and play.open_sea.clock == held, "the sea waits while a card is open")
+	play._close()
+	for i in 20: await physics_frame
+	await process_frame
+	check(play.open_sea.clock > held, "and moves again after")
+	await leave_window(play)
+
+
+## A named head turns with the head bone and its neck bends into the collar, in both sets.
+func test_salt_every_carved_neck_bends() -> void:
+	for set_name in ["hi", "lo"]:
+		for named in ["berrit", "pell", "iven", "sada", "tern"]:
+			var who: Node3D = (load("res://assets/salt/%s/%s.glb" % [set_name, named]) as PackedScene).instantiate()
+			var head: MeshInstance3D = who.find_children("head_face", "MeshInstance3D", true, false)[0]
+			var arrays: Array = head.mesh.surface_get_arrays(0)
+			var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+			var each: int = arrays[Mesh.ARRAY_BONES].size() / count
+			var neck := 0
+			for i in count:
+				for k in each:
+					var bind: int = arrays[Mesh.ARRAY_BONES][i * each + k]
+					var bone := str(head.skin.get_bind_name(bind))
+					if bone.is_empty(): bone = head.get_node(head.skeleton).get_bone_name(head.skin.get_bind_bone(bind))
+					if arrays[Mesh.ARRAY_WEIGHTS][i * each + k] > 0.2 and bone == "neck_01": neck += 1
+			check(neck >= 20, "%s %s has a neck that bends, %d points of it" % [set_name, named, neck])
+			who.free()
 
 
 ## No daylight between a sleeve and its glove. The captain's sleeves were carved short of the hands, so a
@@ -407,15 +727,20 @@ func test_salt_coming_back_to_the_first_port_stays_on_the_planks() -> void:
 
 ## A phone unpacks plain pictures to four bytes a dot. The carved set stays squeezed in video memory.
 func test_salt_carved_pictures_stay_small_in_memory() -> void:
+	var Look = load("res://scripts/salt/look.gd")
 	for set_name in ["hi", "lo"]:
-		var held := 0
+		Look.force = set_name
+		var total := 0
 		for path: String in _files("res://assets/salt/" + set_name, [".png.import"]):
-			var picture: Texture2D = load(path.trim_suffix(".import"))
 			var cfg := ConfigFile.new()
 			cfg.load(path)
 			check(int(cfg.get_value("params", "compress/mode", 0)) in [2, 4], "%s is squeezed in video memory" % path)
-			held += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
-		check(held < 48_000_000, "the whole %s set holds %d MB" % [set_name, held / 1_000_000])
+			var picture: Texture2D = Look.piece(path.get_file().trim_suffix(".import"))
+			total += int(picture.get_width() * picture.get_height() * 4.0 / 3.0)
+			check(Look.piece(path.get_file().trim_suffix(".import")) == picture, "%s isn't opened twice in a row" % path)
+		check(Look.kept_bytes() <= Look.BUDGET, "going everywhere keeps %d MB of the %s set's %d open" % [Look.kept_bytes() / 1_000_000, set_name, total / 1_000_000])
+		if set_name == "hi": check(total > Look.BUDGET, "and the full set is big enough to try it")
+	Look.force = ""
 
 
 ## Texture imports are explicit: colour maps are sRGB and never normal maps; only *_n / *_normal
