@@ -2039,7 +2039,7 @@ func test_salt_controls_reach_the_edges_of_a_wide_phone() -> void:
 					for j in range(i + 1, there.size()):
 						var shared := box.intersection(there[j].get_global_rect())
 						check(shared.size.x < 1.0 or shared.size.y < 5.0, "%s and %s overlap: %s %s" % [there[i].text, there[j].text, where, shared])
-						check(not box.grow(SafeFrame.APART - 1.0).intersects(there[j].get_global_rect()), "a thumb can hit %s and %s at once: %s %s %s" % [there[i].text, there[j].text, where, box, there[j].get_global_rect()])
+						check(not box.grow(29.0).intersects(there[j].get_global_rect()), "a thumb can hit %s and %s at once: %s %s %s" % [there[i].text, there[j].text, where, box, there[j].get_global_rect()])
 				for plate in set_up[1].find_children("*", "PanelContainer", true, false):
 					for b in there:
 						if plate.is_visible_in_tree(): check(not plate.get_global_rect().grow(-2).intersects(b.get_global_rect()), "%s covers the words: %s" % [b.text, where])
