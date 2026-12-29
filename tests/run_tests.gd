@@ -405,7 +405,7 @@ func test_salt_dig_clues_point_at_the_cache() -> void:
 	var Isle = load("res://scripts/salt/isle.gd")
 	var sea := Waters.new()
 	# port: the piece at the spot, then the landmark the clue names, how far it may stand off, and which way it lies
-	var said := {3: ["boulders", "penny", Waters.WALK_REACH, Vector2(3.4, 3.8).normalized()],   # up the sun's own line, so its shadow falls on the dig
+	var said := {3: ["boulders", "penny", Waters.WALK_REACH, Vector2(Isle.sun("pennies").x, Isle.sun("pennies").z).normalized()],   # up the sun's own line, so its shadow falls on the dig
 		4: ["lens", "", 0.0, Vector2.ZERO], 5: ["linepole", "", 0.0, Vector2.ZERO],
 		6: ["bells", "", 0.0, Vector2.ZERO], 8: ["board", "loft", 1.9, Vector2(0, -1)], 9: ["boards", "", 0.0, Vector2.ZERO], 10: ["mud", "whiterail", 1.9, Vector2(0, -1)]}
 	for port in range(1, 12): check(said.has(port) == (port == 3 or sea.port_data(port).has("dig")), "%s has its clue checked" % sea.port_data(port)["name"])
@@ -419,17 +419,20 @@ func test_salt_dig_clues_point_at_the_cache() -> void:
 			Isle.lay(stage, whole.style)
 			whole.free()
 			# From the shore camera, a captain standing on the dig is in plain sight.
-			var eye := Vector3(spot.x, 4.3, spot.y + 6.4)
-			var seen := 0
-			for i in 9:
-				var bit := Vector3(spot.x + 0.3 * (i % 3 - 1), 0.4 + 0.55 * floorf(i / 3.0), spot.y)
-				var hid := false
+			var walk: Array[Vector2] = [spot]
+			if port == 3:
+				# The words, walked as they read on the screen: east from Iven's step to the tall stone, two steps on toward the water.
+				var tall: MeshInstance3D
 				for piece: MeshInstance3D in stage.get_children():
-					if piece.get_meta("backdrop") or not (piece.transform * piece.get_aabb()).intersects_segment(eye, bit): continue
-					var into := piece.transform.affine_inverse()
-					if not piece.mesh.generate_triangle_mesh().intersect_segment(into * eye, into * bit).is_empty(): hid = true
-				seen += int(not hid)
-			check(seen >= 8, "%s %s: you can see yourself at the dig, %d parts of 9" % [set_name, shore["name"], seen])
+					if str(piece.get_meta("what", "")) == "penny" and (tall == null or piece.scale.x > tall.scale.x): tall = piece
+				var stone := Vector2(tall.position.x, -5.0)
+				for step in 13: walk.append(Vector2(-2.9, -5.0).lerp(stone, step / 12.0))
+				var on := stone + Vector2(1.5, 0.0)
+				walk.append(on)
+				check(on.distance_to(spot) < Waters.WALK_REACH, "two steps on from the stone reach the dig")
+			for foot in walk:
+				var seen := _captain_seen(stage, foot)
+				check(seen >= 8, "%s %s: you can see yourself at %s, %d parts of 9" % [set_name, shore["name"], foot, seen])
 			var cue := INF
 			var mark := INF
 			for piece: MeshInstance3D in stage.get_children():
@@ -441,6 +444,20 @@ func test_salt_dig_clues_point_at_the_cache() -> void:
 			if said[port][1] != "": check(mark <= said[port][2], "%s %s: the %s lines up with the dig, not %.1f m off" % [set_name, shore["name"], said[port][1], mark])
 			stage.free()
 	Look.force = ""
+
+
+func _captain_seen(stage: Node3D, foot: Vector2) -> int:
+	var eye := Vector3(foot.x, 4.3, foot.y + 6.4)
+	var seen := 0
+	for i in 9:
+		var bit := Vector3(foot.x + 0.3 * (i % 3 - 1), 0.4 + 0.55 * floorf(i / 3.0), foot.y)
+		var hid := false
+		for piece: MeshInstance3D in stage.get_children():
+			if piece.get_meta("backdrop") or not (piece.transform * piece.get_aabb()).intersects_segment(eye, bit): continue
+			var into := piece.transform.affine_inverse()
+			if not piece.mesh.generate_triangle_mesh().intersect_segment(into * eye, into * bit).is_empty(): hid = true
+		seen += int(not hid)
+	return seen
 
 
 func _tris(under: Node3D) -> int:

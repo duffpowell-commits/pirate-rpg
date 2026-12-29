@@ -42,14 +42,19 @@ static func lay(on: Node3D, id: String) -> void:
 		if what == isle.get("landmark", "") and not on.has_node("ArrivalLandmark"):
 			piece.name = "ArrivalLandmark"
 			piece.set_meta("name", isle["landmark_name"])
-	if Look.light(): for cast: Array in isle.get("shade", []): on.add_child(_shade(cast))
+	if Look.light(): for cast: Array in isle.get("shade", []): on.add_child(_shade(cast, sun(id)))
+
+
+## Where the morning sun stands over this shore. A clue that steers by a shadow sets its own.
+static func sun(id: String) -> Vector3:
+	var own: Array = plan()["isles"].get(id, {}).get("sun", [])
+	return Vector3(own[0], own[1], own[2]) if own.size() == 3 else Weather.MOODS["dawn"]["sun"]
 
 
 ## The long shadow a clue steers by, drawn where the light setting casts none: [x, z, width, length] from the foot
 ## of the thing that throws it, laid the way the sun throws the rest.
-static func _shade(cast: Array) -> MeshInstance3D:
-	var sun: Vector3 = Weather.MOODS["dawn"]["sun"]
-	var away := -Vector3(sun.x, 0, sun.z).normalized()
+static func _shade(cast: Array, light: Vector3) -> MeshInstance3D:
+	var away := -Vector3(light.x, 0, light.z).normalized()
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(cast[2], cast[3])
 	var patch := MeshInstance3D.new()
