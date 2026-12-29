@@ -224,7 +224,10 @@ def build(who,tier,out):
     for k,h in W['heads'].items():
         H=load(tier+'_'+h); c,_=comps(H); w,g=headw(who,H,c,B,J); mesh(k,H,w,np.array([g[i] for i in range(c.max()+1)])[c]); tex(tier+'_'+h,H,out,who+'_'+k,512)
     for k in PEOPLE[who]:              # one mesh each: everything on the head turns with it, the neck and collar bend
-        H=load(f'{tier}_p7_{k}'); c,_=comps(H); V=H['V']; nk=min(range(c.max()+1),key=lambda i: V[c==i][:,1].min()); m=np.where(c==nk)[0]; w=np.zeros((len(V),len(names)),'f4'); w[:,ix['Head']]=1
+        H=load(f'{tier}_p7_{k}'); c,_=comps(H); V=H['V']; nk=min((i for i in range(c.max()+1) if np.ptp(V[c==i][:,0])>.06 and abs(V[c==i][:,0].mean())<.03),key=lambda i: V[c==i][:,1].min()); m=np.where(c==nk)[0]; w=np.zeros((len(V),len(names)),'f4'); w[:,ix['Head']]=1
+        for i in range(c.max()+1):         # a braid long enough to lie on the coat rides with the chest there
+            q=np.where(c==i)[0]
+            if i!=nk and V[q][:,1].min()<J['neck'][1]-.02: h=sst(-.02,.10,(V[q]-J['neck'])@J['ax']); w[q]=0; w[q,ix['Head']]=h; w[q,ix['spine_03']]=1-h
         t=sst(-.02,.05,(V[m]-J['head'])@J['ax']); b=sst(-.11,-.01,(V[m]-J['neck'])@J['ax']); w[m]=0; w[m,ix['Head']]=t; w[m,ix['neck_01']]=(1-t)*b; w[m,ix['spine_03']]=(1-t)*(1-b)
         cut=J['neck'][1]-.030; H['F']=H['F'][~((c[H['F'][:,0]]==nk)&(V[H['F']][...,1].max(1)<cut))]      # the bust it was carved on stays out of the shirt
         P=GLB(); bones(P); mesh('head',H,w,np.full(len(V),'face'),P); P.save(f'{out}/{k}.glb'); tex(f'{tier}_p7_{k}',H,out,k+'_head',512,tier=='lo'); print(k,tier,'tris',len(H['F']))
