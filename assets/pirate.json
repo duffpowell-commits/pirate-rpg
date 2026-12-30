@@ -183,7 +183,7 @@
     "answer": "The navy still wants your old name back. Sail out, make friends on the islands, and get ready to face them.",
     "ending": "They post the wanted poster to your ship. The sea tears off a corner, but your name is still on it.",
     "credits": "That’s the end of your first voyage. There’s a lot more sea out there.",
-    "fight_focus": "Try one trick. If it fails you lose 1 health. A trick can’t end the fight by itself.",
+    "fight_focus": "Try one feint. If it fails you lose 1 health. A feint can’t end the fight by itself.",
     "sneak_pass": "You slip through while the bell is ringing. The clerk makes room for you on the bench.",
     "sneak_fail": "The gate chain rattles and gives you away. The keeper wants three coin to leave it unlocked.",
     "climb_pass": "You land right outside the clerk’s door. The beam only creaked once.",
@@ -1294,7 +1294,7 @@
           15,
           -45
         ],
-        "name": "Navy cutter",
+        "name": "The Measured Fleet cutter",
         "hp": 6,
         "cadence": 3.0,
         "label": "A navy ship! Your guns are on the sides of your ship, so get beside it and fire.",

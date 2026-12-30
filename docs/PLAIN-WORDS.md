@@ -17,7 +17,7 @@ Left is what it said, right is what it says now. Story facts, choices, names, od
 | The Measured Fleet wants the old name back. Answer on your own deck, where their clerk can hear you before dusk. | The navy still wants your old name back. Sail out, make friends on the islands, and get ready to face them. |
 | They mail the wanted poster to the ship. The tide tears the last corner away, but your name holds. | They post the wanted poster to your ship. The sea tears off a corner, but your name is still on it. |
 | End of the first voyage. These waters chart the road ahead. | That’s the end of your first voyage. There’s a lot more sea out there. |
-| Commit one measured feint. On a miss, lose 1 guard. No roll ends the fight by itself. | Try one trick. If it fails you lose 1 health. A trick can’t end the fight by itself. |
+| Commit one measured feint. On a miss, lose 1 guard. No roll ends the fight by itself. | Try one feint. If it fails you lose 1 health. A feint can’t end the fight by itself. |
 | You slide through between bell strikes. The clerk makes room on the bench. | You slip through while the bell is ringing. The clerk makes room for you on the bench. |
 | The gate chain sings. The keeper charges three coin to leave it unlocked. | The gate chain rattles and gives you away. The keeper wants three coin to leave it unlocked. |
 | You land on the clerk’s walk. The beam only complained once. | You land right outside the clerk’s door. The beam only creaked once. |
@@ -340,7 +340,6 @@ Left is what it said, right is what it says now. Story facts, choices, names, od
 
 | Before | Now |
 |---|---|
-| The Measured Fleet cutter | Navy cutter |
 | Line up a broadside. The cutter must be off your left or right rail, not ahead. | A navy ship! Your guns are on the sides of your ship, so get beside it and fire. |
 | Wait for the pale wake to surface. The shots can’t reach it under the water. | Wait for it to come up. Your shots can’t reach it under the water. |
 | Its armored ridge sheds close shots. Keep the target more than 13 m away. | Thick armour. Shots from close up do nothing. Stay more than 13 m away. |

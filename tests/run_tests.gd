@@ -3366,7 +3366,7 @@ func test_salt_compass_never_points_at_a_locked_door() -> void:
 	check(dial_of(play).goal == "Ebb Thread", "it points to the cure")
 	play.logbook.begin("fleet")
 	play._update()
-	check(dial_of(play).goal == "Navy cutter", "it points to the fight")
+	check(dial_of(play).goal == "The Measured Fleet cutter", "it points to the fight")
 	await leave_window(play)
 	# An optional dig stays a riddle until the clue is earned.
 	for knows in [false, true]:
@@ -3398,6 +3398,62 @@ func test_salt_gold_button_keeps_the_finger_on_it() -> void:
 	await thumb(1, spot, false)
 	check(shown_button(play, "SAIL TO THE LAST WATCH") != null, "a slow tap opens the card")
 	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Codex's review of 7c1b8c7 (PR #17): sail round a fight you can't skip and the compass used to say you had
+## arrived at a harbour that wouldn't open. For every such fight, come in from the far side of the harbour.
+func test_salt_compass_leads_to_the_fight_that_bars_the_harbour() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var info: Dictionary = Waters.new().data
+	var gates := {2: ["fleet", info["fleet"], 18.0], 3: ["monster", info["monster"], 18.0]}
+	for id in info["watch"]: gates[int(info["watch"][id]["gate"])] = [id, info["watch"][id], 19.0]
+	check(gates.size() == 5, "five fights bar a harbour: %d" % gates.size())
+	var arrived_far := 0
+	for gate: int in gates:
+		var id: String = gates[gate][0]
+		var spot := Waters.point(gates[gate][1]["at"])
+		for beaten in [false, true]:
+			var sea: RefCounted = finished_sea()
+			for i in range(gate, 12):
+				sea.stories[i] = 0
+				sea.visited.erase(i)
+			if gate <= 3:
+				sea.prize = false
+				sea.hold_upgraded = gate > 2
+			if gate == 2: sea.fleet_done = beaten
+			elif gate == 3: sea.monster_done = beaten
+			elif not beaten: sea.contracts_done.erase(id)
+			sea.port = -1
+			# In the harbour mouth, as far from the fight as the mouth allows.
+			sea.boat = sea.harbours[gate] + (sea.harbours[gate] - spot).normalized() * 3.9
+			var where := "%s, %s" % [sea.port_data(gate)["name"], "beaten" if beaten else "not beaten"]
+			var out_of_reach: bool = sea.boat.distance_to(spot) >= float(gates[gate][2])
+			if out_of_reach and not beaten: arrived_far += 1
+			keep(SEA_SAVE, sea.snapshot())
+			var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+			play.logbook.crew_news.clear()
+			play.set_physics_process(false)
+			play.logbook.steer(1.0 / 60.0, 0.0, 0.0)
+			play._update()
+			var dial := dial_of(play)
+			if beaten:
+				check(dial.goal == sea.port_data(gate)["name"] and dial.here, where + ": now it says you are here: " + dial.goal)
+				check(not play.dock.disabled, where + ": and you can land")
+			else:
+				check((play.logbook.battle == id) == not out_of_reach, where + ": the fight starts only in its own range: " + play.logbook.battle)
+				check(dial.goal == gates[gate][1]["name"] and not dial.here, where + ": the needle stays on the fight: " + dial.goal)
+				check(play.dock.disabled, where + ": the harbour is shut")
+				needle_agrees(play, play.camera, Vector3(play.logbook.boat.x, 0, play.logbook.boat.y), play.logbook.target if play.logbook.battle != "" else spot, where)
+				if out_of_reach:
+					# Follow the needle and the fight begins.
+					for step in 400:
+						if play.logbook.battle != "": break
+						var way := wrapf(atan2(spot.x - play.logbook.boat.x, spot.y - play.logbook.boat.y) - play.logbook.yaw, -PI, PI)
+						play.logbook.steer(1.0 / 60.0, clampf(way * 2.0, -1, 1), 1.0 if absf(way) < 0.5 else 0.0)
+					check(play.logbook.battle == id, where + ": following it starts the fight")
+			await leave_window(play)
+	check(arrived_far > 0, "at least one harbour can be reached without the fight: %d" % arrived_far)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 

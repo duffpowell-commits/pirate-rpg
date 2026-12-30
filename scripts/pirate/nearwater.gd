@@ -311,7 +311,19 @@ func _sea_goal() -> Dictionary:
 	if logbook.battle!="": return {"at":logbook.target,"what":str(logbook.opponent()["name"]),"reach":0.0}
 	var job:=_job_point()
 	if not job.is_empty(): return {"at":job["at"],"what":str(job["name"]),"reach":Rules.DOCK_DISTANCE}
+	var bar:=_in_the_way(_next_port())
+	if not bar.is_empty(): return {"at":Rules.point(bar["at"]),"what":str(bar["name"]),"reach":0.0}
 	return {"at":logbook.harbours[_next_port()],"what":str(logbook.port_data(_next_port())["name"]),"reach":Rules.DOCK_DISTANCE}
+
+
+## The fight that has to be won before this harbour opens, or {}. The rules start it once you are near enough,
+## so a captain who sails round it needs showing where it is, not that they have arrived.
+func _in_the_way(which:int) -> Dictionary:
+	if which==2 and not logbook.fleet_done: return logbook.data["fleet"]
+	if which==3 and not logbook.monster_done: return logbook.data["monster"]
+	for id in logbook.data["watch"]:
+		if int(logbook.data["watch"][id]["gate"])==which and not logbook.contracts_done.has(id): return logbook.data["watch"][id]
+	return {}
 
 
 func _sea_destination() -> int:
@@ -395,7 +407,9 @@ func _update() -> void:
 		elif not job.is_empty():
 			var tide:=" The tide is %s." % ("low now" if logbook.tide<=5.0 else "high") if logbook.contract=="brine_packet" and logbook.curse.is_empty() else ""
 			aside.text="Goal: %s %s. Follow the compass.%s" % [{"curse":"Break the curse:","hunt":"Find"}.get(str(job["category"]),"Go after"),job["name"],tide]
-		else: aside.text="Goal: Sail to %s. Follow the compass." % logbook.port_data(_next_port())["name"]
+		else:
+			var bar:=_in_the_way(_next_port())
+			aside.text=("Goal: Sail to %s. Follow the compass." % logbook.port_data(_next_port())["name"]) if bar.is_empty() else "Goal: Beat %s to reach %s. Follow the compass." % [bar["name"],logbook.port_data(_next_port())["name"]]
 		# This button only shows up when the spot you are on gives it something to do.
 		var ready: bool=not job.is_empty() and str(job["verb"])!="SEA JOBS" and logbook.boat.distance_to(job["at"])<=Rules.DOCK_DISTANCE
 		var calm: bool=not ready and not storm.is_empty() and logbook.class_choice==3 and not logbook.calm_debt

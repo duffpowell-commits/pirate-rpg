@@ -85,7 +85,8 @@ func sail_for(land: String) -> bool:
 				else:
 					await press_axis(Vector2(axis,0),14)
 		else:
-			if dial.goal!=land:
+			var bar: Dictionary = current_scene._in_the_way(current_scene._next_port())
+			if dial.goal!=(land if bar.is_empty() else str(bar["name"])):
 				bad("the compass says %s and should say %s" % [dial.goal,land]); return false
 			if absf(off)>21.0:
 				await press_axis(Vector2(clampf(off/45.0,-0.85,0.85),-0.28),17)
