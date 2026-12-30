@@ -32,6 +32,9 @@ var scene_kind := ""
 var hero: Node3D
 var actor: Node3D
 var bout: RefCounted                   # the sword work, while a duel is on
+var after: RefCounted                  # and just after: who fell, who won. The rules are already past it
+var after_t := 0.0
+var walker: Node3D                     # whoever you fought, until they are back at the mark
 var weather: Node3D
 var sight := Vector3.ZERO              # what the camera is looking at
 var camera: Camera3D
@@ -143,6 +146,8 @@ func _load_map(kind: String, reset: bool = false) -> void:
 		realm.remove_child(child)
 		child.queue_free()
 	actor = null
+	walker = null
+	after = null
 	scene_kind = kind
 	var limit: Array = map_data[kind+"_span"]
 	world_limit = Vector2(float(limit[0]),float(limit[1]))
@@ -164,7 +169,13 @@ func _arm_hero() -> void:
 
 
 func _recast() -> void:
-	if bout != null: bout.finish()
+	_clear_after()
+	if bout != null and is_instance_valid(actor) and voyage.step in ["charter","challenge"] and Duel.moves(actor):
+		after = bout
+		after_t = bout.close(voyage.step == "charter")
+		walker = actor
+		actor = null
+	elif bout != null: bout.finish()
 	bout = null
 	if is_instance_valid(actor):
 		realm.remove_child(actor)
@@ -181,6 +192,38 @@ func _recast() -> void:
 	else:
 		Duel.wear(actor,Duel.look_for(_line(AT_THE_MARK[voyage.step]) if AT_THE_MARK.has(voyage.step) else "navy"))
 	Duel.recolour(actor,paint)
+	# The same person can't stand in two places: the one at the mark waits for the one who fought.
+	if walker != null and actor.get("look") == walker.look: actor.hide()
+
+
+func _clear_after() -> void:
+	if after != null: after.finish()
+	after = null
+	after_t = 0.0
+	if is_instance_valid(walker): walker.queue_free()
+	walker = null
+	if is_instance_valid(actor): actor.show()
+
+
+## The fight is over and saved. The two of them get up, and your rival walks back to where people find them.
+func _aftermath(delta: float) -> void:
+	if after == null and walker == null: return
+	if after != null:
+		after_t -= delta
+		if after_t > 0.0: return
+		after.finish()
+		after = null
+	if not is_instance_valid(walker): return
+	# Someone else at the mark already? Then stand beside them and watch what you do next.
+	var way := _limit(mark_position + (Vector3.ZERO if not actor.visible else Vector3(1.6,0,0.2))) - walker.position
+	if way.length() < 0.12:
+		if not actor.visible:
+			if actor.has_method("carry_on"): actor.carry_on(walker)
+			_clear_after()
+		else: walker.rotation.y = lerp_angle(walker.rotation.y,atan2(hero.position.x-walker.position.x,hero.position.z-walker.position.z),minf(delta*5.0,1.0))
+		return
+	walker.position += way.normalized()*minf(way.length(),2.0*delta)
+	walker.rotation.y = lerp_angle(walker.rotation.y,atan2(way.x,way.z),minf(delta*8.0,1.0))
 
 
 func _limit(p: Vector3) -> Vector3:
@@ -192,10 +235,11 @@ func _limit(p: Vector3) -> Vector3:
 func _camera(t: float) -> void:
 	var look := hero.position + Vector3(0,1.12,-1.45)
 	var from := hero.position + Vector3(0,4.25,6.4)
-	if bout != null:
-		from = bout.eye()
-		look = bout.look()
-	camera.position = camera.position.lerp(from,t if bout == null else t*0.45)
+	var shot := bout if bout != null else after
+	if shot != null:
+		from = shot.eye()
+		look = shot.look()
+	camera.position = camera.position.lerp(from,t if shot == null else t*0.45)
 	sight = look if t >= 1.0 else sight.lerp(look,minf(1.0,t*1.6))
 	camera.look_at(sight)
 
@@ -448,6 +492,9 @@ func _physics_process(delta: float) -> void:
 	var movement: Vector2 = stick.axis
 	if movement.is_zero_approx():
 		movement = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	if after_t > 0.0 and hero.get("action") in ["fall","rise"]:       # flat on your back
+		movement = Vector2.ZERO
+		evade_motion = 0.0
 	var drift := Vector3(movement.x,0,movement.y)
 	var speed := 4.1 if voyage.step != "fight" else 4.1 * float(voyage.role_profile()["pace"])
 	if evade_motion > 0.0:
@@ -457,6 +504,7 @@ func _physics_process(delta: float) -> void:
 	if drift.length() > 0.045:
 		hero.position = _limit(hero.position + drift*delta*speed)
 		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(drift.x,drift.z),minf(delta*13.0,1.0))
+	_aftermath(delta)
 	_camera(minf(delta*8.0,1.0))
 	if voyage.step == "fight":
 		var to_hero := hero.position - actor.position
@@ -569,8 +617,9 @@ func _tricks() -> void:
 			continue
 		panel.add_child(Big.button(str(facts["label"]),func():
 			var before: String = voyage.step
-			voyage.use_trick(index)
+			var said: Dictionary = voyage.use_trick(index)
 			_close_panel()
+			if bout != null and not said.is_empty(): bout.trick(index,said["passed"])
 			_save()
 			if voyage.step != before:
 				_recast()
@@ -585,8 +634,8 @@ func _swing() -> void:
 	var before: String = voyage.step
 	var toward := actor.position - hero.position
 	hero.rotation.y = atan2(toward.x,toward.z)
-	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
 	Duel.cut(hero,self)
+	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
 	Art.cue(self,"cut")
 	if hit:
 		_save()

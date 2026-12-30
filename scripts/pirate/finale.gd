@@ -36,6 +36,7 @@ var escape_vector:=Vector2.ZERO
 var left_to_save:=0.8
 var scene_hint:=""
 var pause := false
+var curtain := 0.0                     # seconds left to watch the last fight after the rules have ended it
 
 
 static func wipe() -> void:
@@ -144,11 +145,14 @@ func _clear() -> void:
 	for child in overlay.get_children():
 		overlay.remove_child(child)
 		child.queue_free()
-	if bout!=null: bout.finish()
-	bout=null
-	if is_instance_valid(cast):
-		cast.queue_free()
-		cast=null
+	# A card opened and shut in the middle of the fight leaves the fighters as they are.
+	if story.stage!="duel" or curtain>0.0 or not is_instance_valid(cast):
+		if bout!=null: bout.finish()
+		bout=null
+		if is_instance_valid(cast) and story.stage!="ending":      # Slate stays kneeling behind the ending
+			cast.queue_free()
+			cast=null
+	curtain=0.0
 	thumb=null
 	compass=null
 	panel=null
@@ -180,11 +184,12 @@ func _draw() -> void:
 			thumb=Stick.new()
 			overlay.pin(thumb,Stick.PLACE,Stick.EXTENT)
 			if story.stage=="duel":
-				cast=_drop("voyage_hero",_at(story.rival_foot))
-				Duel.wear(cast,Duel.look_of(story.duel.enemy))
-				Duel.recolour(cast,"rival")
-				Duel.arm(hero,str(story.duel.role_profile()["asset"]))
-				bout=Duel.new(hero,cast)
+				if bout==null:
+					cast=_drop("voyage_hero",_at(story.rival_foot))
+					Duel.wear(cast,Duel.look_of(story.duel.enemy))
+					Duel.recolour(cast,"rival")
+					Duel.arm(hero,str(story.duel.role_profile()["asset"]))
+					bout=Duel.new(hero,cast)
 				guard=Big.button("PARRY",_parry,"Stops a quick cut")
 				dodge=Big.button("DODGE",_dodge,"Avoids a heavy blow")
 				cut=Big.main(Big.button("ATTACK",_strike))
@@ -258,6 +263,11 @@ func _camera(alpha:float) -> void:
 
 func _physics_process(dt:float) -> void:
 	if thumb==null or panel!=null or pause: return
+	if curtain>0.0:
+		curtain-=dt
+		_camera(minf(dt*8,1.0))
+		if curtain<=0.0: _draw()
+		return
 	var movement:Vector2=thumb.axis
 	if movement.is_zero_approx(): movement=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if story.stage=="duel" and story.duel.evade>0: movement=escape_vector
@@ -279,7 +289,7 @@ func _physics_process(dt:float) -> void:
 		if story.stage!="duel":
 			scene_hint="You lost this one. You can fight the Commodore again."
 			_save()
-			_draw()
+			_let_down(false)
 			return
 	_camera(minf(dt*8,1.0))
 	_status()
@@ -291,7 +301,7 @@ func _physics_process(dt:float) -> void:
 
 ## Paused, or reading a card: nothing under it may act, however it was pressed.
 func _held() -> bool:
-	return pause or panel!=null
+	return pause or panel!=null or curtain>0.0
 
 
 func _objective() -> void:
@@ -330,13 +340,29 @@ func _strike() -> void:
 	Art.cue(self,"cut")
 	story.strike(facing.length())
 	_save()
-	if story.stage!="duel": _draw()
+	if story.stage!="duel": _let_down(true)
+
+
+## The rules and the save are done with the fight. Give the last blow time to land before the next page.
+func _let_down(won:bool) -> void:
+	get_node("/root/Subs").call_off()
+	thumb.cancel()
+	hint.visible=false
+	var watch:float=bout.close(won,won) if bout!=null else 0.0
+	if watch<=0.0:
+		_draw()
+		return
+	curtain=watch
+	overlay.shout("")
+	caption.text=story.duel.exchange
+	beats.text=""
+	for pad:Button in [guard,dodge,cut]: pad.disabled=true
 
 
 func _tricks() -> void:
 	if _held() or story.stage!="duel": return
 	thumb.cancel()
-	overlay.shade(Color(0.03,0.03,0.06,0.48))
+	var dim:Control=overlay.shade(Color(0.03,0.03,0.06,0.48))
 	var sheet:=_paper(Vector2(870,438))
 	panel=sheet
 	var box:=sheet.column
@@ -345,9 +371,15 @@ func _tricks() -> void:
 		var facts:Dictionary=story.duel.trick_preview(i)
 		if facts.is_empty(): continue
 		box.add_child(Big.button(str(facts["label"]),func():
-			story.trick(i)
+			var said:Dictionary=story.trick(i)
 			_save()
-			_draw(),Big.trick(facts)))
+			var over:bool=story.stage!="duel"
+			if over:
+				for card:Control in [dim,panel]: card.queue_free()
+				panel=null
+			else: _draw()
+			if bout!=null and not said.is_empty(): bout.trick(i,said["passed"])
+			if over: _let_down(true),Big.trick(facts)))
 	sheet.foot.add_child(Big.button("BACK TO THE FIGHT",_draw))
 
 

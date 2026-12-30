@@ -778,7 +778,8 @@ func test_salt_beasts_move_their_bodies() -> void:
 		for i in 130:
 			if not is_instance_valid(play.beaten): break
 			beast._process(1.0 / 60.0)
-			play._sink_on()
+			play.guns._physics_process(1.0 / 60.0)
+			play._sink_on(1.0 / 60.0)
 		check(not is_instance_valid(play.beaten) or play.beaten == null, "%s has gone under" % foe[0])
 		await leave_window(play)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
@@ -924,6 +925,261 @@ func test_salt_sword_work_follows_the_rules() -> void:
 	for move in ["quick_blow", "heavy_blow", "block", "clash", "roll", "stagger"]: check(seen.has(move), "the fight shows a %s" % move)
 	check(reach_at_contact > 0.235, "the arm has arrived when the blow lands (%.3f)" % reach_at_contact)
 	for who in pair: who.free()
+
+
+## Every class fights its own way: its own three cuts, a move for each of its three tricks, all from real clips,
+## and every cut touches and is over before the rules let the next one start.
+func test_salt_every_class_has_its_own_moves() -> void:
+	var Figure = load("res://scripts/salt/figure.gd")
+	var clips: AnimationLibrary = load("res://assets/salt/clips.res")
+	var book: Dictionary = load("res://scripts/pirate_assets.gd").catalog()
+	for move in Figure.MOVES:
+		var m: Array = Figure.MOVES[move]
+		check(clips.has_animation(m[0]) and m[1] < m[2] and m[2] <= clips.get_animation(m[0]).length + 0.05 and (m[4] == 0.0 or (m[4] > m[1] and m[4] < m[2])), "%s is a real piece of a real clip" % move)
+	for blow in Figure.BLOWS:
+		var b: Array = Figure.BLOWS[blow]
+		check(clips.has_animation(b[0]) and b[1] < b[2] and b[2] < b[3] and b[3] < b[4], "%s goes back, arrives and follows through" % blow)
+	var sets := {}
+	var tricks := {}
+	for profile in book["voyage"]["combat_profiles"]:
+		var own: Dictionary = book["fight_moves"].get(profile["asset"], {})
+		check(own.get("cuts", []).size() == 3 and own.get("tricks", []).size() == 3, "%s has three cuts and three tricks" % profile["asset"])
+		sets[",".join(own["cuts"])] = true
+		for cut in own["cuts"]:
+			var m: Array = Figure.MOVES[cut]
+			check(Figure.CUTS.has(cut) and m[4] > 0.0 and m[3] <= float(profile["cooldown"]) + 0.001, "%s: %s is over in %.2f s, and it may cut again after %.2f" % [profile["asset"], cut, m[3], float(profile["cooldown"])])
+		for i in 3:
+			var moves: Array = own["tricks"][i]
+			tricks[profile["asset"] + str(moves)] = true
+			var hits: bool = profile["tricks"][i]["effect"] in ["cut", "stagger"]
+			check(moves.all(func(m): return Figure.MOVES.has(m)) and moves.any(func(m): return Figure.MOVES[m][4] > 0.0) == hits, "%s: %s %s" % [profile["asset"], profile["tricks"][i]["name"], "reaches them" if hits else "is a move of your own"])
+	check(sets.size() == 7 and tricks.size() == 21, "seven sets of cuts, and no class does one thing for two tricks (%d, %d)" % [sets.size(), tricks.size()])
+	for who in book["rivals"].values():
+		check(book["rival_moves"].has(who) and book["rival_moves"][who]["quick"].all(func(b): return Figure.BLOWS.has(b)) and book["rival_moves"][who]["heavy"].all(func(b): return Figure.BLOWS.has(b)), "%s has blows of their own" % who)
+
+
+func _swordsmen(gap: float, asset: String, look := "berrit") -> Array:
+	var pair := []
+	for who_look in ["captain", look]:
+		var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+		who.look = who_look
+		root.add_child(who)
+		pair.append(who)
+	pair[1].position.z = -gap
+	pair[0].wield(asset)
+	return pair
+
+
+## A hit is felt when the blade gets there, a set guard turns it aside, and neither ever hides a warning.
+func test_salt_hits_land_with_the_blade() -> void:
+	var Duel = load("res://scripts/salt/duel.gd")
+	for role in 7:
+		var v = duel_with("watcher", role)
+		var pair := _swordsmen(1.3, str(v.role_profile()["asset"]))
+		var stage = Duel.new(pair[0], pair[1])
+		var tick := func() -> void:
+			v.fight_tick(1.0 / 60.0, 1.3)
+			stage.tick(v)
+			for who in pair: who._process(1.0 / 60.0)
+		v.danger_clock = 9.0
+		for i in 30: tick.call()
+		# Their guard is up: turned aside, no harm done.
+		var health: int = v.rival_vigour
+		var seen := {}
+		check(not v.swing(1.3), "the rules say blocked")
+		Duel.cut(pair[0], root)
+		for i in 40:
+			tick.call()
+			for who in pair: seen[who.action] = true
+		check(seen.has("ward") and seen.has("rebound") and not seen.has("reel") and v.rival_vigour == health, "%d: they block it and your blade comes back" % role)
+		# Open: the blow is felt on the frame it arrives, not when the button went down.
+		v._open_rival(3.0)
+		for i in 30: tick.call()
+		v.swing_wait = 0.0
+		v.rival_vigour = 9
+		stage._theirs = 9
+		check(v.swing(1.3), "the rules say hit")
+		Duel.cut(pair[0], root)
+		var due: float = pair[0].lands_in()
+		var felt := -1.0
+		for i in 40:
+			tick.call()
+			if felt < 0.0 and pair[1].action in ["reel", "jolt"]: felt = (i + 1) / 60.0
+		check(due > 0.05 and absf(felt - due) < 0.04, "%d: felt %.2f s after the press, the blade takes %.2f" % [role, felt, due])
+		# On its way to hit you, it doesn't stop to block.
+		v.stagger = 0.0
+		v.cuts_left = 0
+		v.swing_wait = 0.0
+		v.danger_clock = 0.5
+		tick.call()
+		v.swing(1.3)
+		Duel.cut(pair[0], root)
+		for i in 26:
+			tick.call()
+			check(pair[1].action == "quick_blow", "%d: the warning stays up while you swing at it (%s)" % [role, pair[1].action])
+		for who in pair: who.free()
+
+
+## Showing it all (cuts, tricks that work and fail, blocks, hits, both endings) leaves every number as it was.
+func test_salt_moves_never_touch_the_rules() -> void:
+	var Duel = load("res://scripts/salt/duel.gd")
+	for role in 7:
+		for style in ["watcher", "breaker", "hunter", "high_seal"]:
+			var plain = duel_with(style, role)
+			var shown = duel_with(style, role)
+			var pair := _swordsmen(1.3, str(shown.role_profile()["asset"]))
+			var stage = Duel.new(pair[0], pair[1])
+			var clumsy: bool = role % 2 == 1
+			for beat in 1500:
+				for v in [plain, shown]:
+					if v.sword_telegraph() and v.danger_clock < 0.2 and not (clumsy and beat % 3 == 0):
+						if v.answer_due() == "parry": v.parry()
+						else: v.dodge()
+					var said := {}
+					if beat in [200, 400, 600, 800]: said = v.use_trick(beat / 200 - 1)
+					if v == shown and not said.is_empty(): stage.trick(beat / 200 - 1, said["passed"])
+					if v.swing_wait <= 0.0 and beat % 40 < 20:
+						v.swing(1.3)
+						if v == shown: Duel.cut(pair[0], root)
+				if shown.step != "fight": break
+				for v in [plain, shown]: v.fight_tick(1.0 / 60.0, 1.3)
+				stage.tick(shown)
+				for who in pair: who._process(1.0 / 60.0)
+				if shown.step != "fight": break
+			if shown.step != "fight": stage.close(shown.step == "charter")
+			for i in 200:
+				for who in pair: who._process(1.0 / 60.0)
+			check(plain.snapshot() == shown.snapshot(), "%s against class %d ends exactly as the rules have it (%s)" % [style, role, shown.step])
+			for who in pair: who.free()
+
+
+## Nobody blinks out of a fight they lost: they go down when the blade arrives, get up, and go back to where
+## you'd look for them. The save has it all settled before any of that.
+func test_salt_the_beaten_get_up_and_walk_back() -> void:
+	for won in [true, false]:
+		var v = duel_with("watcher", 2)
+		var snap: Dictionary = v.snapshot()
+		snap["active_scene"] = "spine"
+		snap["world_position"] = [0.0, 0.6]
+		snap["opponent_position"] = [0.0, -0.7]
+		keep(VOYAGE_SAVE, snap)
+		var play = await in_window("res://scenes/pirate/spine.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var rival: Node3D = play.actor
+		if won:
+			play.voyage._open_rival(3.0)
+			play.voyage.rival_vigour = 1
+			play._swing()
+		else:
+			play.voyage.vigour = 1
+			play.voyage.danger_clock = 0.01
+			play._physics_process(1.0 / 60.0)
+		check(play.voyage.step == ("charter" if won else "challenge") and JSON.parse_string(FileAccess.get_file_as_string(VOYAGE_SAVE))["step"] == play.voyage.step, "it is decided and saved at once")
+		check(play.walker == rival and not play.actor.visible and play.actor.position.distance_to(play.mark_position) < 0.01, "the one at the mark waits for the one who fought")
+		var seen := {}
+		var loser: Node3D = rival if won else play.hero
+		var winner: Node3D = play.hero if won else rival
+		for i in 700:
+			if play.walker == null: break
+			play._physics_process(1.0 / 60.0)
+			for who in [rival, play.hero]:
+				who._process(1.0 / 60.0)
+				if who == loser: seen[who.action] = true
+				elif who.action == "salute": seen["saluted"] = true
+		check(seen.has("fall") and seen.has("rise") and seen.has("saluted"), "%s: down, up again, and a salute (%s)" % ["won" if won else "lost", seen.keys()])
+		check(play.walker == null and play.actor.visible and play.after == null, "and Berrit is back at the mark")
+		check(is_instance_valid(winner) or not won, "the winner is still here")
+		await leave_window(play)
+	keep(VOYAGE_SAVE, {})
+
+
+## Boots stay where they're put. Before, going from guard to a cut and back dragged them about three metres.
+func test_salt_feet_step_instead_of_sliding() -> void:
+	var pair := _swordsmen(1.6, "weapon_navigator")
+	var who: Node3D = pair[0]
+	who.foe = pair[1]
+	who.duelling = true
+	for move in ["slash_up", "slash_back", "spin", "ward", "reel", "clash", "hook", "slam"]:
+		who.fresh()
+		for i in 50: who._process(1.0 / 60.0)
+		var was := []
+		for leg in who._legs: was.append(who.sk.get_bone_global_pose(leg[2]).origin)
+		var dragged := 0.0
+		who.act(move)
+		for i in 80:
+			who._process(1.0 / 60.0)
+			for f in 2:
+				var at: Vector3 = who.sk.get_bone_global_pose(who._legs[f][2]).origin
+				if at.y < 0.115 and was[f].y < 0.115: dragged += Vector2(at.x - was[f].x, at.z - was[f].z).length()
+				was[f] = at
+		check(dragged < 1.5, "%s drags the boots %.2f m" % [move, dragged])
+	for one in pair: one.free()
+
+
+## At sea the shot flies, lands and is felt, and the rules never know: the same fight with and without the picture.
+func test_salt_sea_fight_shows_every_shot() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(2)
+	sea.port = -1
+	sea.boat = Vector2(-8, -60)
+	sea.bounty = 900
+	sea.begin("fleet")
+	sea.target = sea.boat + Vector2(9, 3)
+	sea.enemy_wait = 2.0
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	play.set_physics_process(false)
+	play.guns.set_physics_process(false)
+	var plain := Waters.new()
+	plain.restore(play.logbook.snapshot())
+	var most := {"shots": 0, "rock": 0.0}
+	var tick := func(also: bool) -> void:
+		play._physics_process(1.0 / 60.0)
+		play.guns._physics_process(1.0 / 60.0)
+		if also: plain.steer(1.0 / 60.0, 0.0, 0.0)
+		most["shots"] = maxi(most["shots"], play.guns._shots.size())
+		for hull in play.guns._rock: most["rock"] = maxf(most["rock"], absf(play.guns._rock[hull][0]))
+	# Theirs: in the air during the last of the warning, down as it lands.
+	var flying := false
+	for i in 150:
+		tick.call(true)
+		flying = flying or (play.logbook.volley_incoming() and play.guns._shots.size() > 0)
+	check(flying and most["shots"] == 3, "their three shots are in the air before the rules land them")
+	check(play.guns._shots.is_empty(), "and none is left hanging")
+	# Yours: three shots, their hull takes the shove, and the card waits until they've landed.
+	for i in 3:
+		play.logbook.guns_wait = 0.0
+		plain.guns_wait = 0.0
+		play.logbook.enemy_wait = 9.0
+		plain.enemy_wait = 9.0
+		var side: String = play.logbook.aim_side()
+		if side == "": break
+		play._fire(side)
+		plain.fire(side)
+		most["shots"] = 0
+		most["rock"] = 0.0
+		var early := false
+		for k in 30:
+			if play.panel == null:
+				tick.call(play.logbook.capture == "")
+				early = early or (play.panel != null and play.guns._shots.size() > 0)
+		check(most["shots"] == 3 and most["rock"] > 0.03 and not early, "broadside %d flies and is felt (%d shots, %.2f rad)" % [i, most["shots"], most["rock"]])
+	check(play.logbook.snapshot() == plain.snapshot(), "the sea fight reads the same with the picture and without")
+	# Sent to the bottom, she goes there.
+	play.logbook.capture = "fleet"
+	play._capture_card()
+	play._close()
+	play._decide("sink", "nearwater_enemy")
+	check(is_instance_valid(play.beaten) and play.logbook.capture == "", "settled at once, still in the picture")
+	var deep := 0.0
+	for i in 170:
+		if not is_instance_valid(play.beaten) or play.beaten == null: break
+		deep = minf(deep, play.beaten.position.y)
+		play._sink_on(1.0 / 60.0)
+	check(deep < -3.0 and play.beaten == null, "she rolls over and goes under (%.1f m)" % deep)
+	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 
 ## He brought his tea, and it stays level through his own cuts.

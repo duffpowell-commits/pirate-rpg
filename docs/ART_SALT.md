@@ -57,6 +57,13 @@ them: every class carries its carved one, and these only stand in if a class los
   (`assets/salt/beast_clips.res`: swim, rise, rear, snap, hurt, sink) and `scripts/salt/beast.gd` plays those. The sea fight only
   calls `drive`, `hurt` and `sink`; the rules never hear back. Drake, Coil and Beacon rear back in sight before a blow. The Brine
   Ravel can't be seen or hit while its blow is on the way: its warning is the pale wake, and it comes up biting.
+- Fights: `scripts/salt/figure.gd` holds every move as a piece of a real clip (`MOVES`, with the second it touches; `BLOWS` for a
+  rival's wind-ups). Which class uses which is data: `fight_moves` and `rival_moves` in `assets/pirate.json`. `scripts/salt/duel.gd`
+  reads the rules' clock and lets every reaction wait for the blade that causes it (`lands_in`, `soon`). When the rules end a fight it
+  is saved at once; `close` then plays the ending: down, up again, a salute. `_plant` keeps boots where they stand. A change here
+  must pass `test_salt_moves_never_touch_the_rules`.
+- Sea fights: `scripts/salt/gunnery.gd` draws the smoke, shot, splinters, rocking hulls and sinkings; `scripts/salt/puff.gd` is the
+  one kind of burst (solid lumps, no see-through, fewer on LOW).
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps

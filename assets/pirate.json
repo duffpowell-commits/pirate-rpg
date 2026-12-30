@@ -127,6 +127,22 @@
     "weapon_silver_tongue": {"kit": "silver_tongue", "hide": ["hat", "plate", "horn", "ribbon", "scarf"], "tint": {"coat": "e2d2ee"}, "lift": {"coat": 1.2}},
     "weapon_rigger": {"kit": "rigger", "hide": ["hat", "plate", "horn", "ribbon", "tails"], "tint": {"coat": "fff4e4"}, "lift": {"coat": 1.1}}
   },
+  "fight_moves": {
+    "weapon_duelist": {"cuts": ["thrust", "slash_back", "jab"], "tricks": [["feint", "thrust"], ["shove"], ["jab", "slash_up"]]},
+    "weapon_gunner": {"cuts": ["slam", "hew", "hook"], "tricks": [["charge"], ["hook", "slam"], ["shove"]]},
+    "weapon_navigator": {"cuts": ["slash_up", "slash_back", "spin"], "tricks": [["ward", "slash_up"], ["duck"], ["spin"]]},
+    "weapon_tide_witch": {"cuts": ["scoop", "twirl", "slash_back"], "tricks": [["cast"], ["sip"], ["whirl"]]},
+    "weapon_surgeon": {"cuts": ["jab", "hook", "slash_up"], "tricks": [["bind"], ["ward_long"], ["jab", "hook", "slash_up"]]},
+    "weapon_silver_tongue": {"cuts": ["thrust", "jab", "twirl"], "tricks": [["yield", "thrust"], ["sip"], ["flourish", "slash_back"]]},
+    "weapon_rigger": {"cuts": ["chop", "scoop", "slam"], "tricks": [["throw"], ["leap", "land"], ["fell"]]}
+  },
+  "rival_moves": {
+    "anyone": {"quick": ["slash", "back"], "heavy": ["fell"]},
+    "berrit": {"quick": ["slash", "back"], "heavy": ["fell"]},
+    "pell": {"quick": ["slash"], "heavy": ["fell", "chop"]},
+    "commodore": {"quick": ["thrust", "back"], "heavy": ["chop"]},
+    "hunter": {"quick": ["back", "slash"], "heavy": ["slam"]}
+  },
   "rivals": {"watcher": "berrit", "breaker": "pell", "high_seal": "commodore", "hunter": "hunter"},
   "people": {"anyone": "townsfolk", "Iven Chalk": "iven", "Sada Lean": "sada", "Tern Low": "tern", "Berrit Rook": "berrit", "Pell Stave": "pell", "Eda Sill": "eda", "Pip Salter": "pip", "Hali Reed": "hali", "Lav Wint": "lav", "Moss Cress": "moss", "Dolle": "dolle", "Linch": "linch", "Soss": "soss", "navy": "navy_officer"},
   "textures": {

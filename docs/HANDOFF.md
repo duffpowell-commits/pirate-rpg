@@ -46,6 +46,12 @@ Dec 30: what was still stiff now moves. Fifteen heads change expression, blink a
 sink on their own bones, all from baked clips (the Ravel warns by its wake alone and breaks the surface biting); ten coat cuts instead of two; the studio mark on the title has no black square. Pictures only: no rule,
 number, word or save changed. Not done: the captain and Commodore Slate still swap whole heads instead of easing between them.
 
+Dec 30, fight animation pass (Duff: "Do a combat animation review ... fix as needed, add them where needed"): each class has its own
+three cuts and a move for each of its three tricks, each rival their own blows; a set guard blocks; hits are felt when the blade lands;
+the beaten fall, get up and walk back; boots step instead of sliding; guns smoke, shot flies and splashes, hulls rock and ships go
+down. Damage, timing, odds, words and saves are unchanged. Only new waits: about 3 s to watch a boarding or the last duel end, half a
+second before a stopped ship's card, 2.4 s to watch your own ship sink. The first duel's ending holds nothing up.
+
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.
 
