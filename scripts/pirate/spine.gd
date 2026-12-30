@@ -685,6 +685,7 @@ func _chart() -> void:
 	chart.add_child(map)
 	var cloth := TextureRect.new()
 	cloth.texture = Board.SEA
+	cloth.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cloth.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map.add_child(cloth)

@@ -70,30 +70,36 @@ def knob(n=160,tone=BONE,mark=True):
         if mark: on,h_=star(r,a,.52,4); c=np.where(on[...,None],np.where(h_[...,None],H(IND),H('26324e')),c); c=mix(c,H(IND),(np.abs(r-.62)<.022)*.85)
         return paint(hgt,c,sst(.99,.95,r),12)
     return disc(n,f)
+def cloth(h,w,seed): return mix(np.broadcast_to(H('8a9fa8'),(h,w,3)),H('b7c8c4'),np.clip(.72*noise(h,w,70,300,seed)+.28*noise(h,w,9,120,seed+1),0,1))
+def lands(hgt,c,f,seed):
+    """islands cut from bone-pale wood and pegged down on the cloth: only their thickness and their shadow give them an edge"""
+    h,w=f.shape; g=noise(h,w,9,150,seed); top=sst(1.03,.86,f); lc=mix(np.broadcast_to(H('b3946a'),(h,w,3)),H('ead6ab'),np.clip(.25+.55*g+.45*sst(1.,.45,f),0,1)); lc=mix(lc,H('8f7450'),sst(.90,1.02,f)*.55)
+    c=mix(c*(1-.30*sst(1.32,1.02,f))[...,None],lc,sst(1.035,1.005,f)); c=mix(c,H('d5dccd'),sst(1.62,1.30,f)*sst(1.06,1.22,f)*(.35+.5*noise(h,w,14,40,seed+4)))      # paler water where it shoals, brushed not lined
+    return hgt+9*top+2.4*g*top,c
+def thread(hgt,c,x,at,y): on=(np.abs(x-at)<2.6)&((y/17)%1<.62); z=np.sqrt(np.clip(1-((x-at)/2.6)**2,0,1))*np.sin(np.clip((y/17)%1/.62,0,1)*np.pi)**.5; return hgt+5*np.where(on,z,0)-1.5*np.exp(-((x-at)/6.)**2),mix(c,H(RUST[0]),on*.95)
+def rosette(hgt,c,x,y,cx,cy,R):
+    """a compass let into the cloth: a rope ring round eight wedges, each with a lit side and a dark one"""
+    h,w=x.shape; dx,dy=x-cx,y-cy; r=np.hypot(dx,dy); a=np.arctan2(dy,dx); hgt=hgt-3*sst(R*1.02,R*.92,r); c=mix(c,H('cdbb95')*(.8+.4*noise(h,w,12,60,77))[...,None],sst(R*.96,R*.93,r))
+    for rr,rot,col in((R*.60,np.pi/4,'8a7358'),(R*.88,0,None)):
+        on,h_=star(r,a+rot,rr,4); ri=np.clip(1-r/rr,0,1); hgt=np.where(on,hgt+2+9*ri+np.where(h_,2.2,0),hgt); c=np.where(on[...,None],np.where(h_[...,None],H(col or RUST[0]),H('5d4c3c' if col else '2c3a58'))*(.85+.3*noise(h,w,8,30,55))[...,None],c)
+    q=(r-R)/6.; z=np.sqrt(np.clip(1-q**2,0,1)); tw=.5+.5*np.sin(a*R/3.2+q*2.2); hgt=np.where(np.abs(q)<1,hgt+8*z+2.5*tw*z,hgt); return hgt,np.where((np.abs(q)<1)[...,None],mix(np.broadcast_to(H('6f5636'),(h,w,3)),H('b8955f'),tw),c)
+def hem(hgt,c,d,seed):
+    """a turned edge, thicker than the cloth"""
+    h,w=d.shape; e=-d; b=sst(17,13,e)*sst(0,5,e); hgt=hgt+6*b-2*np.exp(-((e-19)/3.)**2); return hgt,mix(c,H('a88f68')*(.8+.45*noise(h,w,10,50,seed))[...,None],sst(18,15,e)*.85)
+def sheet(h,w,f,comp,threads,folds,seed):
+    y,x=np.mgrid[0:h,0:w].astype(float); d=rbox(h,w,8,6)+8*(noise(h,w,30,30,3)-.5); c=cloth(h,w,seed); c=mix(c,H('8d7150'),sst(.74,.90,noise(h,w,70,90,31))*.30); hgt=3*noise(h,w,40,60,6)+.45*(np.sin(x*.62)+np.sin(y*.62))-2.4*np.exp(-(folds(x,y)/2.5)**2)
+    for at in threads: hgt,c=thread(hgt,c,x+7*np.sin(y/45+at),at,y)      # stitched first, so an island laid over it covers it
+    hgt,c=lands(hgt*sst(1.0,1.03,f)+3*sst(1.03,1.0,f),c,f,seed+20)
+    hgt,c=rosette(hgt,c,x,y,*comp); hgt,c=hem(hgt,c,d,9); return paint(hgt,c,sst(.5,-1.,d),5,amb=.58)
 def chart(w=1280,h=212):
-    """sailcloth with the three waters washed on. the places themselves are drawn over it by the game"""
-    y,x=np.mgrid[0:h,0:w].astype(float); d=rbox(h,w,6,5)+8*(noise(h,w,26,26,3)-.5); n=noise(h,w,150,190,19,5); wv=.8*np.sin(x*1.6)+.8*np.sin(y*1.6); c=mix(np.broadcast_to(H('c3ab82'),(h,w,3)),H('ead9b4'),noise(h,w,120,200,8)); n=n-.17+.10*np.abs(y/h-.5); sea=sst(.505,.495,n); c=mix(c,H('a9bcbd'),sea*.60); c=mix(c,H('8b9ea6'),sea*sst(.03,.0,np.abs(n-.44))*.35); c=mix(c,H(IND),sst(.010,.004,np.abs(n-.50))*.75)
-    for k in range(1,3): c=mix(c,H(RUST[0]),(np.abs(x-w*k/3-5*np.sin(y/19))<1.3)*((y/13)%1<.6)*.75)
-    g=(np.minimum(x%80,80-x%80)<.9)|(np.minimum((y-26)%53,53-(y-26)%53)<.9); c=mix(c,H(IND),g*.20)
-    for cx,cy,R in((w-112,h/2,66.),):
-        dx,dy=x-cx,y-cy; r=np.hypot(dx,dy); a=np.arctan2(dy,dx)
-        for i in range(16): t=i*np.pi/8; c=mix(c,H(IND),(np.abs(dx*np.sin(t)-dy*np.cos(t))<.8)*(r>R*1.1)*(r<560)*.20)
-        for rr,rot in((R*.62,np.pi/4),(R*.95,0)): on,h_=star(r,a+rot,rr,4); c=np.where(on[...,None],np.where(h_[...,None],H(RUST[0]),H(IND)),c)
-        c=mix(c,H(IND),(np.abs(r-R)<1.4)*.9)
-    e=-d; c=mix(c,H(IND),((np.abs(e-13)<1.2)|(np.abs(e-18)<.7))*.8); c=mix(c,H('7a5c40'),sst(20,0,e)*.40); c=mix(c,H('8d7150'),sst(.72,.86,noise(h,w,60,80,31))*.35); f=np.minimum.reduce([np.abs(x-w*q) for q in(.25,.5,.75)]); return paint(3*noise(h,w,40,60,6)+wv*.5+4*sst(0,8,e)-2.6*np.exp(-(f/2.5)**2),c,sst(.5,-1.,d),5,amb=.62)
+    """the strip over the list of moorings. the places themselves are drawn over it by the game"""
+    n=noise(h,w,110,170,19,5); f=1+(.735-n)*5.; return sheet(h,w,f,(w-108,h/2,64.),(w*.335,w*.655),lambda x,y: np.minimum.reduce([np.abs(x-w*q) for q in(.25,.5,.75)]),8)
 def sea(w=1240,h=514):
-    """the whole lattice, a low island drawn under each name where the game writes it (spine.gd _chart: 930 by 385)"""
+    """the whole lattice, a low island under each name where the game writes it (spine.gd _chart: 930 by 385)"""
     import json; k=w/930; I=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/pirate.json')))['voyage']['islands']
-    y,x=np.mgrid[0:h,0:w].astype(float); d=rbox(h,w,8,6)+9*(noise(h,w,30,30,3)-.5); wv=.8*np.sin(x*1.6)+.8*np.sin(y*1.6); n=noise(h,w,44,60,19,5)-.5; f=np.full((h,w),9.)
-    for i in I: cx,cy=(float(i[2])*790+30)*k,(float(i[3])*360-20)*k; f=np.minimum(f,np.hypot((x-cx)/(68*k),(y-cy)/(18*k)))
-    f=f+n*.9; c=mix(np.broadcast_to(H('8fa7b0'),(h,w,3)),H('b9cbc8'),noise(h,w,160,260,8)); c=mix(c,H('cfd6c8'),sst(1.55,1.15,f)*.55); c=mix(c,H('ecdcb6'),sst(1.03,.99,f)); c=mix(c,H(IND),sst(.05,.02,np.abs(f-1.01))*.75); c=mix(c,H(IND),(np.abs(((f-1.01)/.13)%1-.5)<.07)*(f>1.06)*(f<1.42)*.30)
-    for q in(1,2): c=mix(c,H(RUST[0]),(np.abs(x-w*(.02+.36*q)-14*np.sin(y/60+q))<1.5)*((y/16)%1<.6)*(f>1.05)*.65)
-    g=(np.minimum(x%103,103-x%103)<.9)|(np.minimum((y-51)%103,103-(y-51)%103)<.9); c=mix(c,H(IND),g*.20)
-    cx,cy,R=w-118,h-112,74.; dx,dy=x-cx,y-cy; r=np.hypot(dx,dy); a=np.arctan2(dy,dx)
-    for i in range(16): t=i*np.pi/8; c=mix(c,H(IND),(np.abs(dx*np.sin(t)-dy*np.cos(t))<.8)*(r>R*1.1)*.16)
-    for rr,rot in((R*.62,np.pi/4),(R*.95,0)): on,h_=star(r,a+rot,rr,4); c=np.where(on[...,None],np.where(h_[...,None],H(RUST[0]),H(IND)),c)
-    c=mix(c,H(IND),(np.abs(r-R)<1.4)*.9); e=-d; c=mix(c,H(IND),((np.abs(e-15)<1.3)|(np.abs(e-21)<.8))*.8); c=mix(c,H('7a5c40'),sst(24,0,e)*.40); c=mix(c,H('8d7150'),sst(.74,.88,noise(h,w,70,90,31))*.30); fd=np.minimum(np.minimum.reduce([np.abs(x-w*q) for q in(.25,.5,.75)]),np.abs(y-h/2))
-    return paint(3*noise(h,w,40,60,6)+wv*.5+4*sst(0,8,e)+4*sst(1.05,.8,f)-2.4*np.exp(-(fd/2.5)**2),c,sst(.5,-1.,d),5,amb=.62)
+    y,x=np.mgrid[0:h,0:w].astype(float); f=np.full((h,w),9.)
+    for i in I: cx,cy=(float(i[2])*790+30)*k,(float(i[3])*360-20)*k; f=np.minimum(f,np.hypot((x-cx)/(72*k),(y-cy)/(19*k)))
+    f=f+(noise(h,w,44,60,19,5)-.5)*.9; return sheet(h,w,f,(w-116,h-112,74.),(w*.38,w*.74),lambda x,y: np.minimum(np.minimum.reduce([np.abs(x-w*q) for q in(.25,.5,.75)]),np.abs(y-h/2)),8)
 if __name__=='__main__':
     o=sys.argv[1]; os.makedirs(o,exist_ok=True)
     P=dict(board=board(),plank=plank(21,('6c483a','3d2825')),plank_over=plank(21,('80594a','4c332c')),plank_down=plank(21,('6c483a','3d2825'),press=1),plank_dead=plank(24,('5c5658','3a373e'),dead=True),compass=compass(),ring=ring(),knob=knob(),grab=knob(48,mark=False),chart=chart(),sea=sea())

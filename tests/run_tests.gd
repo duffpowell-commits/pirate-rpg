@@ -1673,6 +1673,12 @@ func in_window(scene: String, canvas: Vector2i) -> Node:
 	return play
 
 
+## Scenes load on their own thread, so wait by the clock. With no frame cap, a count of frames can run out first.
+func wait_for(done: Callable, most_ms: int = 5000) -> void:
+	var began := Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - began < most_ms: await process_frame
+
+
 func leave_window(play: Node) -> void:
 	play.queue_free()
 	for i in 2: await process_frame
@@ -1879,9 +1885,8 @@ func test_salt_endings_reachable_at_every_text_size() -> void:
 						for i in 2: await process_frame
 						check(play.story.stage == "final_credits", "a finger on it opens the credits: " + where)
 				await finger(shown_button(play, "SAVE AND QUIT").get_global_rect().get_center())
-				for i in 90:
-					await process_frame
-					if i > 4 and current_scene != null: break
+				await wait_for(func(): return current_scene != null)
+				for i in 4: await process_frame
 				check(current_scene != null and current_scene.scene_file_path == "res://scenes/title.tscn", "a finger on SAVE AND QUIT leaves: " + where)
 				unload_current_scene()
 				taps += 1
@@ -1916,7 +1921,8 @@ func test_salt_back_and_focus_pause_the_first_duel() -> void:
 	keep(VOYAGE_SAVE, {})
 
 
-## Duff, Dec 29: the buttons were too close together. Every pair on every sheet has bare board between them.
+## Duff, Dec 29: the buttons were too close together. On the play screens every pair keeps 30 units
+## (test_salt_controls_reach_the_edges_of_a_wide_phone). On a card, where rows are full width, it is at least 20.
 func test_salt_buttons_on_cards_have_room() -> void:
 	var settings: Node = root.get_node("Settings")
 	var sea := Waters.new()
@@ -1928,7 +1934,7 @@ func test_salt_buttons_on_cards_have_room() -> void:
 	asking.create(0, 0, [1, 1, 1, 0, 0, 0], 12)
 	asking.act("brief")
 	var looked := 0
-	for size in [1, settings.TEXT_NAMES.size() - 1]:
+	for size in settings.TEXT_NAMES.size():
 		settings.values["text_size"] = size
 		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
 			for view in [["nearwater", "_jobs"], ["nearwater", "_shipyard"], ["nearwater", "_crew_book"], ["nearwater", "_world_chart"], ["nearwater", "_pause_help"],
@@ -1944,12 +1950,15 @@ func test_salt_buttons_on_cards_have_room() -> void:
 				check(buttons.size() > 0, "%s %s has buttons" % view)
 				for i in buttons.size():
 					for j in range(i + 1, buttons.size()):
-						# Those on the same scroll, or both under it. One scrolled out of sight can't be pressed.
-						if in_scroll(buttons[i]) != in_scroll(buttons[j]): continue
-						check(not buttons[i].get_global_rect().grow(19.0).intersects(buttons[j].get_global_rect()), "a thumb can hit %s and %s at once: %s %s, %s text, %s" % [buttons[i].text, buttons[j].text, view[0], view[1], settings.TEXT_NAMES[size], canvas])
+						# On the same scroll they keep their distance wherever it is. Across its edge, only what shows can be pressed.
+						var together := in_scroll(buttons[i]) == in_scroll(buttons[j])
+						var one: Rect2 = buttons[i].get_global_rect() if together else in_reach(buttons[i])
+						var two: Rect2 = buttons[j].get_global_rect() if together else in_reach(buttons[j])
+						if not one.has_area() or not two.has_area(): continue
+						check(not one.grow(19.0).intersects(two), "a thumb can hit %s and %s at once: %s %s, %s text, %s" % [buttons[i].text, buttons[j].text, view[0], view[1], settings.TEXT_NAMES[size], canvas])
 				looked += 1
 				await strike(set_up[0])
-	check(looked == 48, "every sheet was measured: %d" % looked)
+	check(looked == 96, "every sheet was measured: %d" % looked)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
@@ -1970,27 +1979,53 @@ func test_salt_title_sheets_fit_the_screen() -> void:
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 
 
-## A sound caption waits behind an open card instead of lying across its buttons. A warning still shows.
+## A sound caption waits behind an open card and still gets its time afterwards. A warning goes straight up.
 func test_salt_captions_wait_behind_a_card() -> void:
 	var sea := Waters.new()
 	sea.open(0)
 	keep(SEA_SAVE, sea.snapshot())
 	var subs: Node = root.get_node("Subs")
 	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1280, 720))
+	subs.set_process(false)            # the test drives its clock
 	subs.clear()
 	subs.cue("[Broadside]")
-	for i in 3: await process_frame
+	subs._process(0.0)
 	check(subs.showing() == "[Broadside]", "the sound is written out at sea")
+	subs._process(0.5)
+	var had: float = subs._left
 	play._log()
 	for i in 3: await process_frame
-	check(subs.showing() == "", "and waits while a card is up")
-	subs.clear()
+	check(subs.hush, "the frame says a card is up")
+	subs.cue("[A bell]")
+	for i in 40: subs._process(0.25)   # ten seconds, far longer than either caption lasts
+	check(subs.showing() == "", "sounds wait while a card is up")
 	subs.tell("That didn't save.")
+	subs._process(0.0)
+	check(subs.showing() == "That didn't save.", "what you have to know goes ahead of the waiting sounds")
+	for i in 40: subs._process(0.25)
+	check(subs.showing() == "", "and leaves when its time is up")
+	play._close()
 	for i in 3: await process_frame
-	check(subs.showing() == "That didn't save.", "what you have to know still shows")
+	check(not subs.hush, "the card is gone")
+	subs._process(0.0)
+	check(subs.showing() == "[Broadside]" and is_equal_approx(subs._left, had), "the first sound is back with the time it had left: %.2f of %.2f" % [subs._left, had])
+	subs._process(had - 0.01)
+	check(subs.showing() == "[Broadside]", "for all of that time")
+	subs._process(0.02)
+	check(subs.showing() == "[A bell]", "then the one that came while the card was open")
 	subs.clear()
+	subs.set_process(true)
 	await leave_window(play)
 	keep(SEA_SAVE, {})
+
+
+func in_reach(button: Control) -> Rect2:
+	var box := button.get_global_rect()
+	var over := in_scroll(button)
+	while over != null:
+		box = box.intersection((over as Control).get_global_rect())
+		over = in_scroll(over.get_parent())
+	return box
 
 
 func in_scroll(node: Node) -> Node:
@@ -2540,9 +2575,8 @@ func test_salt_setting_aside_never_loses_a_file() -> void:
 
 
 func arrive() -> String:
-	for i in 240:
-		await process_frame
-		if root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready() and i > 4: break
+	for i in 5: await process_frame
+	await wait_for(func(): return root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready())
 	return "" if current_scene == null else str(current_scene.name)
 
 
@@ -2623,9 +2657,7 @@ func test_salt_a_voyage_it_cannot_read_is_never_replaced() -> void:
 			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
 			play.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 			play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-			for i in 60:
-				if current_scene != null and current_scene.name == "StuckSave": break
-				await process_frame
+			await wait_for(func(): return current_scene != null and current_scene.name == "StuckSave")
 			check(FileAccess.get_file_as_string(view[1]) == words, where + ": the file is untouched")
 			check(current_scene != null and current_scene.name == "StuckSave", where + ": the player is told")
 			await leave_window(play)
@@ -2848,9 +2880,8 @@ func test_salt_nothing_pops_up_over_a_fight() -> void:
 	var was: bool = menu.enabled
 	menu.enabled = true
 	change_scene_to_file("res://scenes/pirate/spine.tscn")
-	for i in 60:
-		await process_frame
-		if current_scene != null and current_scene.is_node_ready(): break
+	await process_frame
+	await wait_for(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("spine.tscn"), "in a duel: %s" % current_scene)
 	check(root.get_node("Updater")._in_play(), "an update waits for the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
@@ -2873,9 +2904,8 @@ func test_salt_exported_builds_have_no_dev_menu() -> void:
 	check(not "get_cmdline" in FileAccess.get_file_as_string("res://scripts/debug_menu.gd"), "and no launch switch turns it on")
 	menu.enabled = Config.dev_build(true)
 	change_scene_to_file("res://scenes/title.tscn")
-	for i in 60:
-		await process_frame
-		if current_scene != null and current_scene.is_node_ready(): break
+	await process_frame
+	await wait_for(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("title.tscn"), "on the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
 	check(menu.box == null, "three fingers on the title open nothing")
