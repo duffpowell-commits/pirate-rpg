@@ -1,6 +1,7 @@
 extends Node3D
 const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const Rules = preload("res://scripts/pirate/nearwater_rules.gd")
 const StateFile = preload("res://scripts/save_game.gd")
 const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
@@ -132,7 +133,7 @@ func _scene() -> void:
 	bout=null
 	last_battle=""
 	# The open water and the rooms below deck have no sheet of sea behind them; everywhere else does.
-	var air:=Weather.new("storm" if logbook.boarding else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
+	var air:=Weather.new("storm" if logbook.boarding else "below" if logbook.room>=0 else "dawn",(logbook.boarding or logbook.port>=0) and logbook.room<0)
 	realm.add_child(air)
 	if logbook.boarding:
 		_board_intro()
@@ -197,7 +198,8 @@ func plate(pos: Vector2, extent: Vector2, opacity:float) -> PanelContainer:
 	return pad
 
 
-func _plate_look(opacity:float) -> StyleBoxFlat:
+func _plate_look(opacity:float) -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20,15),opacity)
 	var s:=StyleBoxFlat.new()
 	s.bg_color=Color(0.09,0.08,0.14,opacity)
 	s.border_color=Color("#b98f65")
@@ -222,7 +224,7 @@ func _hud() -> void:
 		c.queue_free()
 	panel=null
 	dim=null
-	var header:=plate(Vector2(23,18),Vector2(755,148),0.91)
+	var header:=plate(Vector2(23,18),Vector2(748,148),0.91)
 	var words:=VBoxContainer.new()
 	header.add_child(words)
 	place=label("",24,"#edc589")
@@ -235,40 +237,44 @@ func _hud() -> void:
 	shore_parley=null
 	signature_button=null
 	if not in_action:
-		button("SHIP LOG",Vector2(812,22),Vector2(174,62),_log)
-		return_button=button("RETURN TO DECK",Vector2(1004,22),Vector2(246,62),_deck_button)
-		button("SHIPYARD",Vector2(1050,101),Vector2(200,62),_shipyard)
-		job_button=button("SEA JOBS",Vector2(1050,172),Vector2(200,62),_jobs)
-		var chart_control:=button("CHART",Vector2(1050,243),Vector2(200,62),_world_chart)
+		# Two columns with room between: seven in one column left a thumb nowhere to miss (Duff, Dec 29).
+		const LEFT := 788
+		const RIGHT := 1030
+		const MENU := Vector2(212,70)
+		button("SHIP LOG",Vector2(LEFT,18),MENU,_log)
+		return_button=button("RETURN TO DECK",Vector2(RIGHT,18),Vector2(226,70),_deck_button)
+		button("SHIPYARD",Vector2(LEFT,118),MENU,_shipyard)
+		job_button=button("SEA JOBS",Vector2(RIGHT,118),Vector2(226,70),_jobs)
+		var chart_control:=button("CHART",Vector2(LEFT,218),MENU,_world_chart)
 		chart_control.icon=Art.asset("icons","deck_chart_icon") as Texture2D
 		chart_control.expand_icon=true
-		button("CREW BOOK",Vector2(1050,314),Vector2(200,62),_crew_button)
-		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(1050,385),Vector2(200,62),_show_shore_check)
-		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(1046,452),Vector2(204,60),_show_signature)
+		button("CREW BOOK",Vector2(RIGHT,218),Vector2(226,70),_crew_button)
+		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(RIGHT,318),Vector2(226,70),_show_shore_check)
+		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(LEFT if shore_parley!=null else RIGHT,318),Vector2(226,70),_show_signature)
 	else:
 		return_button=null
 		job_button=null
 	stick=Stick.new()
 	canvas.pin(stick,Vector2(24,508),Vector2(178,178))
 	if logbook.boarding:
-		board_guard=button("PARRY",Vector2(645,607),Vector2(181,73),_board_parry)
-		board_dash=button("DODGE",Vector2(839,607),Vector2(185,73),_board_evade)
-		board_swing=button("CUT",Vector2(1040,607),Vector2(207,73),_board_cut)
+		board_guard=button("PARRY",Vector2(646,612),Vector2(170,78),_board_parry)
+		board_dash=button("DODGE",Vector2(846,612),Vector2(170,78),_board_evade)
+		board_swing=button("CUT",Vector2(1046,612),Vector2(210,78),_board_cut)
 		canvas.on_touch([board_guard,board_dash,board_swing])
-		button("CLASS TRICKS",Vector2(1000,521),Vector2(247,63),_board_tricks)
+		button("CLASS TRICKS",Vector2(1009,512),Vector2(247,70),_board_tricks)
 	elif logbook.room>=0:
-		action=button("FIT",Vector2(904,607),Vector2(343,74),_room_fit)
-		button("BACK ON DECK",Vector2(986,22),Vector2(264,62),_room_leave)
+		action=button("FIT",Vector2(913,612),Vector2(343,78),_room_fit)
+		button("BACK ON DECK",Vector2(992,18),Vector2(264,70),_room_leave)
 	elif logbook.port<0:
-		port_fire=button("PORT GUNS",Vector2(657,607),Vector2(181,73),func():_fire("port"))
-		starboard_fire=button("STARBOARD",Vector2(853,607),Vector2(183,73),func():_fire("starboard"))
+		port_fire=button("PORT GUNS",Vector2(646,612),Vector2(170,78),func():_fire("port"))
+		starboard_fire=button("STARBOARD",Vector2(846,612),Vector2(170,78),func():_fire("starboard"))
 		canvas.on_touch([port_fire,starboard_fire])
-		dock=button("DOCK",Vector2(1051,607),Vector2(196,73),_dock)
+		dock=button("DOCK",Vector2(1046,612),Vector2(210,78),_dock)
 		action=null
 		boat_button=null
 	else:
-		action=button("WALK TO THE MARK",Vector2(936,607),Vector2(311,74),_land)
-		boat_button=button("CAST OFF",Vector2(954,524),Vector2(294,64),_cast)
+		action=button("WALK TO THE MARK",Vector2(945,612),Vector2(311,78),_land)
+		boat_button=button("CAST OFF",Vector2(945,512),Vector2(311,70),_cast)
 		port_fire=null
 		starboard_fire=null
 		dock=null
@@ -559,7 +565,7 @@ func _modal(title:String, description:String) -> VBoxContainer:
 	_close()
 	stick.cancel()
 	dim=canvas.shade(Color(0.03,0.03,0.06,0.48))
-	panel=Card.new(Vector2(870,464),_plate_look(0.98),14)
+	panel=Card.new(Vector2(870,464),_plate_look(0.98),24)
 	canvas.add_child(panel)
 	var col:VBoxContainer=panel.column
 	col.add_child(label(title,35,"#edc589"))
@@ -744,12 +750,13 @@ func _room_fit() -> void:
 func _wide(title: String, description: String) -> VBoxContainer:
 	var root_controls:=_modal(title,description)
 	var scroll:=ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(806,265)
+	# Four rows and the top of a fifth. Bigger text needs the height for the words above the list.
+	scroll.custom_minimum_size=Vector2(806,378 if UI.font_size(100)<=100 else 265)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	root_controls.add_child(scroll)
 	var items:=VBoxContainer.new()
 	items.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	items.add_theme_constant_override("separation",8)
+	items.add_theme_constant_override("separation",26)
 	scroll.add_child(items)
 	root_controls.add_child(UI.button("BACK",_close,54))
 	return items
@@ -909,7 +916,7 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 	if bout!=null: bout.tick(board)
 	marker.visible=board.sword_telegraph()
 	marker.position=board_enemy.position
-	if marker.visible and not warning: get_node("/root/Subs").cue("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
+	if marker.visible and not warning: get_node("/root/Subs").warn("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
 	if before!=board.vigour: _save()
 	_board_done()
 
@@ -957,6 +964,7 @@ func _board_tricks() -> void:
 
 func _board_done() -> void:
 	if board.step=="fight": return
+	get_node("/root/Subs").call_off()
 	var won:=board.step=="charter"
 	logbook.end_boarding(won)
 	_save()
@@ -981,18 +989,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func const_chart(lead: Dictionary) -> Control:
-	var paper:=ColorRect.new()
-	paper.color=Color("#dbbe92")
-	paper.custom_minimum_size=Vector2(820,134)
-	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var paper:=Art.picture("textures","deck_chart_paper",Vector2(820,134))
+	paper.stretch_mode=TextureRect.STRETCH_SCALE
 	var chart_rect:=Rect2(70,14,670,106)
-	for i in 8:
-		var waking:=ColorRect.new()
-		waking.color=Color("#b08f6a")
-		waking.size=Vector2(580,1)
-		waking.position=Vector2(126,18+i*14)
-		waking.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		paper.add_child(waking)
 	for mark in logbook.harbours:
 		var bay:=label("◊",19,"#4d4235")
 		bay.position=_chart_pos(chart_rect,mark)
@@ -1005,6 +1004,7 @@ func const_chart(lead: Dictionary) -> Control:
 	paper.add_child(secret)
 	for storm:Dictionary in logbook.data["storms"]:
 		var sail:=label("···",19,"#7a725b")
+		sail.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sail.position=_chart_pos(chart_rect,Rules.point(storm["at"]))
 		paper.add_child(sail)
 	return paper
@@ -1024,7 +1024,7 @@ func _shot_line(from: Vector3, toward: Vector3) -> void:
 	flight.mesh=core
 	var glow:=StandardMaterial3D.new()
 	glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color=Art.color("gold")
+	glow.albedo_color=Art.color("foam")
 	flight.material_override=glow
 	realm.add_child(flight)
 	flight.global_position=from

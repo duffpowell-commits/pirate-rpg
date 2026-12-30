@@ -13,7 +13,7 @@ static func open(parent: Node) -> VBoxContainer:
 	var box := UI.sheet(parent, 500)
 	box.add_child(UI.label("SETTINGS", 28, UI.ACCENT))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - (335 if parent.name == "Title" else 245), 270, 600))
+	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - (375 if parent.name == "Title" else 285), 250, 600))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 12
 	box.add_child(scroll)
@@ -93,7 +93,7 @@ static func _open_licenses(parent: Node) -> void:
 ## The part of a sheet that scrolls, sized so the buttons under it stay on the screen.
 static func _pages(box: VBoxContainer, parent: Node) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - 330, 270, 600))
+	scroll.custom_minimum_size = Vector2(0, clampf(parent.get_viewport().get_visible_rect().size.y - 370, 250, 600))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 12
 	box.add_child(scroll)

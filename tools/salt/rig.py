@@ -7,7 +7,7 @@ import tang
 A=lambda v: np.asarray(v,float); u_=lambda v: A(v)/np.linalg.norm(A(v)); sst=lambda a,b,x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 C=A([[1,0,0],[0,0,1],[0,-1,0]])
 CLASSES=('duelist','gunner','tide_witch','surgeon','silver_tongue','rigger')      # what each carries and wears, over the captain
-PEOPLE=dict(captain=('iven','sada','tern'),commodore=('berrit','pell'))      # heads carved over that kit's shoulders
+PEOPLE=dict(captain=('iven','sada','tern','eda','pip','hali','lav','moss','hunter','dolle','linch','soss'),commodore=('berrit','pell','officer'))      # heads carved over that kit's shoulders
 def rx(t): c,s=np.cos(t),np.sin(t); return A([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(t): c,s=np.cos(t),np.sin(t); return A([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(t): c,s=np.cos(t),np.sin(t); return A([[c,-s,0],[s,c,0],[0,0,1]])

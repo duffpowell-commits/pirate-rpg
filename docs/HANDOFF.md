@@ -38,7 +38,9 @@ for Iven Chalk, Sada Lean, Tern Low, Berrit Rook and Pell Stave. Read
 saves are untouched. After touching a fight, run `test_salt_sword_work_follows_the_rules`.
 
 Dec 29: the second batch is in too (class outfits, ships, open sea, four beasts, eleven shores), and the five heads were
-carved again from the portraits. Still plain: the six ship rooms, and heads for Eda, Pip, Hali, Lav and Moss.
+carved again from the portraits. Then the rest: six ship rooms, ten more heads, the title ship, the ring you stand in, both
+charts, and every menu and button. Nothing a player sees is a plain shape any more. Buttons also stand further apart, and
+the sea and shore menus are two columns.
 
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.

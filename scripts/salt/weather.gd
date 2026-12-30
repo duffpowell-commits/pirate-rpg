@@ -5,6 +5,11 @@ const Look = preload("res://scripts/salt/look.gd")
 const SKY := preload("res://shaders/salt/sky.gdshader")
 const SEA := preload("res://shaders/salt/sea.gdshader")
 const MOODS := {
+	# Below deck there is no weather: the same morning sun through the cut side, and the dark of the hold around it.
+	"below": {
+		"sun": Vector3(-3.4, 5.2, 3.2), "tint": "ffe4c6", "power": 1.0, "back": "171d2c", "sheet": "sea_calm",
+		"sky": {"top": "171d2c", "midc": "171d2c", "hor": "171d2c", "mh": 0.4, "sund": Vector3(0.3, 0.1, -1.0), "suns": 2.0, "glowc": "171d2c", "glow": 0.0, "gp": 4.0, "cl": "191f2f", "cs": "151b29", "camt": 0.60, "csoft": 0.3, "cscale": Vector2(1.5, 8.0), "ctop": 0.95, "seed": 2.4, "drift": 0.0},
+		"sea": {}},
 	"storm": {
 		"sun": Vector3(-3.6, 4.4, 3.6), "tint": "fff0dc", "power": 1.08, "back": "56677f", "sheet": "sea_storm",
 		"sky": {"top": "27324c", "midc": "56677f", "hor": "e3d6bd", "mh": 0.20, "sund": Vector3(0.3, 0.1, -1.0), "suns": 2.0, "glowc": "e8d8b8", "glow": 0.10, "gp": 4.0, "cl": "8496a4", "cs": "3a4760", "camt": 0.44, "csoft": 0.10, "cscale": Vector2(1.5, 8.0), "ctop": 0.95, "seed": 2.4, "drift": 0.010},

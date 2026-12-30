@@ -10,7 +10,9 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | The captain (Navigator kit, cutlass, horn, three faces) | the player, everywhere |
 | The other six classes: a weapon, a hat and an outfit each, over the captain | the player, once a class is picked |
 | Commodore Ness Slate (cane, cup, sneer and laugh) | the last fight |
-| Iven Chalk, Sada Lean and Tern Low, each with a head carved from their portrait | wherever they stand |
+| All eight crew (Iven, Sada, Tern, Eda, Pip, Hali, Lav, Moss), each with a head carved from their portrait | wherever they stand |
+| Dolle, Linch and Soss, who have no portrait, each with a head of their own | their own shores |
+| The bounty captain, carved from the portrait, and one plain face for the hands of the Fleet | their fights |
 | Berrit Rook and Pell Stave, each with a head carved from their portrait | the quay duel and every fight with them |
 | Storm deck, rails, ribs, mast, cannons, giant wave | your deck and every boarding fight |
 | Frost harbour: three houses, bone gate, quay, boat, barrels, crates, cliffs | Tinwake Cut |
@@ -19,6 +21,10 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | Brine Ravel, the Chalkback Drake, the Hingewake Coil and the Wicker Beacon | the four hunts |
 | Open water with waves, wakes and foam | between the ports (`scripts/salt/open_sea.gd`) |
 | Eleven shores: 26 landmarks, the harbour's houses and goods again, frozen ground and a broken edge | every landing past Tinwake Cut (`assets/isles.json`) |
+| Six ship rooms in one cut hull, and the thing you buy for each | below deck |
+| The Copper Packet on open water | the title |
+| A ring of dyed rope held by whale teeth | wherever you should stand |
+| Boards, planks, both charts, the compass and the walking stick | every menu and button |
 | Painted sky and sea | every carved place |
 
 The sea bull is carved too. No such creature is in the game, so it stays out until Duff says otherwise.
@@ -26,10 +32,9 @@ The sea bull is carved too. No such creature is in the game, so it stays out unt
 ## Stand-ins, on purpose
 People with no model of their own wear finished pieces in other mixes: `looks` in `assets/pirate.json`.
 The portraits are canon (Duff, Dec 29, 2026): a head follows its portrait, in human proportion, never the other way round.
-The five with heads of their own still wear those two coats, cut to their size. Other navy hands get the
-commodore's coat with a plain face, other townsfolk and rival crews get the captain's coat
-in brown or rust with the hat off. Blue coats stay with the player and bone white stays with the navy.
-The six ship rooms are still plain shapes, painted by `shaders/salt/salt_plain.gdshader` so they sit in the same light.
+Everyone with a head of their own still wears one of those two coats, cut and dyed to them. Blue coats stay with the
+player and bone white stays with the navy. The class weapons in `scripts/pirate/weapon.gd` are plain shapes, but nobody sees
+them: every class carries its carved one, and these only stand in if a class loses its outfit.
 
 ## How it fits together
 - `scripts/salt/figure.gd`: a person. Scenes move and turn the node; it picks the clips itself.
@@ -50,15 +55,25 @@ The six ship rooms are still plain shapes, painted by `shaders/salt/salt_plain.g
 - `port_walk` and `deck_walk` in `assets/pirate.json` keep you on the planks, in chapter one and
   when you sail back to Tinwake Cut. Spans, spawns, marks and
   every fight number are what they were, and old saves open.
+- `scripts/salt/board.gd` draws every panel and button from the pictures in `assets/salt/ui`, painted by
+  `tools/salt/boards.py`. High contrast swaps them for plain black and white. The sea chart paints a low island where the
+  game writes each name, so run it again if `islands` in `assets/pirate.json` moves.
+- The charts have no drawn outlines, borders or grid: land, compass and hem are raised pieces, and light gives them their edges
+  (`docs/renders/locked-look/charts_phone_high_low.jpg`).
+- Buttons on the play screens stay `SafeFrame.APART` (30 units) from each other, and rows on a card at least 20 (Duff, Dec 29, 2026:
+  they were too close together), at every text size.
+  `test_salt_controls_reach_the_edges_of_a_wide_phone` and `test_salt_buttons_on_cards_have_room` measure it.
 - `class_gear` in `assets/pirate.json` says what each class puts on and which of the captain's pieces it leaves off.
 
 ## Rebuild
 Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
-`salt-five-heads.tgz` (Dec 29, unpacked last, over the older faces), `salt-six-classes.tgz`, `salt-ships.tgz`, `salt-beasts.tgz` and `salt-islands.tgz`), about 150 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+`salt-five-heads.tgz` (Dec 29, unpacked over the older faces), `salt-rooms-and-ten-heads.tgz` (Dec 29), `salt-six-classes.tgz`, `salt-ships.tgz`, `salt-beasts.tgz` and `salt-islands.tgz`), about 150 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/isles.py hi      # island pieces, then again with lo
+SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rooms.py hi      # rooms and the ring, then again with lo
+python3 tools/salt/boards.py assets/salt/ui            # menus (needs scipy too)
 ```
 Copy the `.glb` and `.png` files into `assets/salt/<set>/` and import. Pictures with lit windows must keep
 `process/fix_alpha_border=false`, or the paint under them is lost.

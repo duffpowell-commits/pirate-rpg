@@ -6,6 +6,9 @@ extends Control
 
 const UI = preload("res://scripts/ui.gd")
 const SHEET := Vector2(1280,720)
+## The bare strip between any two buttons, so one thumb can't land on both. 30 units is about 16 dp on the
+## smallest phone held sideways, twice what Android asks for.
+const APART := 30.0
 ## Canvas units kept clear on each side: left, top, right, bottom. Tests set this to fake a notch.
 static var pretend := Vector4.ZERO
 var _look_again := 0.0
@@ -70,8 +73,8 @@ func pin(node: Control, at: Vector2, extent: Vector2) -> void:
 	if low: node.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
-## Big text again: a wide button shoves the ones beside it along instead of covering them, and the
-## words at top left give up the width.
+## Big text again: a wide button shoves the ones beside it along and a tall one the rows behind it, always
+## APART, and the words at top left give up the width.
 func _make_room() -> void:
 	if not is_inside_tree(): return
 	var placed: Array[Rect2] = []
@@ -79,7 +82,12 @@ func _make_room() -> void:
 	_held = _held.filter(func(node): return is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent() == self)
 	for node in _held:
 		if node is Button and node.visible: row.append(node)
-	row.sort_custom(func(a,b): return a.get_meta("slot").end.x > b.get_meta("slot").end.x)
+	# Nearest its own edge of the screen first, then from the right.
+	row.sort_custom(func(a,b):
+		var one: Rect2 = a.get_meta("slot")
+		var two: Rect2 = b.get_meta("slot")
+		var far := [SHEET.y-one.end.y if a.anchor_top > 0.5 else one.position.y,SHEET.y-two.end.y if b.anchor_top > 0.5 else two.position.y]
+		return far[0] < far[1] if absf(far[0]-far[1]) > 8.0 else one.end.x > two.end.x)
 	for b in row:
 		if b.anchor_left < 0.5: continue
 		var slot: Rect2 = b.get_meta("slot")
@@ -90,16 +98,22 @@ func _make_room() -> void:
 		var right := size.x+slot.end.x-SHEET.x
 		for other in placed:
 			var beside := minf(top+tall,other.end.y)-maxf(top,other.position.y)
-			if beside > tall*0.4 and right > other.position.x-8.0 and right-wide < other.end.x: right = other.position.x-8.0
+			if beside > tall*0.4 and right > other.position.x-APART and right-wide < other.end.x: right = other.position.x-APART
+		for other in placed:
+			if right <= other.position.x or right-wide >= other.end.x: continue
+			if b.anchor_top > 0.5 and other.position.y > size.y*0.5: top = minf(top,other.position.y-APART-tall)
+			elif b.anchor_top < 0.5 and other.position.y < size.y*0.5: top = maxf(top,other.end.y+APART)
 		placed.append(Rect2(right-wide,top,wide,tall))
 		b.offset_right = right-size.x
 		b.offset_left = b.offset_right-wide
+		b.offset_top = top-size.y*b.anchor_top
+		b.offset_bottom = b.offset_top+tall
 	for words in _held:
 		if words is Button or not words is PanelContainer: continue
 		var slot: Rect2 = words.get_meta("slot")
 		var edge := slot.end.x
 		for other in placed:
-			if other.position.y < words.position.y+words.size.y: edge = minf(edge,other.position.x-10.0)
+			if other.position.y < words.position.y+words.size.y: edge = minf(edge,other.position.x-14.0)
 		words.offset_right = maxf(edge,slot.position.x+420.0)
 	_keep_clear()
 
@@ -115,9 +129,21 @@ func _keep_clear() -> void:
 		if node is PanelContainer and node.anchor_top < 0.5: under = maxf(under,node.position.y+node.size.y+8.0)
 		elif node.anchor_top > 0.5 and node.anchor_left > 0.5: right = minf(right,node.position.x-12.0)
 		elif node.anchor_top > 0.5: left = maxf(left,node.position.x+node.size.x+12.0)
-	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion(): _shout.offset_top = under
+	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion():
+		_shout.offset_top = under
+		# In the middle, unless a menu button hangs down that far: then in the middle of what is left.
+		var tall := _shout.get_combined_minimum_size()
+		var stop := size.x
+		for node in _held:
+			if node is Button and node.is_visible_in_tree() and node.anchor_left > 0.5 and node.position.y < under+tall.y and node.position.y+node.size.y > under: stop = minf(stop,node.position.x-12.0)
+		var middle := size.x*0.5
+		if middle+tall.x*0.5 > stop: middle = maxf(stop-tall.x*0.5,tall.x*0.5+8.0)
+		_shout.offset_left = middle-size.x*0.5-tall.x*0.5
+		_shout.offset_right = _shout.offset_left+tall.x
 	var subs := get_node_or_null("/root/Subs")
-	if subs != null: subs.keep_between(global_position.x+left,global_position.x+right)
+	if subs != null:
+		subs.keep_between(global_position.x+left,global_position.x+right)
+		subs.hush = get_children().any(func(n): return n is PanelContainer and not _held.has(n) and n.is_visible_in_tree() and not n.is_queued_for_deletion())
 
 
 ## Fight buttons go off as the thumb lands. A warning is about 0.6 s, too short to spend part of it

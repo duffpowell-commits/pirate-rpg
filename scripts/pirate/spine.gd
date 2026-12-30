@@ -2,6 +2,7 @@ extends Node3D
 ## M1: a walkable port/deck around the deterministic voyage spine.
 const Art = preload("res://scripts/pirate_assets.gd")
 const UI = preload("res://scripts/ui.gd")
+const Board = preload("res://scripts/salt/board.gd")
 const Rules = preload("res://scripts/pirate/voyage.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const StuckSave = preload("res://scripts/pirate/stuck_save.gd")
@@ -201,7 +202,8 @@ func _glass(name: String, at: Vector2, extent: Vector2) -> PanelContainer:
 	return pane
 
 
-func _glass_look(opacity: float) -> StyleBoxFlat:
+func _glass_look(opacity: float) -> StyleBox:
+	if not UI.contrast(): return Board.cut("board",Vector2(20, 15),opacity)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11,0.10,0.16,opacity)
 	style.border_color = Color("#b78d61")
@@ -236,48 +238,57 @@ func _layout_clear() -> void:
 
 func _creator() -> void:
 	_layout_clear()
-	var pane := Card.new(Vector2(1060,630),_glass_look(0.98),9)
+	var pane := Card.new(Vector2(1240,690),_glass_look(0.98),9)
 	pane.name = "Creator"
 	overlay.add_child(pane)
 	var screen: VBoxContainer = pane.column
 	screen.add_child(_wrap("SIGN THE HARBOUR BOOK",38))
 	screen.add_child(_wrap("Choose an origin and class. Spend three stat points.",22))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",24)
+	row.add_theme_constant_override("separation",36)
 	screen.add_child(row)
 	var past := VBoxContainer.new()
-	past.custom_minimum_size.x = 323
+	past.custom_minimum_size.x = 286
 	var career := VBoxContainer.new()
-	career.custom_minimum_size.x = 300
+	career.custom_minimum_size.x = 440
 	var points := VBoxContainer.new()
 	points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for col in [past,career,points]:
 		row.add_child(col)
-		col.add_theme_constant_override("separation",6)
+		col.add_theme_constant_override("separation",20)
 	past.add_child(_wrap("Origin",24,"#edc589"))
 	for i in voyage.data["origins"].size():
-		var pick := UI.button(("%s" % ("◊  " if i == origin else ""))+str(voyage.data["origins"][i]["name"]),func(): origin = i; _creator(),49)
+		var pick := UI.button(("%s" % ("◊  " if i == origin else ""))+str(voyage.data["origins"][i]["name"]),func(): origin = i; _creator(),52)
 		past.add_child(pick)
-	var opener := _wrap(str(voyage.data["origins"][origin]["opening"]),20)
-	opener.custom_minimum_size.x = 310
-	past.add_child(opener)
 	career.add_child(_wrap("Class",24,"#edc589"))
+	# Two by two, so every choice has bare board round it.
+	var trades := GridContainer.new()
+	trades.columns = 2
+	trades.add_theme_constant_override("h_separation",22)
+	trades.add_theme_constant_override("v_separation",20)
+	career.add_child(trades)
 	for i in voyage.data["classes"].size():
-		career.add_child(UI.button(("%s" % ("◊  " if i == role else ""))+str(voyage.data["classes"][i]),func(): role=i; _creator(),48))
+		var trade := UI.button(("%s" % ("◊  " if i == role else ""))+str(voyage.data["classes"][i]),func(): role=i; _creator(),52)
+		trade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trades.add_child(trade)
+	var opener := _wrap(str(voyage.data["origins"][origin]["opening"]),20)
+	opener.custom_minimum_size.x = 440
+	career.add_child(opener)
 	var left := Rules.ALLOCATION - _allocated()
 	points.add_child(_wrap("Stats · %d left" % left,24,"#edc589"))
 	for i in Rules.ORIGIN_STATS:
 		var stat := HBoxContainer.new()
+		stat.add_theme_constant_override("separation",22)
 		var value := _wrap("%s  %d" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i]],19)
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stat.add_child(value)
-		var minus := UI.button("−",func(): allocation[i] -= 1; _creator(),45)
+		var minus := UI.button("−",func(): allocation[i] -= 1; _creator(),50)
 		minus.disabled = allocation[i] <= 0
-		minus.custom_minimum_size.x = 54
+		minus.custom_minimum_size.x = 76
 		stat.add_child(minus)
-		var plus := UI.button("+",func(): allocation[i] += 1; _creator(),45)
+		var plus := UI.button("+",func(): allocation[i] += 1; _creator(),50)
 		plus.disabled = left <= 0
-		plus.custom_minimum_size.x = 54
+		plus.custom_minimum_size.x = 76
 		stat.add_child(plus)
 		points.add_child(stat)
 	var leave := UI.button("BACK TO TITLE",_leave,49)
@@ -322,7 +333,7 @@ func _hud() -> void:
 	if voyage.step in ["ending","credits"]:
 		_ending_panel()
 		return
-	var pane := _glass("Ledger",Vector2(24,18),Vector2(735,148))
+	var pane := _glass("Ledger",Vector2(24,18),Vector2(708,148))
 	var words := VBoxContainer.new()
 	pane.add_child(words)
 	purse = _wrap("",22,"#edc589")
@@ -331,11 +342,11 @@ func _hud() -> void:
 	words.add_child(body)
 	clue = _wrap("",18)
 	words.add_child(clue)
-	overlay.pin(UI.button("CHART",_chart,60),Vector2(779,22),Vector2(140,60))
-	overlay.pin(UI.button("WANTED",_poster,60),Vector2(934,22),Vector2(158,60))
-	overlay.pin(UI.button("TITLE",_title_button,60),Vector2(1106,22),Vector2(142,60))
+	overlay.pin(UI.button("CHART",_chart,70),Vector2(750,18),Vector2(140,70))
+	overlay.pin(UI.button("WANTED",_poster,70),Vector2(920,18),Vector2(160,70))
+	overlay.pin(UI.button("TITLE",_title_button,70),Vector2(1110,18),Vector2(146,70))
 	if scene_kind == "deck":
-		overlay.pin(UI.button("SAIL NEARWATER",_sail,65),Vector2(970,528),Vector2(278,68))
+		overlay.pin(UI.button("SAIL NEARWATER",_sail,70),Vector2(971,512),Vector2(285,70))
 	stick = Stick.new()
 	overlay.pin(stick,Vector2(25,510),Vector2(175,175))
 	if voyage.step == "fight":
@@ -343,14 +354,14 @@ func _hud() -> void:
 		parry_button = UI.button("PARRY",_parry,58)
 		dodge_button = UI.button("DODGE",_dodge,58)
 		trick_button = UI.button("TRICKS",_tricks,58)
-		for pair in [[parry_button,Vector2(971,536)],[dodge_button,Vector2(1111,536)],[trick_button,Vector2(1111,463)]]:
-			overlay.pin(pair[0],pair[1],Vector2(134,64))
+		for pair in [[parry_button,Vector2(970,512)],[dodge_button,Vector2(1128,512)],[trick_button,Vector2(812,512)]]:
+			overlay.pin(pair[0],pair[1],Vector2(128,70))
 		overlay.on_touch([action,parry_button,dodge_button])
 	elif voyage.step == "check":
 		action = UI.button("VIEW THE CHECK",_check_button,70)
 	else:
 		action = UI.button(_shore_button(),_interact,70)
-	overlay.pin(action,Vector2(971,609),Vector2(275,75))
+	overlay.pin(action,Vector2(971,612),Vector2(285,78))
 	_sync_hud()
 
 
@@ -547,7 +558,7 @@ func _dialog(name: String, size: Vector2) -> VBoxContainer:
 	if stick != null:
 		stick.cancel()
 	modal_shade = overlay.shade(Color(0.05,0.04,0.075,0.46))
-	var pane := Card.new(size,_glass_look(0.99),16)
+	var pane := Card.new(size,_glass_look(0.99),24)
 	pane.name = name
 	overlay.add_child(pane)
 	scroll_menu = pane
@@ -592,6 +603,7 @@ func _show_dice() -> void:
 	panel.add_child(_wrap("2d6 + %d %s + %d mate  vs  %d  ·  %s" % [shown["bonus"],voyage.data["stats"][shown["stat"]],shown["crew"],shown["target"],odds],26,"#edc589"))
 	panel.add_child(_wrap("If you miss: pay %d coin. No reroll." % shown["cost"],21))
 	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation",24)
 	panel.add_child(controls)
 	controls.add_child(UI.button("CLOSE",_close_panel,56))
 	var commit := UI.button("ROLL BOTH DICE",func():
@@ -628,12 +640,19 @@ func _chart() -> void:
 	var map := Control.new()
 	map.custom_minimum_size = Vector2(930,385)
 	chart.add_child(map)
+	var cloth := TextureRect.new()
+	cloth.texture = Board.SEA
+	cloth.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cloth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map.add_child(cloth)
+	cloth.size = map.custom_minimum_size
 	var landed: Array = Nearwater.landed()
 	for i in voyage.data["islands"].size():
 		var entry: Array = voyage.data["islands"][i]
 		var idx: int = int(entry[1])
 		var body_label := "%s  %s" % ["◊" if i == 0 or landed.has(i) else "–",entry[0]]
-		var nameplate := _wrap(body_label,18,["#eed39b","#a3d4cd","#e0a0a1"][idx])
+		var nameplate := _wrap(body_label,18,["#4a2c14","#123c44","#6e1f1c"][idx])
 		map.add_child(nameplate)
 		nameplate.position = Vector2(float(entry[2])*790-45,float(entry[3])*360-35)
 		nameplate.size = Vector2(150,34)

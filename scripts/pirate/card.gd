@@ -9,12 +9,12 @@ var foot := VBoxContainer.new()
 var scroll := ScrollContainer.new()
 
 
-func _init(extent: Vector2 = Vector2(870,464), look: StyleBox = null, gap: int = 14) -> void:
+func _init(extent: Vector2 = Vector2(870,464), look: StyleBox = null, gap: int = 26) -> void:
 	want = extent
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if look != null: add_theme_stylebox_override("panel",look)
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation",10)
+	rows.add_theme_constant_override("separation",24)
 	add_child(rows)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -23,7 +23,7 @@ func _init(extent: Vector2 = Vector2(870,464), look: StyleBox = null, gap: int =
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",gap)
 	scroll.add_child(column)
-	foot.add_theme_constant_override("separation",10)
+	foot.add_theme_constant_override("separation",26)
 	rows.add_child(foot)
 	column.minimum_size_changed.connect(func(): fit.call_deferred())
 	foot.minimum_size_changed.connect(func(): fit.call_deferred())
@@ -42,7 +42,7 @@ func fit() -> void:
 	var words := column.get_combined_minimum_size().y
 	var under := foot.get_combined_minimum_size().y
 	foot.visible = foot.get_child_count() > 0
-	var tall := words+frame.y+((under+10.0) if foot.visible else 0.0)
+	var tall := words+frame.y+((under+24.0) if foot.visible else 0.0)
 	size = Vector2(minf(want.x,room.x),clampf(tall,minf(want.y,room.y),room.y))
 	position = ((get_parent() as Control).size-size)*0.5
 	for choice in column.find_children("*","Button",true,false):
