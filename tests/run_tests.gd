@@ -293,6 +293,35 @@ func test_salt_carved_people_are_whole() -> void:
 	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
 
 
+## A harbour isn't one tailor: nine cuts, no more than three people to a cut, and your long blue coat is only yours.
+func test_salt_coats_have_different_cuts() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var looks: Dictionary = load("res://scripts/pirate_assets.gd").catalog()["looks"]
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		var cuts := {}
+		for id in looks:
+			var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+			who.look = id
+			root.add_child(who)
+			var worn := {}
+			for piece: MeshInstance3D in who.body.find_children("*", "MeshInstance3D", true, false):
+				if not piece.is_queued_for_deletion(): worn[str(piece.name)] = piece
+			var own := ""
+			for other in looks[id].get("borrow", {}):
+				if "coat_cut" in looks[id]["borrow"][other]: own = other
+			if own == "": own = "captain, long" if looks[id]["kit"] == "captain" and worn.has("body_tails") else str(looks[id]["kit"]) + (", short" if looks[id]["kit"] == "captain" else "")
+			else:
+				check(worn.has("coat_cut") and worn["coat_cut"].skin != null and worn["coat_cut"].skeleton == NodePath(".."), "%s %s's coat hangs on their bones" % [set_name, id])
+				check(own == "cloak" or not (worn.has("body_coat") or worn.has("body_tails")), "%s %s wears one coat, not two: %s" % [set_name, id, worn.keys()])
+			if not id in ["townsfolk", "rival"]: cuts[own] = cuts.get(own, []) + [id]
+			who.free()
+		check(cuts.size() >= 10, "%s has %d cuts: %s" % [set_name, cuts.size(), cuts])
+		for cut in cuts: check(cuts[cut].size() <= 3, "%s: %s share the %s" % [set_name, cuts[cut], cut])
+		check(cuts.get("captain, long", []) == ["captain"], "%s: the long blue coat is the player's: %s" % [set_name, cuts.get("captain, long")])
+	Look.force = ""
+
+
 ## Each class fights in its own outfit with its own weapon, and changing class changes all of it.
 func test_salt_every_class_wears_its_own() -> void:
 	var Look = load("res://scripts/salt/look.gd")
