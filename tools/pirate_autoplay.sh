@@ -95,6 +95,19 @@ for voyage_arg in --far-sound --morrow-reaches; do
 	rm -f "$LOG"
 done
 
+# The Crown Ledger, its bounty captain, and Soss at Skelffin: the only road to the last watch.
+hunter_data=$(mktemp -d)
+LOG=$(mktemp)
+if ! XDG_DATA_HOME="$hunter_data" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
+	--rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 --script tests/pirate_drawn_hunter.gd \
+	-- --shots="$shots" >"$LOG" 2>&1; then
+	cat "$LOG"; rm -rf "$hunter_data"; rm -f "$LOG"; exit 1
+fi
+if grep -qE 'SCRIPT ERROR|PIRATE DRAWN FAIL' "$LOG" || ! grep -E '^PIRATE HUNTER DRAWN PASS' "$LOG"; then
+	cat "$LOG"; rm -rf "$hunter_data"; rm -f "$LOG"; exit 1
+fi
+rm -rf "$hunter_data"; rm -f "$LOG"
+
 # Use normally visible controls after a legal full-world checkpoint. True campaign seeds are separate.
 for voyage_arg in --war=words --war=water --war=steel; do
 	LOG=$(mktemp)

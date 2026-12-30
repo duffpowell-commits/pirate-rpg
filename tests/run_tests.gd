@@ -605,7 +605,7 @@ func test_salt_hulls_ride_the_sea_they_show() -> void:
 	await physics_frame
 	await process_frame
 	var held: float = play.open_sea.clock
-	for i in 20: await process_frame
+	for i in 20: await physics_frame
 	check(play.panel != null and play.open_sea.clock == held, "the sea waits while a card is open")
 	play._close()
 	for i in 20: await physics_frame
@@ -1673,12 +1673,6 @@ func in_window(scene: String, canvas: Vector2i) -> Node:
 	return play
 
 
-## Scenes load on their own thread, so wait by the clock. With no frame cap, a count of frames can run out first.
-func wait_for(done: Callable, most_ms: int = 5000) -> void:
-	var began := Time.get_ticks_msec()
-	while not done.call() and Time.get_ticks_msec() - began < most_ms: await process_frame
-
-
 func leave_window(play: Node) -> void:
 	play.queue_free()
 	for i in 2: await process_frame
@@ -1885,8 +1879,8 @@ func test_salt_endings_reachable_at_every_text_size() -> void:
 						for i in 2: await process_frame
 						check(play.story.stage == "final_credits", "a finger on it opens the credits: " + where)
 				await finger(shown_button(play, "SAVE AND QUIT").get_global_rect().get_center())
-				await wait_for(func(): return current_scene != null)
-				for i in 4: await process_frame
+				for i in 5: await process_frame
+				await until(func(): return current_scene != null)
 				check(current_scene != null and current_scene.scene_file_path == "res://scenes/title.tscn", "a finger on SAVE AND QUIT leaves: " + where)
 				unload_current_scene()
 				taps += 1
@@ -2017,6 +2011,61 @@ func test_salt_captions_wait_behind_a_card() -> void:
 	subs.set_process(true)
 	await leave_window(play)
 	keep(SEA_SAVE, {})
+
+
+## A wind-up caption is about the blow on its way. It never queues behind an old one, and it ends with the fight.
+## (A blow comes round faster than its caption takes to read, so waiting in line put them blows behind.)
+func test_salt_a_blow_caption_is_never_an_old_blow() -> void:
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "ledger_hunter"
+	deck.boarding = true
+	deck.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	var subs: Node = root.get_node("Subs")
+	for view in [["nearwater", SEA_SAVE, deck.snapshot()], ["finale", WATCH_SAVE, tale.snapshot()]]:
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		keep(view[1], view[2])
+		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1280, 720))
+		play.set_physics_process(false)   # the test drives both clocks
+		subs.set_process(false)
+		subs.clear()
+		var fight: RefCounted = play.story.duel if view[0] == "finale" else play.board
+		var blows := 0
+		var late := []
+		var warned := false
+		for tick in 1200:
+			fight.vigour = 6              # he only stands there and takes it
+			play._physics_process(1.0 / 60.0)
+			subs._process(1.0 / 60.0)
+			var warning: bool = fight.sword_telegraph()
+			if warning and not warned: blows += 1
+			var says: String = subs.showing()
+			if warning and not says.to_lower().contains("cut" if fight.answer_due() == "parry" else "heavy blow"): late.append("blow %d says '%s'" % [blows, says])
+			warned = warning
+		check(blows > 8, "%s: enough blows to judge by: %d" % [view[0], blows])
+		check(late.is_empty(), "%s: the caption names the blow being wound up: %d wrong ticks, first %s" % [view[0], late.size(), late.slice(0, 1)])
+		fight.danger_clock = float(fight.rival_profile()["telegraph"]) + 0.01
+		fight.stagger = 0.0
+		play._physics_process(1.0 / 60.0)
+		subs._process(0.0)
+		check(subs.showing() != "", view[0] + ": a last wind-up is on screen")
+		fight.vigour = 1
+		for tick in 60:
+			if fight.step != "fight": break
+			play._physics_process(1.0 / 60.0)
+		check(fight.step != "fight", view[0] + ": the fight is over")
+		subs._process(0.0)
+		check(subs.showing() == "", "%s: no blow is announced after it: '%s'" % [view[0], subs.showing()])
+		subs.clear()
+		subs.set_process(true)
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
 
 
 func in_reach(button: Control) -> Rect2:
@@ -2574,9 +2623,15 @@ func test_salt_setting_aside_never_loses_a_file() -> void:
 	file.free()
 
 
+## Scenes load on another thread, so give them seconds, not a number of frames: frames here are as short as they can be.
+func until(ready: Callable) -> void:
+	var stop := Time.get_ticks_msec() + 8000
+	while not ready.call() and Time.get_ticks_msec() < stop: await process_frame
+
+
 func arrive() -> String:
 	for i in 5: await process_frame
-	await wait_for(func(): return root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready())
+	await until(func(): return root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready())
 	return "" if current_scene == null else str(current_scene.name)
 
 
@@ -2657,7 +2712,7 @@ func test_salt_a_voyage_it_cannot_read_is_never_replaced() -> void:
 			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
 			play.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 			play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-			await wait_for(func(): return current_scene != null and current_scene.name == "StuckSave")
+			await until(func(): return current_scene != null and current_scene.name == "StuckSave")
 			check(FileAccess.get_file_as_string(view[1]) == words, where + ": the file is untouched")
 			check(current_scene != null and current_scene.name == "StuckSave", where + ": the player is told")
 			await leave_window(play)
@@ -2800,7 +2855,7 @@ func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 				far = 18.0 * (step + 1)
 				await slide(from - Vector2(0, far), Vector2(0, -18))
 			await thumb(1, from - Vector2(0, far), false)
-			for i in 6: await process_frame
+			for i in 6: await physics_frame
 			check(touched.is_empty() and settings.values == kept, "%s, swipe %d touches nothing: %s" % [where, turn, touched])
 			check(get_nodes_in_group("sheet")[-1] == sheet, "%s, swipe %d: Settings is still on top" % [where, turn])
 			if not touched.is_empty() or glass.encloses(shown_button(play, "CREDITS").get_global_rect()): break
@@ -2817,7 +2872,7 @@ func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 			await slide(at, (Vector2(start.x + 60, sfx.end.y + 20) - start) / 10.0)
 			over = over or sheet.find_child("sfx", true, false).get_global_rect().has_point(at)
 		await thumb(1, Vector2(start.x + 60, sfx.end.y + 20), false)
-		for i in 6: await process_frame
+		for i in 6: await physics_frame
 		check(over, where + ": a swipe really ran over a slider")
 		check(touched.is_empty() and settings.values == kept, where + ": and the slider stayed put: %s" % [touched])
 		check(get_nodes_in_group("sheet")[-1] == sheet, where + ": with Settings still on top")
@@ -2838,6 +2893,7 @@ func slide(at: Vector2, by: Vector2) -> void:
 	drag.position = root.get_final_transform() * at
 	drag.relative = by
 	Input.parse_input_event(drag)
+	await physics_frame   # a thumb takes time, and the list works out its glide from it
 	await process_frame
 
 
@@ -2881,7 +2937,7 @@ func test_salt_nothing_pops_up_over_a_fight() -> void:
 	menu.enabled = true
 	change_scene_to_file("res://scenes/pirate/spine.tscn")
 	await process_frame
-	await wait_for(func(): return current_scene != null and current_scene.is_node_ready())
+	await until(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("spine.tscn"), "in a duel: %s" % current_scene)
 	check(root.get_node("Updater")._in_play(), "an update waits for the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
@@ -2905,7 +2961,7 @@ func test_salt_exported_builds_have_no_dev_menu() -> void:
 	menu.enabled = Config.dev_build(true)
 	change_scene_to_file("res://scenes/title.tscn")
 	await process_frame
-	await wait_for(func(): return current_scene != null and current_scene.is_node_ready())
+	await until(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("title.tscn"), "on the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
 	check(menu.box == null, "three fingers on the title open nothing")
