@@ -131,11 +131,11 @@ func _keep_clear() -> void:
 		elif node.anchor_top > 0.5: left = maxf(left,node.position.x+node.size.x+12.0)
 	if is_instance_valid(_shout) and not _shout.is_queued_for_deletion():
 		_shout.offset_top = under
-		# In the middle, unless a menu button hangs down that far: then in the middle of what is left.
+		# In the middle, unless the compass or a button hangs down that far: then in the middle of what is left.
 		var tall := _shout.get_combined_minimum_size()
 		var stop := size.x
 		for node in _held:
-			if node is Button and node.is_visible_in_tree() and node.anchor_left > 0.5 and node.position.y < under+tall.y and node.position.y+node.size.y > under: stop = minf(stop,node.position.x-12.0)
+			if (node is Button or node.is_in_group("compass")) and node.is_visible_in_tree() and node.anchor_left > 0.5 and node.position.y < under+tall.y and node.position.y+node.size.y > under: stop = minf(stop,node.position.x-12.0)
 		var middle := size.x*0.5
 		if middle+tall.x*0.5 > stop: middle = maxf(stop-tall.x*0.5,tall.x*0.5+8.0)
 		_shout.offset_left = middle-size.x*0.5-tall.x*0.5
@@ -144,6 +144,13 @@ func _keep_clear() -> void:
 	if subs != null:
 		subs.keep_between(global_position.x+left,global_position.x+right)
 		subs.hush = get_children().any(func(n): return n is PanelContainer and not _held.has(n) and n.is_visible_in_tree() and not n.is_queued_for_deletion())
+
+
+## The four sword buttons, in the same place in every duel: two rows of two under the right thumb.
+func duel_pad(attack: Button, parry: Button, dodge: Button, tricks: Button) -> void:
+	for pair in [[parry,Vector2(806,460)],[tricks,Vector2(1046,460)],[dodge,Vector2(806,594)],[attack,Vector2(1046,594)]]:
+		pin(pair[0],pair[1],Vector2(210,104))
+	on_touch([attack,parry,dodge])
 
 
 ## Fight buttons go off as the thumb lands. A warning is about 0.6 s, too short to spend part of it

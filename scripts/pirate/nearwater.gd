@@ -10,6 +10,8 @@ const Voyage = preload("res://scripts/pirate/voyage.gd")
 const Stick = preload("res://scripts/pirate/spine_stick.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
+const Big = preload("res://scripts/pirate/big.gd")
+const Compass = preload("res://scripts/pirate/compass.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
 const OpenSea = preload("res://scripts/salt/open_sea.gd")
@@ -35,7 +37,7 @@ var starboard_fire: Button
 var dock: Button
 var action: Button
 var boat_button: Button
-var return_button: Button
+var compass: Control
 var dim: ColorRect
 var panel: Control
 var save_left := 1.0
@@ -213,7 +215,7 @@ func _plate_look(opacity:float) -> StyleBox:
 
 
 func button(value:String, at_screen:Vector2, extent:Vector2, action_cb:Callable) -> Button:
-	var b:=UI.button(value,action_cb,58)
+	var b:=Big.button(value,action_cb)
 	canvas.pin(b,at_screen,extent)
 	return b
 
@@ -224,61 +226,104 @@ func _hud() -> void:
 		c.queue_free()
 	panel=null
 	dim=null
-	var header:=plate(Vector2(23,18),Vector2(748,148),0.91)
+	var header:=plate(Vector2(24,18),Vector2(866,148),0.91)
 	var words:=VBoxContainer.new()
 	header.add_child(words)
-	place=label("",24,"#edc589")
+	place=label("",22,"#edc589")
 	task=label("",23)
-	aside=label("",19,"#edc589")
+	aside=label("",20,"#edc589")
 	words.add_child(place)
 	words.add_child(task)
 	words.add_child(aside)
-	var in_action: bool=logbook.boarding or logbook.room>=0
 	shore_parley=null
 	signature_button=null
-	if not in_action:
-		# Two columns with room between: seven in one column left a thumb nowhere to miss (Duff, Dec 29).
-		const LEFT := 788
-		const RIGHT := 1030
-		const MENU := Vector2(212,70)
-		button("SHIP LOG",Vector2(LEFT,18),MENU,_log)
-		return_button=button("RETURN TO DECK",Vector2(RIGHT,18),Vector2(226,70),_deck_button)
-		button("SHIPYARD",Vector2(LEFT,118),MENU,_shipyard)
-		job_button=button("SEA JOBS",Vector2(RIGHT,118),Vector2(226,70),_jobs)
-		var chart_control:=button("CHART",Vector2(LEFT,218),MENU,_world_chart)
-		chart_control.icon=Art.asset("icons","deck_chart_icon") as Texture2D
-		chart_control.expand_icon=true
-		button("CREW BOOK",Vector2(RIGHT,218),Vector2(226,70),_crew_button)
-		if logbook.port>=4 or not logbook.faction_reaction().is_empty(): shore_parley=button("SHORE PARLEY",Vector2(RIGHT,318),Vector2(226,70),_show_shore_check)
-		if logbook.port>0 and not logbook.signature_here().is_empty(): signature_button=button("CLASS MOMENT",Vector2(LEFT if shore_parley!=null else RIGHT,318),Vector2(226,70),_show_signature)
-	else:
-		return_button=null
-		job_button=null
+	job_button=null
+	port_fire=null
+	starboard_fire=null
+	dock=null
+	action=null
+	boat_button=null
+	compass=Compass.new()
+	canvas.pin(compass,Compass.PLACE,Compass.SIZE)
+	if not logbook.boarding and logbook.room<0: button("MAP",Vector2(924,18),Vector2(146,84),_world_chart)
+	button("MENU",Vector2(1100,18),Vector2(156,84),_menu)
 	stick=Stick.new()
-	canvas.pin(stick,Vector2(24,508),Vector2(178,178))
+	canvas.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if logbook.boarding:
-		board_guard=button("PARRY",Vector2(646,612),Vector2(170,78),_board_parry)
-		board_dash=button("DODGE",Vector2(846,612),Vector2(170,78),_board_evade)
-		board_swing=button("CUT",Vector2(1046,612),Vector2(210,78),_board_cut)
-		canvas.on_touch([board_guard,board_dash,board_swing])
-		button("CLASS TRICKS",Vector2(1009,512),Vector2(247,70),_board_tricks)
+		board_guard=Big.button("PARRY",_board_parry,"Stops a quick cut")
+		board_dash=Big.button("DODGE",_board_evade,"Avoids a heavy blow")
+		board_swing=Big.main(Big.button("ATTACK",_board_cut))
+		Big.explain(board_swing,"Wait for an opening")
+		canvas.duel_pad(board_swing,board_guard,board_dash,Big.button("TRICKS",_board_tricks,"Special class moves"))
 	elif logbook.room>=0:
-		action=button("FIT",Vector2(913,612),Vector2(343,78),_room_fit)
-		button("BACK ON DECK",Vector2(992,18),Vector2(264,70),_room_leave)
+		action=_gold("BUILD IT",_room_fit)
+		Big.explain(button("LEAVE THE ROOM",Vector2(900,460),Vector2(356,104),_room_leave),"Go back to your ship")
 	elif logbook.port<0:
-		port_fire=button("PORT GUNS",Vector2(646,612),Vector2(170,78),func():_fire("port"))
-		starboard_fire=button("STARBOARD",Vector2(846,612),Vector2(170,78),func():_fire("starboard"))
+		port_fire=button("FIRE LEFT",Vector2(806,594),Vector2(210,104),func():_fire("port"))
+		starboard_fire=button("FIRE RIGHT",Vector2(1046,594),Vector2(210,104),func():_fire("starboard"))
 		canvas.on_touch([port_fire,starboard_fire])
-		dock=button("DOCK",Vector2(1046,612),Vector2(210,78),_dock)
-		action=null
-		boat_button=null
+		dock=_gold("LAND",_dock)
+		job_button=button("SEA JOBS",Vector2(900,460),Vector2(356,104),_jobs)
 	else:
-		action=button("WALK TO THE MARK",Vector2(945,612),Vector2(311,78),_land)
-		boat_button=button("CAST OFF",Vector2(945,512),Vector2(311,70),_cast)
-		port_fire=null
-		starboard_fire=null
-		dock=null
+		action=_gold("LOOK AROUND",_land)
+		boat_button=button("LEAVE PORT",Vector2(900,460),Vector2(356,104),_cast)
+		if logbook.port>=4 or not logbook.faction_reaction().is_empty():
+			shore_parley=button("MAKE A DEAL",Vector2(642,594),Vector2(228,104),_show_shore_check)
+		if logbook.port>0 and not logbook.signature_here().is_empty():
+			signature_button=button("CLASS SKILL",Vector2(642,460),Vector2(228,104),_show_signature)
+			Big.explain(signature_button,"Only a %s can do this" % str(Art.catalog()["voyage"]["classes"][logbook.class_choice]).to_lower())
 	_update()
+
+
+## The big gold button at the bottom right: the thing to do next.
+func _gold(words:String, on_press:Callable) -> Button:
+	var b:=Big.main(Big.button(words,on_press))
+	canvas.pin(b,Vector2(900,594),Vector2(356,104))
+	return b
+
+
+## The harbour the story wants next. The rules won't open Far Sound until the first four islands are
+## finished, so until then this sends you back for whatever is missing.
+func _next_port() -> int:
+	if logbook.world_complete(): return Rules.PORTS-1
+	if logbook.stories[1]>=3 and logbook.stories[2]>=3 and logbook.stories[3]>=3 and not logbook.complete():
+		if not logbook.hold_upgraded: return 2
+		if not logbook.prize: return 3
+	return logbook.desired_port()
+
+
+## What to do next on foot: where it is, what it is, and how close is close enough. {} when there is nowhere to go.
+## A dig is a riddle, so the compass leaves it to you, except the one the story needs and any you earned a clue to.
+func _shore_goal() -> Dictionary:
+	var id:int=logbook.port
+	var d:Dictionary=logbook.port_data(id)
+	if id>0 and logbook.stories[id]<3: return {"at":logbook.marker(),"what":str(d["labels"][logbook.stories[id]]),"reach":Rules.WALK_REACH}
+	if id==2 and not logbook.hold_upgraded: return {"at":Vector2(0,4.9),"what":"Fit the hull brace","reach":Rules.WALK_REACH}
+	if id==3 and not logbook.prize: return {"at":Rules.point(logbook.data["treasure"]["at"]),"what":"Dig up the treasure","reach":Rules.WALK_REACH}
+	if logbook.can_dig_port() and logbook.chart_aids.has(str(id)): return {"at":Rules.point(d["dig"]["at"]),"what":"Dig up the treasure","reach":Rules.WALK_REACH}
+	if logbook.world_complete() and id==Rules.PORTS-1: return {}
+	return {"at":Vector2(0,5.05),"what":"Sail to %s" % logbook.port_data(_next_port())["name"],"reach":2.6}
+
+
+## What to do next at sea, in the same shape: the foe, then a cure or a job you took, then the next harbour.
+func _sea_goal() -> Dictionary:
+	if not logbook.capture.is_empty(): return {}
+	if logbook.battle!="": return {"at":logbook.target,"what":str(logbook.opponent()["name"]),"reach":0.0}
+	var job:=_job_point()
+	if not job.is_empty(): return {"at":job["at"],"what":str(job["name"]),"reach":Rules.DOCK_DISTANCE}
+	var bar:=_in_the_way(_next_port())
+	if not bar.is_empty(): return {"at":Rules.point(bar["at"]),"what":str(bar["name"]),"reach":0.0}
+	return {"at":logbook.harbours[_next_port()],"what":str(logbook.port_data(_next_port())["name"]),"reach":Rules.DOCK_DISTANCE}
+
+
+## The fight that has to be won before this harbour opens, or {}. The rules start it once you are near enough,
+## so a captain who sails round it needs showing where it is, not that they have arrived.
+func _in_the_way(which:int) -> Dictionary:
+	if which==2 and not logbook.fleet_done: return logbook.data["fleet"]
+	if which==3 and not logbook.monster_done: return logbook.data["monster"]
+	for id in logbook.data["watch"]:
+		if int(logbook.data["watch"][id]["gate"])==which and not logbook.contracts_done.has(id): return logbook.data["watch"][id]
+	return {}
 
 
 func _sea_destination() -> int:
@@ -294,116 +339,143 @@ func _sea_destination() -> int:
 
 func _update() -> void:
 	if logbook.boarding:
-		place.text="%s · %s" % [logbook.data["boarding"]["title"],logbook.opponent(logbook.capture).get("name","Drifting ship")]
-		task.text="YOUR GUARD %d   ·   CAPTAIN %d" % [board.vigour,board.rival_vigour]
-		var cue:=board.cue()
-		canvas.shout(cue)
-		aside.text=(board.exchange if not board.exchange.is_empty() else "Their guard blocks every cut: %s." % board.rival_profile()["teach"])
+		compass.rest()
+		place.text="YOUR HEALTH %d   ·   THEIR CAPTAIN %d" % [board.vigour,board.rival_vigour]
+		canvas.shout(board.cue())
+		task.text=board.exchange if not board.exchange.is_empty() else "Attacks bounce off until you %s." % board.rival_profile()["teach"]
+		aside.text="Goal: Break their guard, then attack."
 		board_guard.disabled=not board.sword_telegraph() or board.answer_due()!="parry" or board.parry_wait>0
 		board_dash.disabled=board.evade_wait>0
 		board_swing.disabled=board.swing_wait>0
+		Big.explain(board_swing,"Now! They’re open" if board.rival_open() else "Wait for an opening")
 		return
 	if logbook.room>=0:
 		var r: Dictionary=logbook.data["rooms"][logbook.room]
 		var fitted: bool=logbook.upgrades.has(logbook.room)
-		place.text="%s · SHIP PURSE %d" % [r["name"],logbook.ship_purse()]
+		var cost:int=logbook.price(int(r["cost"]))
+		var ring:Vector2=Vector2(0,-1.40)-logbook.room_foot
+		place.text="%s   ·   You have %d silver" % [r["name"],logbook.ship_purse()]
 		task.text=r["hint"]
-		aside.text="Fitting installed." if fitted else "Walk to the ring to fit %s." % r["fitting"]
-		action.text="INSTALLED" if fitted else "FIT · %d SILVER" % logbook.price(int(r["cost"]))
-		action.disabled=fitted or logbook.room_foot.distance_to(Vector2(0,-1.40))>1.75 or logbook.ship_purse()<logbook.price(int(r["cost"]))
+		aside.text="Done! This room is finished." if fitted else "Goal: Walk to the gold ring to build the %s." % str(r["fitting"]).to_lower()
+		if fitted: compass.rest()
+		else: compass.aim("Build the "+str(r["fitting"]).to_lower(),ring,1.75)
+		action.text="FINISHED" if fitted else "BUILD · %d SILVER" % cost
+		action.disabled=fitted or ring.length()>1.75 or logbook.ship_purse()<cost
+		Big.explain(action,"Already built" if fitted else ("You need %d more silver" % (cost-logbook.ship_purse()) if logbook.ship_purse()<cost else ("Walk to the gold ring" if ring.length()>1.75 else "Build it now")))
 		return
 	if logbook.port<0:
-		var next:int=logbook.desired_port()
-		var aim:Vector2=logbook.harbours[next]-logbook.boat
-		var angle:=wrapf(atan2(aim.x,aim.y)-logbook.yaw,-PI,PI)
-		var bearings:="ahead" if absf(angle)<0.24 else "%s %.0f°" % ["right" if angle<0 else "left",absf(rad_to_deg(angle))]
-		var zone:int=int(logbook.port_data(next).get("region",0))
-		place.text="%s · Hull %d/%d · %s" % [str(logbook.data["sectors"][zone]).to_upper(),logbook.hull,logbook.max_hull,logbook.port_data(next)["name"]]
+		var goal:=_sea_goal()
+		if goal.is_empty(): compass.rest()
+		else:
+			# The view is from behind the ship, so straight up on the dial is dead ahead.
+			var gap:Vector2=goal["at"]-logbook.boat
+			var turn:=wrapf(atan2(gap.x,gap.y)-logbook.yaw,-PI,PI)
+			compass.aim(goal["what"],Vector2(-sin(turn),-cos(turn))*gap.length(),goal["reach"])
+		var fighting:bool=logbook.battle!=""
 		var side:String=logbook.aim_side()
-		port_fire.disabled = side!="port" or logbook.guns_wait>0 or not logbook.surfaced()
-		starboard_fire.disabled = side!="starboard" or logbook.guns_wait>0 or not logbook.surfaced()
+		for pair in [[port_fire,"port"],[starboard_fire,"starboard"]]:
+			pair[0].visible=fighting
+			pair[0].disabled=side!=pair[1] or logbook.guns_wait>0 or not logbook.surfaced()
+			Big.explain(pair[0],"Reloading…" if logbook.guns_wait>0 else ("It’s underwater" if not logbook.surfaced() else ("Ready to fire!" if side==pair[1] else "Not lined up yet")))
 		var close_int:=_sea_destination()
 		var distance:float=logbook.boat.distance_to(logbook.harbours[close_int])
-		dock.disabled=distance>Rules.DOCK_DISTANCE or not logbook.route_lock(close_int).is_empty() or logbook.battle!="" or not logbook.capture.is_empty()
-		dock.text="DOCK" if distance>Rules.DOCK_DISTANCE else "LAND "+str(logbook.port_data(close_int)["name"]).to_upper().split(" ")[0]
-		dock.add_theme_font_size_override("font_size",UI.font_size(19))
-		return_button.disabled=logbook.battle!="" or not logbook.capture.is_empty()
-		job_button.disabled=return_button.disabled
-		if logbook.battle!="":
+		var barred:String=logbook.route_lock(close_int) if distance<=Rules.DOCK_DISTANCE else ""
+		dock.visible=not fighting
+		dock.disabled=distance>Rules.DOCK_DISTANCE or not barred.is_empty() or fighting or not logbook.capture.is_empty()
+		dock.text="LAND" if distance>Rules.DOCK_DISTANCE else "LAND "+str(logbook.port_data(close_int)["name"]).to_upper().split(" ")[0]
+		Big.explain(dock,"Get close to a harbour first" if distance>Rules.DOCK_DISTANCE else ("Not yet" if dock.disabled else "Go ashore on this island"))
+		var words:String=logbook.line if logbook.line_left>0 else ""
+		if fighting:
+			job_button.visible=false
 			var foe: Dictionary=logbook.opponent()
-			canvas.shout("%s · TURN OR BRAKE" % ("IT DIVES AT YOU" if logbook.seabeast() else "VOLLEY") if logbook.volley_incoming() else "")
-			task.text="%s · %d plate%s · %s" % [foe["name"],logbook.battle_hp,"" if logbook.battle_hp==1 else "s",("LINE UP YOUR SIDE" if side=="" else side.to_upper()+" SIDE READY")]
-			var bearing: Vector2 = logbook.target - logbook.boat
-			var rel := wrapf(atan2(bearing.x,bearing.y)-logbook.yaw,-PI,PI)
-			var word := "right" if rel<0 else "left"
-			aside.text="Target %s %.0f° · %.0f m · %s" % [word,absf(rad_to_deg(rel)),bearing.length(),"SUBMERGED" if not logbook.surfaced() else str(foe["label"])]
-			if logbook.line_left>0 and logbook.line!=str(foe["label"]): aside.text+=" · "+logbook.line
+			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
+			place.text="YOUR SHIP %d / %d   ·   %s %d / %d" % [logbook.hull,logbook.max_hull,str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())]
+			task.text=words if not words.is_empty() else str(foe["label"])
+			var gap:float=logbook.boat.distance_to(logbook.target)
+			aside.text="It’s underwater. Wait for it to come up." if not logbook.surfaced() else ("Too far away. Get closer." if gap>float(logbook.data["sea_fight"]["gun_range"]) else \
+				("Turn until it’s straight out to your left or right." if side=="" else "Lined up! Press FIRE %s." % ("LEFT" if side=="port" else "RIGHT")))
+			return
+		canvas.shout("")
+		var job:=_job_point()
+		var storm: Dictionary=logbook.storm()
+		var zone:int=int(logbook.port_data(_next_port()).get("region",0))
+		place.text="%s   ·   Ship health %d / %d   ·   Silver %d" % [str(logbook.data["sectors"][zone]),logbook.hull,logbook.max_hull,logbook.ship_purse()]
+		task.text=words if not words.is_empty() else (str(logbook.data["contracts"][logbook.curse if not logbook.curse.is_empty() else logbook.contract]["label"]) if not job.is_empty() else "Push up to sail. Push left or right to turn.")
+		if not barred.is_empty(): aside.text=barred
+		elif logbook.calm_left>0.0: aside.text="The water is calm for %.1f more seconds." % logbook.calm_left
+		elif not storm.is_empty(): aside.text="Storm! "+str(storm["text"])
+		elif not job.is_empty():
+			var tide:=" The tide is %s." % ("low now" if logbook.tide<=5.0 else "high") if logbook.contract=="brine_packet" and logbook.curse.is_empty() else ""
+			aside.text="Goal: %s %s. Follow the compass.%s" % [{"curse":"Break the curse:","hunt":"Find"}.get(str(job["category"]),"Go after"),job["name"],tide]
 		else:
-			canvas.shout("")
-			var barred:String=logbook.route_lock(close_int) if distance<=Rules.DOCK_DISTANCE else ""
-			task.text="Bow toward %s  ·  %.0f m  ·  %s" % [logbook.port_data(next)["name"],aim.length(),bearings]
-			var guidance:=_job_bearing()
-			if not guidance.is_empty(): task.text=guidance
-			var storm: Dictionary=logbook.storm()
-			if not barred.is_empty():
-				aside.text=barred
-			elif logbook.calm_left>0.0:
-				aside.text="STILL WATER UNDER THE KEEL · %.1f s" % logbook.calm_left
-			elif not storm.is_empty():
-				aside.text="%s · %s" % [storm["name"],storm["text"]]
-			else:
-				aside.text=logbook.line if logbook.line_left>0 else "Up sails, left/right steers. Dock within four metres."
-			var mark:=_job_point()
-			var ready: bool=not mark.is_empty() and logbook.boat.distance_to(mark["at"])<=Rules.DOCK_DISTANCE
-			job_button.text=str(mark.get("verb","SEA JOBS")) if ready else "SEA JOBS"
-			if not ready and not storm.is_empty() and logbook.class_choice==3 and not logbook.calm_debt:
-				job_button.text=str(logbook.data["rites"]["name"])
-				aside.text=str(logbook.data["rites"]["keel"])
+			var bar:=_in_the_way(_next_port())
+			aside.text=("Goal: Sail to %s. Follow the compass." % logbook.port_data(_next_port())["name"]) if bar.is_empty() else "Goal: Beat %s to reach %s. Follow the compass." % [bar["name"],logbook.port_data(_next_port())["name"]]
+		# This button only shows up when the spot you are on gives it something to do.
+		var ready: bool=not job.is_empty() and str(job["verb"])!="SEA JOBS" and logbook.boat.distance_to(job["at"])<=Rules.DOCK_DISTANCE
+		var calm: bool=not ready and not storm.is_empty() and logbook.class_choice==3 and not logbook.calm_debt
+		job_button.visible=ready or calm
+		job_button.text=str(job["verb"]) if ready else (str(logbook.data["rites"]["name"]) if calm else "SEA JOBS")
+		Big.explain(job_button,("Stop the ship first" if absf(logbook.speed)>1.2 else "You’re in the right place") if ready else ("Slow down first" if absf(logbook.speed)>3.5 else "Six seconds of still water"))
+		return
+	var id:int=logbook.port
+	var beat:int=logbook.stories[id]
+	var port:Dictionary=logbook.port_data(id)
+	var fame:String=logbook.standing()
+	var next:=_shore_goal()
+	place.text="%s   ·   Ship health %d / %d   ·   Silver %d   ·   Bounty %d%s" % [port["name"],logbook.hull,logbook.max_hull,logbook.ship_purse(),logbook.bounty,"" if fame.is_empty() else "   ·   "+fame.capitalize()]
+	task.text=logbook.line if logbook.line_left>0 else str(port["entry"])
+	aside.text="You’ve finished here."
+	var there:=false
+	if next.is_empty(): compass.rest()
 	else:
-		var id:int=logbook.port
-		var beat:int=logbook.stories[id]
-		var fame:String=logbook.standing()
-		place.text="%s · Wanted %d%s · %d crew · Hull %d/%d" % [logbook.port_data(id)["name"],logbook.bounty,"" if fame.is_empty() else " · "+fame.capitalize(),logbook.crew.size(),logbook.hull,logbook.max_hull]
-		task.text=logbook.line if logbook.line_left>0 else str(logbook.port_data(id)["entry"])
-		aside.text="Walk toward the ring and press the action when it lights." if beat<3 and id>0 else "Back aboard at the boarding ring, or open the ship log."
-		boat_button.disabled=logbook.foot.distance_to(Vector2(0,5.05))>2.6
-		action.disabled=false
-		if id>0 and beat<3:
-			action.disabled=not logbook.in_reach(logbook.marker())
-			action.text=str(logbook.port_data(id)["labels"][beat]).to_upper()
-			if beat==1 and logbook.port_data(id).has("sequence"):
-				var progress:int=int(logbook.island_steps.get(str(id),0))
-				aside.text=str(logbook.port_data(id)["steps"][progress])
-		elif id==2 and not logbook.hold_upgraded:
-			action.disabled=not logbook.in_reach(Vector2(0,4.9))
-			action.text="FIT THE HULL BRACE"
-			aside.text="At the boarding ring: fit the recovered brace before you leave."
-		elif id==3 and not logbook.prize:
-			action.disabled=not logbook.in_reach(Rules.point(logbook.data["treasure"]["at"]))
-			action.text="DIG FOR THE CACHE"
-			aside.text=str(logbook.data["treasure"]["label"])
-		elif logbook.can_dig_port():
-			action.disabled=not logbook.in_reach(Rules.point(logbook.port_data(id)["dig"]["at"]))
-			action.text="DIG FOR THE CACHE"
-			aside.text=logbook.port_data(id)["dig"]["clue"]
-			if logbook.chart_aids.has(str(id)):
-				var offset:Vector2=Rules.point(logbook.port_data(id)["dig"]["at"])-logbook.foot
-				aside.text+=" · Saved margin: %s %.1f m and %s %.1f m." % ["right" if offset.x>=0 else "left",absf(offset.x),"up" if offset.y<=0 else "down",absf(offset.y)]
-		elif logbook.world_complete() and id==11:
-			action.text="READ THE LAST WATCH"
-		elif logbook.complete() and id<4:
-			action.text="COMPLETE THE FIRST REGION"
-		else:
-			action.text="SHIP LOG"
-		marker.position=at(logbook.marker())
-		marker.visible=id!=0 and not (id==3 and beat>=3 and not logbook.prize) and not logbook.can_dig_port()
-		if is_instance_valid(shore_parley): shore_parley.disabled=logbook.shore_facts(captain_sheet).is_empty()
-		if is_instance_valid(signature_button):
-			signature_button.disabled=logbook.signature_facts(captain_sheet).is_empty()
-			signature_button.visible=not logbook.signature_here().is_empty()
-		if id>0 and beat<3:
-			var gap: Vector2 = logbook.marker()-logbook.foot
-			aside.text="Ring · %s %.1f m · %s %.1f m" % ["right" if gap.x>=0 else "left",absf(gap.x),"up" if gap.y<=0 else "down",absf(gap.y)]
+		var way:Vector2=next["at"]-logbook.foot
+		there=way.length()<float(next["reach"])
+		compass.aim(next["what"],way,next["reach"])
+		aside.text="Goal: %s." % next["what"]
+		if not there: aside.text+=" Follow the compass%s." % (" to the gold ring" if beat<3 or id==0 else "")
+	var away:=str(logbook.port_data(_next_port())["name"])
+	boat_button.disabled=logbook.foot.distance_to(Vector2(0,5.05))>2.6
+	Big.explain(boat_button,"Your ship is at the dock ring" if boat_button.disabled else ("Go back to sea" if _next_port()==id else "Sail to "+away))
+	action.visible=true
+	# Worked out first and set once. A button switched off and on again drops the finger that is on it.
+	var shut:=not there
+	if id>0 and beat<3:
+		action.text=str(port["labels"][beat]).to_upper()
+		Big.explain(action,str(port["whys"][beat]))
+	elif id==2 and not logbook.hold_upgraded:
+		action.text="FIT THE HULL BRACE"
+		Big.explain(action,"Your ship gets 2 more health")
+	elif id==3 and not logbook.prize:
+		action.text="DIG FOR TREASURE"
+		Big.explain(action,"Dig right here" if there else "Get closer to the spot")
+		task.text=logbook.line if logbook.line_left>0 else str(logbook.data["treasure"]["label"])
+	elif logbook.can_dig_port():
+		var on_it:bool=logbook.in_reach(Rules.point(port["dig"]["at"]))
+		shut=not on_it
+		action.text="DIG FOR TREASURE"
+		Big.explain(action,"Dig right here" if on_it else "Follow the clue, if you like")
+		task.text="There’s treasure here. "+str(port["dig"]["clue"])
+	elif logbook.world_complete() and id==11:
+		shut=false
+		action.text="FACE THE NAVY"
+		Big.explain(action,"Start the end of the story")
+	elif logbook.complete() and id<4:
+		shut=false
+		action.text="FINISH THIS AREA"
+		Big.explain(action,"See how you did")
+	else: action.visible=false
+	action.disabled=shut
+	marker.position=at(logbook.marker())
+	marker.visible=id!=0 and not (id==3 and beat>=3 and not logbook.prize) and not logbook.can_dig_port()
+	# These two only show up where you can use them.
+	if is_instance_valid(shore_parley):
+		var deal:Dictionary=logbook.shore_facts(captain_sheet)
+		shore_parley.visible=not deal.is_empty()
+		shore_parley.disabled=deal.is_empty()
+		if not deal.is_empty(): Big.explain(shore_parley,"%s: 3 silver" % Big.chance(deal))
+	if is_instance_valid(signature_button):
+		signature_button.disabled=logbook.signature_facts(captain_sheet).is_empty()
+		signature_button.visible=not signature_button.disabled
 
 
 func _physics_process(dt:float) -> void:
@@ -529,7 +601,7 @@ func _fire(side:String) -> void:
 	var finish:=at(logbook.target)+Vector3(0,0.46,0)
 	if logbook.fire(side):
 		Art.cue(self,"broadside")
-		get_node("/root/Subs").cue("[Broadside]")
+		get_node("/root/Subs").cue("[Cannons fire]")
 		_shot_line(origin,finish)
 	_save()
 	_update()
@@ -586,11 +658,11 @@ func _choice() -> void:
 	for decision in ["share","keep"]:
 		var v := str(d[decision])
 		var tag := "  ·  LOVED +1" if decision=="share" else "  ·  FEARED +1 / 2 silver"
-		sheet.add_child(UI.button(v+tag,func():
+		sheet.add_child(Big.button(v,func():
 			logbook.story(2,decision)
 			_close()
-			_save(),66))
-	sheet.add_child(UI.button("NOT YET",_close,56))
+			_save(),"People will love you more" if decision=="share" else "You get 2 silver, and people will fear you more"))
+	panel.foot.add_child(Big.button("NOT YET",_close,"Think about it first"))
 
 
 func _log() -> void:
@@ -600,29 +672,29 @@ func _log() -> void:
 		var p:Dictionary=logbook.port_data(i)
 		text.append("%s  %s" % ["◊" if logbook.visited.has(i) else "–",p["name"]])
 	var sheet:=_modal("SHIP LOG","  /  ".join(text))
-	sheet.add_child(label("Chart: %d shores walked  ·  Wanted: %d  ·  Shore caches: %d / 6" % [logbook.visited.size(),logbook.bounty,logbook.shore_digs.size()],21,"#edc589"))
-	sheet.add_child(label("Crew: %s" % ("None aboard" if logbook.crew.is_empty() else ", ".join(logbook.crew)),22))
+	sheet.add_child(label("Islands visited: %d of 12  ·  Bounty: %d  ·  Extra treasure: %d of 6" % [logbook.visited.size(),logbook.bounty,logbook.shore_digs.size()],21,"#edc589"))
+	sheet.add_child(label("Crew: %s" % ("nobody yet" if logbook.crew.is_empty() else ", ".join(logbook.crew)),22))
 	sheet.add_child(label(logbook.standing_line(),21))
-	sheet.add_child(label("Ship purse: %d   ·   Hold: %s   ·   Cache: %s" % [logbook.ship_purse(),"braced" if logbook.hold_upgraded else "plain","found" if logbook.prize else "unfound"],22))
+	sheet.add_child(label("Silver: %d   ·   Hull brace: %s   ·   Iven’s treasure: %s" % [logbook.ship_purse(),"fitted" if logbook.hold_upgraded else "not yet","found" if logbook.prize else "not yet"],22))
 	if logbook.port==3 and not logbook.prize:
 		sheet.add_child(label(str(logbook.data["treasure"]["label"]),21,"#edc589"))
-	sheet.add_child(UI.button("CLOSE LOG",_close,57))
+	panel.foot.add_child(Big.button("CLOSE LOG",_close))
 
 
 func _finish() -> void:
-	var note:=_modal(str(logbook.data["name"]).to_upper()+" CLEARED","Four harbours, three berth stories, one recovered cache and two dangers at sea. The south gangplank leads onward to Far Sound. Turn back to the Oar Tax to check the ledger any time.")
-	note.add_child(UI.button(str(logbook.data["notices"]["return_deck"]).to_upper(),_deck,63))
-	note.add_child(UI.button("STAY ASHORE",_close,54))
+	var note:=_modal(str(logbook.data["name"]).to_upper()+" FINISHED","You helped four harbours, made three friends, found the treasure and won two fights at sea. To keep going, press LEAVE PORT at the dock and sail on to Far Sound.")
+	note.add_child(Big.button(str(logbook.data["notices"]["return_deck"]).to_upper(),_deck,"See the map and bank your silver"))
+	panel.foot.add_child(Big.button("STAY HERE",_close))
 
 
 func _deck() -> void:
 	if pause: return
 	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
 	if logbook.ship_purse()<=0: _go_deck(false); return
-	var sheet:=_modal("BACK TO THE OAR TAX","There are %d silver in the ship purse. The shipyard only takes silver that's still aboard." % logbook.ship_purse())
-	sheet.add_child(UI.button("LEAVE IT ABOARD",func():_go_deck(false),62))
-	sheet.add_child(UI.button("TAKE IT ASHORE AS COIN",func():_go_deck(true),62))
-	sheet.add_child(UI.button("STAY HERE",_close,56))
+	var sheet:=_modal("GO TO THE MAIN DECK","You have %d silver on the ship. You can only spend it at the shipyard while it’s on the ship." % logbook.ship_purse())
+	sheet.add_child(Big.button("LEAVE IT ON THE SHIP",func():_go_deck(false),"Spend it on ships and rooms later"))
+	sheet.add_child(Big.button("TURN IT INTO COIN",func():_go_deck(true),"You can’t spend it at the shipyard after that"))
+	panel.foot.add_child(Big.button("STAY HERE",_close))
 
 
 func _go_deck(carry: bool) -> void:
@@ -690,45 +762,68 @@ func _crew_word() -> bool:
 	var who:=str(word["who"])
 	_save()
 	if who.is_empty():
-		var talk:=_modal("YOUR NAME GETS ABOUT",str(word["line"]))
+		var talk:=_modal("PEOPLE ARE TALKING",str(word["line"]))
 		panel.want.y=0
 		talk.add_child(label(logbook.standing_line(),21,"#edc589"))
-		talk.add_child(UI.button("CARRY ON",_close,62))
+		panel.foot.add_child(Big.button("CARRY ON",_close))
 		return true
-	var title:String={"argue":"%s WANTS A WORD","seasoned":"%s SIGNS ON","conflict":"%s IS LEAVING","turned":"%s HAS TURNED ON YOU"}.get(str(word["kind"]),"%s") % who.to_upper()
+	var title:String={"argue":"%s IS UNHAPPY","seasoned":"%s JOINS YOUR CREW","conflict":"%s IS LEAVING","turned":"%s HAS TURNED ON YOU"}.get(str(word["kind"]),"%s") % who.to_upper()
 	var sheet:=_modal(title,str(word["line"]))
 	panel.want.y=0
 	sheet.add_child(Art.picture("portraits",who,Vector2(80,80)))
 	if word["kind"]=="argue":
 		sheet.add_child(label(str(logbook.data["drift"]["warn"]) % who,21,"#edc589"))
 		if logbook.can_hear_out(who):
-			sheet.add_child(UI.button("HEAR THEM OUT",func():
+			sheet.add_child(Big.button("TALK IT OUT",func():
 				logbook.support_mate(who,"crew")
 				_close()
-				_save(),62))
-		sheet.add_child(UI.button("MY SHIP, MY CALL",_close,58))
-	else: sheet.add_child(UI.button("CARRY ON",_close,62))
+				_save(),"They’ll trust you more and stay longer"))
+		sheet.add_child(Big.button("IGNORE IT",_close,"If things get worse, they may leave"))
+	else: panel.foot.add_child(Big.button("CARRY ON",_close))
 	return true
+
+
+## Everything that isn't needed this second, each with a line on what it's for.
+func _menu() -> void:
+	if _held(): return
+	_pause_help()
+	if logbook.boarding or logbook.room>=0 or logbook.battle!="" or not logbook.capture.is_empty(): return
+	var grid:=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",26)
+	grid.add_theme_constant_override("v_separation",24)
+	panel.column.add_child(grid)
+	panel.column.move_child(grid,2)
+	for row in [["SHIPYARD","Buy a bigger ship or build rooms",_shipyard],["SEA JOBS","Hunts, treasure and curses for silver",_job_list],
+		["CREW","See who’s aboard and who’s unhappy",_crew_book],["SHIP LOG","See how far you’ve got",_log],["MAIN DECK","See your poster and bank silver",_deck]]:
+		var pick:=Big.button(row[0],func():
+			pause=false
+			_close()
+			row[2].call(),row[1])
+		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grid.add_child(pick)
+	if not logbook.signature_here().is_empty():
+		panel.column.add_child(label("There’s a class skill to use on this island. Look for the small gold ring.",19,"#edc589"))
 
 
 func _shipyard() -> void:
 	if _held(): return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
-	var sheet:=_wide("ABOARD YOUR SHIP","Ship purse: %d silver. Spend winnings aboard before you return them to shore." % logbook.ship_purse())
-	if not logbook.standing().is_empty(): sheet.add_child(label("They know your name here: prices are %s." % ("a silver kinder" if logbook.price(5)<5 else "a silver steeper"),20))
-	sheet.add_child(label("HULLS · refit while moored",23,"#edc589"))
+	var sheet:=_wide("SHIPYARD","You have %d silver to spend." % logbook.ship_purse())
+	if not logbook.standing().is_empty(): sheet.add_child(label("Prices are 1 silver %s because people %s you." % (["lower","love"] if logbook.price(5)<5 else ["higher","fear"]),20))
+	sheet.add_child(label("SHIPS (you have to be in a harbour)",23,"#edc589"))
 	for i in logbook.data["hulls"].size():
 		var boat: Dictionary=logbook.data["hulls"][i]
-		var status: String="IN SERVICE" if logbook.hull_kind==i else ("OWNED" if logbook.owns_hulls.has(i) else "%d SILVER" % logbook.price(int(boat["cost"])))
-		var item:=UI.button("%s · %d PLANKS · %s" % [boat["name"],boat["hp"],status],func():
-			if logbook.buy_hull(i): _save(); _scene(),58)
+		var status: String="you’re sailing it" if logbook.hull_kind==i else ("you own it" if logbook.owns_hulls.has(i) else "costs %d silver" % logbook.price(int(boat["cost"])))
+		var item:=Big.button(str(boat["name"]),func():
+			if logbook.buy_hull(i): _save(); _scene(),"%d ship health  ·  %s  ·  %s" % [int(boat["hp"]),["fast, turns quickly","slower, reloads faster","slowest, reloads fastest"][i],status])
 		item.disabled=logbook.port<0 or logbook.hull_kind==i or (not logbook.owns_hulls.has(i) and logbook.ship_purse()<logbook.price(int(boat["cost"])))
 		sheet.add_child(item)
-	sheet.add_child(label("ROOMS · walk inside to fit them",23,"#edc589"))
+	sheet.add_child(label("ROOMS (go inside to build them)",23,"#edc589"))
 	for i in logbook.data["rooms"].size():
 		var r: Dictionary=logbook.data["rooms"][i]
-		sheet.add_child(UI.button("%s  ·  %s" % [r["name"],"FITTED" if logbook.upgrades.has(i) else r["fitting"]],func():
-			if logbook.take_room(i): _save(); _scene(),58))
+		sheet.add_child(Big.button(str(r["name"]),func():
+			if logbook.take_room(i): _save(); _scene(),"Already built" if logbook.upgrades.has(i) else str(r["hint"])))
 
 
 func _room_leave() -> void:
@@ -742,42 +837,25 @@ func _room_fit() -> void:
 	if _held(): return
 	if logbook.room_foot.distance_to(Vector2(0,-1.4))<=1.75 and logbook.fit_room(logbook.room):
 		Art.cue(self,"fit")
-		get_node("/root/Subs").cue("[Fitting slots home]")
+		get_node("/root/Subs").cue("[Room finished]")
 		_save()
 		_scene()
 
 
 func _wide(title: String, description: String) -> VBoxContainer:
-	var root_controls:=_modal(title,description)
-	var scroll:=ScrollContainer.new()
-	# Four rows and the top of a fifth. Bigger text needs the height for the words above the list.
-	scroll.custom_minimum_size=Vector2(806,378 if UI.font_size(100)<=100 else 265)
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	root_controls.add_child(scroll)
-	var items:=VBoxContainer.new()
-	items.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	items.add_theme_constant_override("separation",26)
-	scroll.add_child(items)
-	root_controls.add_child(UI.button("BACK",_close,54))
+	var items:=_modal(title,description)
+	panel.want=Vector2(940,560)
+	panel.foot.add_child(Big.button("BACK",_close))
 	return items
 
 
 func _job_point() -> Dictionary:
 	if not logbook.curse.is_empty():
-		return {"at":logbook.cleanse_point(),"name":logbook.data["contracts"][logbook.curse]["name"],"verb":"BREAK CURSE","category":"curse"}
+		return {"at":logbook.cleanse_point(),"name":logbook.data["contracts"][logbook.curse]["name"],"verb":"BREAK THE CURSE","category":"curse"}
 	if logbook.contract.is_empty(): return {}
 	var d: Dictionary=logbook.data["contracts"][logbook.contract]
 	return {"at":logbook.hunt_point() if d["category"]=="hunt" else Rules.point(d["at"]),"name":d["name"],
-		"verb":"RECOVER" if d["category"]=="hunt" else "SEA JOBS","category":d["category"]}
-
-
-func _job_bearing() -> String:
-	var d:=_job_point()
-	if d.is_empty(): return ""
-	var pointer: Vector2=d["at"]-logbook.boat
-	var angle:=wrapf(atan2(pointer.x,pointer.y)-logbook.yaw,-PI,PI)
-	var tide: String=" · %s tide" % ("low" if logbook.tide<=5.0 else "high") if logbook.contract=="brine_packet" else ""
-	return "%s · %.0f m · %s%s" % [d["name"],pointer.length(),"ahead" if absf(angle)<0.24 else "%s %.0f°" % ["right" if angle<0 else "left",absf(rad_to_deg(angle))],tide]
+		"verb":"PICK IT UP" if d["category"]=="hunt" else "SEA JOBS","category":d["category"]}
 
 
 func _sync_job_mark() -> void:
@@ -796,15 +874,15 @@ func _jobs() -> void:
 	if _held(): return
 	if logbook.battle!="" or not logbook.capture.is_empty(): return
 	if logbook.port<0 and job_button.text==str(logbook.data["rites"]["name"]):
-		if not logbook.knot_tide(): logbook.notice("Ease off the sail to knot the tide.")
+		if not logbook.knot_tide(): logbook.notice("You’re going too fast. Let go of the stick and slow down.")
 		_save()
 		return
-	if logbook.port<0 and job_button.text=="BREAK CURSE":
-		if not logbook.cleanse(): logbook.notice("Hold still inside the ring. The Wake Shadow also needs a north-facing bow.")
+	if logbook.port<0 and job_button.text=="BREAK THE CURSE":
+		if not logbook.cleanse(): logbook.notice("Stop inside the ring first."+(" Then point your ship north." if logbook.curse=="wake_shadow" else ""))
 		_save()
 		return
-	if logbook.port<0 and job_button.text=="RECOVER":
-		if not logbook.recover_hunt() and absf(logbook.speed)>1.4: logbook.notice("Let go of the sail and recover when stopped.")
+	if logbook.port<0 and job_button.text=="PICK IT UP":
+		if not logbook.recover_hunt() and absf(logbook.speed)>1.4: logbook.notice("Let go of the stick and stop first.")
 		_save()
 		return
 	_job_list()
@@ -812,21 +890,21 @@ func _jobs() -> void:
 
 func _job_list() -> void:
 	if pause: return
-	var prompt: String="Pick one chart lead. The sea menu gives its bearing; the buoy is visible when you get close."
-	if not logbook.curse.is_empty(): prompt="Active curse: %s. The compass leads to the cure before other jobs." % logbook.data["contracts"][logbook.curse]["name"]
-	var sheet:=_wide("LEADS FROM THE WHARF",prompt)
+	var prompt: String="Pick one. The compass will point to it until it’s done."
+	if not logbook.curse.is_empty(): prompt="You’re cursed: %s. The compass is pointing to the cure. Break it before you take another job." % logbook.data["contracts"][logbook.curse]["name"]
+	var sheet:=_wide("SEA JOBS",prompt)
 	if not logbook.curse.is_empty():
 		sheet.add_child(label(str(logbook.data["contracts"][logbook.curse]["label"]),23))
 		return
 	for id in logbook.data["contracts"]:
 		var d: Dictionary=logbook.data["contracts"][id]
 		var done: bool=logbook.cure_done.has(id) or logbook.contracts_done.has(id)
-		var flag:=str(d["category"]).to_upper()
-		if done: flag="IN THE LOG"
-		elif id==logbook.contract: flag="PLOTTED"
-		elif not logbook.job_open(id): flag="NEEDS WANTED %d" % d["fame"]
-		elif logbook.job_pay(id)>0: flag+=" · PAYS %d MORE" % logbook.job_pay(id)
-		var item:=UI.button("%s · %s" % [d["name"],flag],func():_job_details(id),58)
+		var flag:String={"ship":"Beat a ship","monster":"Fight a sea monster","curse":"Take on a curse, then break it","hunt":"Find treasure"}.get(str(d["category"]),"")
+		if done: flag="Done"
+		elif id==logbook.contract: flag="The compass is on this one"
+		elif not logbook.job_open(id): flag="You need a bounty of %d first" % d["fame"]
+		elif logbook.job_pay(id)>0: flag+="  ·  pays %d extra" % logbook.job_pay(id)
+		var item:=Big.button(str(d["name"]),func():_job_details(id),flag)
 		item.disabled=done or not logbook.job_open(id)
 		sheet.add_child(item)
 
@@ -840,26 +918,26 @@ func _job_details(id: String) -> void:
 		sheet.add_child(sheet_art)
 		sheet.add_child(label(str(d["label"]),20))
 	if d["category"]=="curse":
-		sheet.add_child(label("Accepting brings the curse aboard until you reach its cure.",22,"#edc589"))
-	sheet.add_child(UI.button("CHART THIS LEAD",func():
+		sheet.add_child(label("If you take this, your ship is cursed until you reach the marker. You get 2 silver for breaking it.",22,"#edc589"))
+	sheet.add_child(Big.main(Big.button("TAKE THIS JOB",func():
 		if (id==logbook.contract and d["category"]!="curse") or logbook.accept_contract(id):
 			_close()
 			_save()
-			_update(),62))
-	sheet.add_child(UI.button("BACK TO LEADS",_job_list,55))
+			_update(),"Your compass will point to it")))
+	panel.foot.add_child(Big.button("BACK TO THE LIST",_job_list))
 
 
 func _capture_card() -> void:
 	var vessel: Dictionary=logbook.opponent(logbook.capture)
 	var scene: Dictionary=logbook.data["boarding"]
-	var sheet:=_modal(str(vessel["name"]).to_upper()+" · CRIPPLED",str(scene["prompt"]))
+	var sheet:=_modal(str(vessel["name"]).to_upper()+" CAN’T MOVE",str(scene["prompt"]))
 	for item in scene["choices"]:
 		var id: String=item["id"]
 		var offer:String="ROB · %d SILVER" % (logbook.rob_haul()+logbook.job_pay(logbook.capture)) if id=="rob" else str(item["label"])
-		if id=="board": offer="BOARD · FIGHT FOR %d SILVER" % (4+logbook.job_pay(logbook.capture))
-		if id=="sink" and logbook.job_pay(logbook.capture)>0: offer="SINK · %d SILVER FOR THE JOB" % logbook.job_pay(logbook.capture)
-		sheet.add_child(UI.button(offer,func():
-			if logbook.resolve_capture(id): _save(); _scene(),65))
+		if id=="board": offer="BOARD · %d SILVER" % (4+logbook.job_pay(logbook.capture))
+		if id=="sink" and logbook.job_pay(logbook.capture)>0: offer="SINK · %d SILVER" % logbook.job_pay(logbook.capture)
+		sheet.add_child(Big.button(offer,func():
+			if logbook.resolve_capture(id): _save(); _scene(),str(item["why"])))
 
 
 func _board_intro() -> void:
@@ -916,7 +994,7 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 	if bout!=null: bout.tick(board)
 	marker.visible=board.sword_telegraph()
 	marker.position=board_enemy.position
-	if marker.visible and not warning: get_node("/root/Subs").warn("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
+	if marker.visible and not warning: get_node("/root/Subs").warn("[Quick cut coming: parry it]" if board.answer_due()=="parry" else "[Heavy blow coming: dodge it]")
 	if before!=board.vigour: _save()
 	_board_done()
 
@@ -924,7 +1002,7 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 func _board_parry() -> void:
 	if _held(): return
 	if board.parry():
-		board.exchange="Parry held · wait for contact"
+		board.exchange="Good timing! Hold on…"
 		_save()
 
 
@@ -951,15 +1029,15 @@ func _board_cut() -> void:
 func _board_tricks() -> void:
 	if _held(): return
 	if board.step!="fight": return
-	var sheet:=_wide("DECK TRICKS","Two honest dice and the listed stat. A miss costs a guard point, never your last.")
+	var sheet:=_wide("TRICKS","You can try each one once in this fight. If it fails, you lose 1 health, but never your last.")
 	for i in 4:
 		var facts: Dictionary=board.trick_preview(i)
 		if facts.is_empty(): continue
-		sheet.add_child(UI.button("%s · need %d · +%d %s · %d/36" % [facts["label"],facts["target"],facts["bonus"],board.data["stats"][facts["stat"]],facts["pairs"]],func():
+		sheet.add_child(Big.button(str(facts["label"]),func():
 			board.use_trick(i)
 			_close()
 			_save()
-			_board_done(),57))
+			_board_done(),Big.trick(facts)))
 
 
 func _board_done() -> void:
@@ -975,11 +1053,11 @@ func _pause_help() -> void:
 	if realm==null or stick==null: return
 	if pause: return
 	pause=true
-	var sheet:=_modal("VOYAGE PAUSED","Your exact ship or room position is saved.")
-	sheet.add_child(UI.button("RESUME",func(): pause=false; _close(),61))
-	sheet.add_child(UI.button("SAVE AND TITLE",func():
+	var sheet:=_modal("PAUSED","Your game is saved.")
+	sheet.add_child(Big.main(Big.button("RESUME",func(): pause=false; _close())))
+	sheet.add_child(Big.button("SAVE AND QUIT",func():
 		_save()
-		get_node("/root/Loader").go("res://scenes/title.tscn"),59))
+		get_node("/root/Loader").go("res://scenes/title.tscn"),"Go back to the title screen"))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -1055,7 +1133,7 @@ func _sync_coasts() -> void:
 func _world_chart() -> void:
 	if _held(): return
 	if logbook.battle!="" or logbook.capture!="": return
-	var note:=_wide("THE THREE WATERS","Follow actual harbor lights. Fast travel only from one visited mooring to another.")
+	var note:=_wide("MAP","Tap an island you’ve been to and you’ll go straight there. You have to be in a harbour to do it.")
 	note.add_child(Art.picture("textures","deck_chart_paper",Vector2(805,108)))
 	var shown: int=-1
 	for i in logbook.harbours.size():
@@ -1065,9 +1143,9 @@ func _world_chart() -> void:
 			shown=zone
 			note.add_child(label(str(logbook.data["sectors"][zone]).to_upper(),23,"#edc589"))
 		var visited:bool=logbook.visited.has(i)
-		var status: String="HERE" if logbook.port==i else ("VISITED" if visited else "UNREACHED")
-		var button_at:=UI.button("%s · %s" % [p["name"],status],func():
-			if logbook.travel_to(i): _save(); _scene(),57)
+		var status: String="You’re here" if logbook.port==i else (("Go there now" if logbook.port>=0 else "You’ve been here") if visited else "Not found yet")
+		var button_at:=Big.button(str(p["name"]),func():
+			if logbook.travel_to(i): _save(); _scene(),status)
 		button_at.disabled=logbook.port<0 or logbook.port==i or not visited
 		note.add_child(button_at)
 
@@ -1075,14 +1153,14 @@ func _world_chart() -> void:
 func _crew_book() -> void:
 	if pause: return
 	if logbook.battle!="" or logbook.capture!="": return
-	var sheet:=_wide("WHO'S STILL ABOARD","Pick one mate for a matching check. A mate never fights in your stead.")
-	if logbook.crew.is_empty(): sheet.add_child(label("No one aboard. Meet people ashore.",22))
+	var sheet:=_wide("YOUR CREW","Pick one person to come ashore. They add their skill to your dice rolls.")
+	if logbook.crew.is_empty(): sheet.add_child(label("Nobody yet. Help people on the islands and they’ll join you.",22))
 	for sailor in logbook.crew:
 		var who:=str(sailor)
 		var facts:Dictionary=logbook.mate_profile(who)
 		if facts.is_empty(): continue
-		var title: String="%s · +%d %s%s" % [who,logbook.mate_worth(who),facts["skill"],(" · ACTIVE" if who==logbook.mate else "")+(" · WANTS A WORD" if logbook.quarrels.has(who) else "")]
-		sheet.add_child(UI.button(title,func():_mate_details(who),61))
+		var title: String="+%d to %s%s" % [logbook.mate_worth(who),_skill(facts["skill"]),("  ·  coming ashore" if who==logbook.mate else "")+("  ·  unhappy with you" if logbook.quarrels.has(who) else "")]
+		sheet.add_child(Big.button(who,func():_mate_details(who),title))
 	for sailor in logbook.past_mates:
 		var after:Dictionary=logbook.past_mates[sailor]
 		sheet.add_child(label("%s · %s" % [sailor,after["line"]],20,"#edc589"))
@@ -1093,28 +1171,32 @@ func _mate_details(who:String) -> void:
 	var cross:bool=logbook.quarrels.has(who)
 	var sheet:=_modal(who,str(f["argues"]) if cross else str(f["fate_aboard"]))
 	sheet.add_child(Art.picture("portraits",who,Vector2(80,80)))
-	sheet.add_child(label("Shore check: +%d to %s · values %s" % [logbook.mate_worth(who),f["skill"],"firm control" if int(f["lean"])<0 else "keeping the crew's promises"],21,"#edc589"))
+	sheet.add_child(label("Adds %d to %s. Likes captains who are %s." % [logbook.mate_worth(who),_skill(f["skill"]),"tough" if int(f["lean"])<0 else "kind"],21,"#edc589"))
 	if logbook.can_hear_out(who):
-		sheet.add_child(UI.button("HEAR THEM OUT",func():
+		sheet.add_child(Big.button("TALK IT OUT",func():
 			logbook.support_mate(who,"crew")
 			_save()
-			_mate_details(who),62))
-	sheet.add_child(UI.button("ASK THEM TO COME ASHORE",func():
+			_mate_details(who),"They’ll trust you more and stay longer"))
+	sheet.add_child(Big.button("BRING THEM ASHORE",func():
 		logbook.choose_mate(who)
 		_save()
-		_crew_book(),62))
-	sheet.add_child(UI.button("DISCUSS ENDING THEIR BERTH",func():_mate_release(who),55))
-	sheet.add_child(UI.button("BACK TO THE CREW",_crew_book,55))
+		_crew_book(),"They help with the skill above"))
+	sheet.add_child(Big.button("ASK THEM TO LEAVE",func():_mate_release(who),"They won’t come back"))
+	panel.foot.add_child(Big.button("BACK TO THE CREW",_crew_book))
+
+
+func _skill(kind: Variant) -> String:
+	return {"talk":"talking","climb":"climbing","sneak":"sneaking","fight":"fighting"}.get(str(kind),str(kind))
 
 
 func _mate_release(who:String) -> void:
 	var f:Dictionary=logbook.mate_profile(who)
-	var sheet:=_modal("END THEIR BERTH?","They won't follow you or add a roll bonus afterward.")
+	var sheet:=_modal("ASK THEM TO LEAVE?","You can’t get them back, and you lose their help with dice rolls.")
 	sheet.add_child(label(str(f["fate_ashore"]),20))
-	sheet.add_child(UI.button("LET THEM LEAVE",func():
+	sheet.add_child(Big.button("LET THEM LEAVE",func():
 		if logbook.lose_mate(who,"release"): _save()
-		_crew_book(),62))
-	sheet.add_child(UI.button("KEEP THEIR BERTH",func():_mate_details(who),54))
+		_crew_book(),"You lose their help for good"))
+	sheet.add_child(Big.button("KEEP THEM",func():_mate_details(who),"Nothing changes"))
 
 
 func _captain_stats() -> Array:
@@ -1130,24 +1212,24 @@ func _show_shore_check() -> void:
 	var facts:Dictionary=logbook.shore_facts(captain_sheet)
 	if facts.is_empty(): return
 	var d:Dictionary=logbook.port_data(logbook.port)
-	var sheet:=_modal("%s · PRIVATE PARLEY" % d["name"],"One chance to get three silver off the disputed manifest. A miss costs %d silver. The harbor story is still available." % facts["cost"])
+	var sheet:=_modal("MAKE A DEAL","Try to win 3 silver from the clerk here. You only get one try. %s It won’t affect the story." % Big.miss(facts["cost"],"silver"))
 	var names:Array=Art.catalog()["voyage"]["stats"]
-	var facts_text:="%s · 2d6 + %d %s + %d from your mate ≥ %d · %d / 36" % [str(facts["kind"]).capitalize(),facts["bonus"],names[facts["stat"]],facts["crew"],facts["target"],facts["pairs"]]
-	sheet.add_child(label(facts_text,23,"#edc589"))
-	if int(facts["standing_effect"])!=0: sheet.add_child(label("Your name makes this %s: %s." % ["easier" if int(facts["standing_effect"])<0 else "harder",logbook.standing()],20))
+	sheet.add_child(label(Big.chance(facts),36,"#edc589"))
+	sheet.add_child(label(Big.sums(facts,str(names[facts["stat"]])),21))
+	if int(facts["standing_effect"])!=0: sheet.add_child(label("This is %s because people here %s you." % ["easier" if int(facts["standing_effect"])<0 else "harder","love" if logbook.standing()=="loved" else "fear"],20))
 	if not str(facts["faction"]).is_empty(): sheet.add_child(label(str(facts["faction"]),20))
-	sheet.add_child(UI.button("ROLL BOTH DICE",func():
+	sheet.add_child(Big.main(Big.button("ROLL THE DICE",func():
 		var result:Dictionary=logbook.roll_shore(captain_sheet)
-		if not result.is_empty(): _save(); _shore_result(result),64))
-	sheet.add_child(UI.button("LEAVE IT",_close,54))
+		if not result.is_empty(): _save(); _shore_result(result),Big.chance(facts))))
+	panel.foot.add_child(Big.button("NO THANKS",_close,"You can come back later"))
 
 
 func _shore_result(result:Dictionary) -> void:
 	var dice:Array=result["dice"]
-	var text:="%d and %d · total %d / target %d" % [dice[0],dice[1],result["total"],result["target"]]
-	var panel_at:=_modal("MANIFEST AGREED" if result["passed"] else "MANIFEST REFUSED",text)
-	panel_at.add_child(label("Three silver and a louder bounty." if result["passed"] else "Settlement: %d silver." % result["cost"],21))
-	panel_at.add_child(UI.button("BACK ASHORE",_close,61))
+	var text:="You rolled %d and %d. Your total is %d, and you needed %d." % [dice[0],dice[1],result["total"],result["target"]]
+	var panel_at:=_modal("IT WORKED!" if result["passed"] else "IT DIDN’T WORK",text)
+	panel_at.add_child(label("You get 3 silver, and your bounty goes up by 10." if result["passed"] else "You pay %d silver." % result["cost"],21))
+	panel.foot.add_child(Big.button("CARRY ON",_close))
 
 
 func _shore_detail() -> void:
@@ -1155,25 +1237,23 @@ func _shore_detail() -> void:
 	var p:Dictionary=logbook.port_data(logbook.port)
 	var next:int=int(logbook.island_steps.get(str(logbook.port),0))
 	var step_id:String=p["sequence"][next]
-	var clue: String="At the shore mark: %s." % str(p["steps"][next]).to_lower()
-	var card:=_modal(str(p["labels"][1]).to_upper(),clue)
-	card.add_child(label(str(p["lines"][1]),23,"#edc589"))
-	card.add_child(UI.button(str(p["steps"][next]).to_upper(),func():
+	var card:=_modal(str(p["labels"][1]).to_upper(),"Step %d of %d" % [next+1,p["steps"].size()])
+	card.add_child(Big.main(Big.button(str(p["steps"][next]).to_upper(),func():
 		logbook.story(1,step_id)
 		_close()
 		_save()
-		_update(),65))
-	card.add_child(UI.button("WAIT HERE",_close,54))
+		_update(),str(p["step_whys"][next]))))
+	panel.foot.add_child(Big.button("NOT YET",_close))
 
 
 func _last_watch_note() -> void:
 	var plot:Dictionary=Art.catalog()["voyage"]["finale"]
 	var card:=_modal(str(plot["place"]).to_upper(),str(plot["opening"]))
-	card.add_child(UI.button("SAIL OUT TO THE LAST WATCH",func():
+	card.add_child(Big.main(Big.button("SAIL TO THE LAST WATCH",func():
 		_save()
 		if Finale.enter_from(logbook):
-			get_node("/root/Loader").go("res://scenes/pirate/finale.tscn"),64))
-	card.add_child(UI.button("BACK TO THE SHORE",_close,61))
+			get_node("/root/Loader").go("res://scenes/pirate/finale.tscn"),"The end of the story starts here")))
+	panel.foot.add_child(Big.button("NOT YET",_close,"Finish what you’re doing first"))
 
 
 
@@ -1181,17 +1261,17 @@ func _show_signature() -> void:
 	if _held(): return
 	var shown:Dictionary=logbook.signature_facts(captain_sheet)
 	if shown.is_empty(): return
-	var readout:="%d / 36 · 2d6 + %d stat + %d mate, target %d. A miss costs %d silver and the chance." % [shown["pairs"],shown["bonus"],shown["crew"],shown["target"],shown["cost"]]
 	var card:=_modal(str(shown["name"]),str(shown["line"]))
-	card.add_child(label(readout,22,"#dfad71"))
-	card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]),21))
-	card.add_child(UI.button("TAKE THE CHANCE",func():
+	card.add_child(label(Big.chance(shown),36,"#dfad71"))
+	card.add_child(label(Big.sums(shown,str(Art.catalog()["voyage"]["stats"][shown["stat"]])),21))
+	card.add_child(label("If it works: %s %s You only get one try." % [logbook.data["signature_effects"][shown["effect"]],Big.miss(shown["cost"],"silver")],21))
+	card.add_child(Big.main(Big.button("ROLL THE DICE",func():
 		var result:Dictionary=logbook.roll_signature(captain_sheet)
 		if not result.is_empty():
 			_save()
-			var title:="CLASS MOMENT HELD" if result["passed"] else "CLASS MOMENT LOST"
+			var title:="IT WORKED!" if result["passed"] else "IT DIDN’T WORK"
 			var faces:Array=result["dice"]
-			var print_card:=_modal(title,"%d + %d · total %d / %d" % [faces[0],faces[1],result["total"],result["target"]])
-			print_card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]) if result["passed"] else "Paid %d silver. The opportunity is recorded." % result["cost"],22))
-			print_card.add_child(UI.button("BACK ASHORE",func():_close(); _scene(),60)),64))
-	card.add_child(UI.button("NOT YET",_close,55))
+			var print_card:=_modal(title,"You rolled %d and %d. Your total is %d, and you needed %d." % [faces[0],faces[1],result["total"],result["target"]])
+			print_card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]) if result["passed"] else "You pay %d silver." % result["cost"],22))
+			print_card.add_child(Big.button("CARRY ON",func():_close(); _scene())),Big.chance(shown))))
+	panel.foot.add_child(Big.button("NOT YET",_close,"You can come back later"))

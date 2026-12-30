@@ -18,7 +18,7 @@ func text_has(part: String) -> bool:
 
 
 func press_axis(value: Vector2, ticks: int) -> void:
-	var start: Vector2 = root.get_final_transform() * Vector2(112.5,597.5)
+	var start := stick_at()
 	var touch := InputEventScreenTouch.new()
 	touch.index=6
 	touch.position=start
@@ -43,17 +43,14 @@ func press_axis(value: Vector2, ticks: int) -> void:
 func read_news() -> void:
 	await tick(6)
 	for card in 6:
-		if buttons("CARRY ON").is_empty() and buttons("HEAR THEM OUT").is_empty(): return
+		if buttons("CARRY ON").is_empty() and buttons("TALK IT OUT").is_empty(): return
 		await shot("news_card")
-		await click("CARRY ON" if not buttons("CARRY ON").is_empty() else "HEAR THEM OUT")
+		await click("CARRY ON" if not buttons("CARRY ON").is_empty() else "TALK IT OUT")
 		await tick(6)
 
 
+## Steered by the compass alone, the way a player who reads nothing else would.
 func sail_for(land: String) -> bool:
-	var approach:=RegEx.new()
-	approach.compile("^Bow toward (.+)  ·  ([0-9]+) m  ·  (ahead|right|left)(?: ([0-9]+)°)?")
-	var target:=RegEx.new()
-	target.compile("^Target (right|left) ([0-9]+)° · ([0-9]+) m")
 	var battle_shot := false
 	for i in 250:
 		var on_land := "LAND " + land.to_upper().split(" ")[0]
@@ -62,60 +59,55 @@ func sail_for(land: String) -> bool:
 		if not buttons("ROB · 2 SILVER").is_empty():
 			if not await click("ROB · 2 SILVER"): return false
 			continue
-		var fight:=target.search(text_start("Target "))
-		if fight!=null:
+		var dial := compass()
+		if dial == null:
+			await frames(3)
+			continue
+		var off := rad_to_deg(dial.heading)      # clockwise, so to the right is positive
+		if shows("FIRE LEFT"):
 			if not battle_shot:
 				await shot("m3_"+land.to_snake_case()+"_encounter")
 				battle_shot=true
-			# Bow bearing exposed by the ship HUD. Fire only after the button lights up.
 			if text_has("TURN OR BRAKE"):
 				await press_axis(Vector2(0.0,-1.0),16)
 				continue
-			var delta := float(fight.get_string(2)) * (-1.0 if fight.get_string(1)=="right" else 1.0)
-			if not buttons("PORT GUNS").is_empty():
-				if not await click("PORT GUNS"): return false
+			if not buttons("FIRE LEFT").is_empty():
+				if not await click("FIRE LEFT"): return false
 				await tick(15)
-			elif not buttons("STARBOARD").is_empty():
-				if not await click("STARBOARD"): return false
+			elif not buttons("FIRE RIGHT").is_empty():
+				if not await click("FIRE RIGHT"): return false
 				await tick(15)
 			else:
-				var goal := 90.0 if delta>=0 else -90.0
-				var axis := clampf((goal-delta)/31.0,-1.0,1.0)
+				# Turn until the needle lies straight out to one side.
+				var axis := clampf((off-(90.0 if off>0 else -90.0))/31.0,-1.0,1.0)
 				if absf(axis)<0.1:
 					await tick(17)
 				else:
 					await press_axis(Vector2(axis,0),14)
 		else:
-			var sail:=approach.search(text_start("Bow toward "))
-			if sail==null:
-				await frames(3)
-				continue
-			var name:=sail.get_string(1)
-			if name!=land:
-				bad("visible next island %s should be %s" % [name,land]); return false
-			var degree:=float(sail.get_string(4))
-			var yaw_error:=degree*(1.0 if sail.get_string(3)=="right" else -1.0)
-			if absf(yaw_error)>21.0:
-				await press_axis(Vector2(clampf(yaw_error/45.0,-0.85,0.85),-0.28),17)
+			var bar: Dictionary = current_scene._in_the_way(current_scene._next_port())
+			if dial.goal!=(land if bar.is_empty() else str(bar["name"])):
+				bad("the compass says %s and should say %s" % [dial.goal,land]); return false
+			if absf(off)>21.0:
+				await press_axis(Vector2(clampf(off/45.0,-0.85,0.85),-0.28),17)
 			else:
-				await press_axis(Vector2(clampf(yaw_error/50.0,-0.32,0.32),-1.0 if float(sail.get_string(2))>8 else -0.4),18)
+				await press_axis(Vector2(clampf(off/50.0,-0.32,0.32),-1.0 if dial.metres>8 else -0.4),18)
 	bad("could not bring ship into "+land)
 	return false
 
 
+## Walk where the needle points until the button for it lights up.
 func find_mark(control:String) -> bool:
-	var hint:=RegEx.new()
-	hint.compile("^Ring · (right|left) ([0-9.]+) m · (up|down) ([0-9.]+) m")
 	for i in 75:
 		if not buttons(control).is_empty():
 			return true
-		var bearing:=hint.search(text_start("Ring · "))
-		if bearing==null:
+		var dial := compass()
+		if dial==null:
 			await frames(3)
 			continue
-		var x:=float(bearing.get_string(2))*(1.0 if bearing.get_string(1)=="right" else -1.0)
-		var y:=float(bearing.get_string(4))*(-1.0 if bearing.get_string(3)=="up" else 1.0)
-		await press_axis(Vector2(x,y).normalized(),17)
+		if not control.begins_with(dial.goal.to_upper()):
+			bad("the compass says %s and should say %s" % [dial.goal,control]); return false
+		await press_axis(Vector2.from_angle(dial.heading-PI*0.5),17)
 	bad("did not reach shore action "+control)
 	return false
 
@@ -127,15 +119,15 @@ func run() -> void:
 		change_scene_to_file("res://scenes/title.tscn")
 		await frames(14)
 		if not await click("CONTINUE"): quit(1); return
-		if not await click("COMPLETE THE FIRST REGION"): quit(1); return
-		if not await click("BACK TO THE OAR TAX"): quit(1); return
+		if not await click("FINISH THIS AREA"): quit(1); return
+		if not await click("GO TO THE MAIN DECK"): quit(1); return
 		await frames(4)
-		if not buttons("TAKE IT ASHORE").is_empty() and not await click("TAKE IT ASHORE"): quit(1); return
-		if not await click("SAIL NEARWATER"): quit(1); return
-		if not await click("COMPLETE THE FIRST REGION"): quit(1); return
-		if not await click("BACK TO THE OAR TAX"): quit(1); return
+		if not buttons("TURN IT INTO COIN").is_empty() and not await click("TURN IT INTO COIN"): quit(1); return
+		if not await click("SET SAIL"): quit(1); return
+		if not await click("FINISH THIS AREA"): quit(1); return
+		if not await click("GO TO THE MAIN DECK"): quit(1); return
 		await frames(4)
-		if not buttons("TAKE IT ASHORE").is_empty() and not await click("TAKE IT ASHORE"): quit(1); return
+		if not buttons("TURN IT INTO COIN").is_empty() and not await click("TURN IT INTO COIN"): quit(1); return
 		await frames(10)
 		print("PIRATE NEARWATER COLD PASS: reopened finished region, twice transferred no duplicate silver")
 		var saved:=StateFile.new()
@@ -157,16 +149,16 @@ func run() -> void:
 	store.free()
 	change_scene_to_file("res://scenes/pirate/spine.tscn")
 	await frames(12)
-	if not await click("SAIL NEARWATER"): quit(1); return
+	if not await click("SET SAIL"): quit(1); return
 	await frames(12)
-	if buttons("CAST OFF").is_empty():
+	if buttons("LEAVE PORT").is_empty():
 		await press_axis(Vector2(0,1),20)
-	if not await click("CAST OFF"): quit(1); return
+	if not await click("LEAVE PORT"): quit(1); return
 	await shot("m3_sailing")
 	for path in [
-		["Knucklemere","ASK AT THE MILL","READ THE TALLY BEAM","RETURN THE TALLY","Hang the true names"],
-		["Caulk Key","MEET THE SHIPWRIGHT","PICK UP THE HULL BRACE","SETTLE THE BERTH FEE","Pay the berth crew"],
-		["Three Pennies","TALK AT THE STONE STEPS","READ THE LONE PENNY","BRING IVEN","Split the purse"]]:
+		["Knucklemere","ASK AT THE MILL","READ THE WOODEN TALLY","GIVE TERN THE TALLY","Hang the names"],
+		["Caulk Key","MEET SADA AT THE SHIPYARD","PICK UP THE HULL BRACE","PAY FOR YOUR DOCK SPACE","Pay the dock crew"],
+		["Three Pennies","TALK TO IVEN AT THE STEPS","LOOK AT THE LONE STONE","SHOW IVEN WHAT YOU FOUND","Split the money"]]:
 		if not await sail_for(path[0]): quit(1); return
 		await shot("m3_"+str(path[0]).to_snake_case())
 		for i in range(1,4):
@@ -175,19 +167,23 @@ func run() -> void:
 		if not await click(path[4]): quit(1); return
 		await read_news()
 		if path[0] == "Three Pennies":
-			# The revealed clue names the eastern marker, then two steps waterward.
-			await press_axis(Vector2(1,-0.84).normalized(),51)
-			if buttons("DIG FOR THE CACHE").is_empty():
-				await press_axis(Vector2(0,-1),14)
-			if not await click("DIG FOR THE CACHE"): quit(1); return
-			if not await click("COMPLETE THE FIRST REGION"): quit(1); return
+			# The story needs this one, so the compass leads to it.
+			for step in 40:
+				if not buttons("DIG FOR TREASURE").is_empty() or compass()==null: break
+				await press_axis(Vector2.from_angle(compass().heading-PI*0.5),12)
+			await shot("m3_compass_dig")
+			if not await click("DIG FOR TREASURE"): quit(1); return
+			if not await click("FINISH THIS AREA"): quit(1); return
 			await shot("m3_nearwater_clear")
-			if not await click("STAY ASHORE"): quit(1); return
+			if not await click("STAY HERE"): quit(1); return
 			break
-		# Boarding ring sits at the southern edge of the playable shore.
-		await press_axis(Vector2(0.0 if path[0]=="Knucklemere" else -0.2,1).normalized(),128)
 		if path[0] == "Caulk Key":
-			if not await click("FIT THE HULL BRACE"): quit(1); return
-		if not await click("CAST OFF"): quit(1); return
+			if not await find_mark("FIT THE HULL BRACE") or not await click("FIT THE HULL BRACE"): quit(1); return
+		# Then the needle swings round to the ring where the ship is.
+		for step in 40:
+			if not buttons("LEAVE PORT").is_empty() or compass()==null: break
+			await press_axis(Vector2.from_angle(compass().heading-PI*0.5),17)
+		if not await click("LEAVE PORT"): quit(1); return
+	print("PIRATE COMPASS PASS: the needle alone led to every quest mark, harbour, foe, ship and the treasure")
 	print("PIRATE NEARWATER DRAWN PASS: real rudder, guns, all landings, three crew, hold, cache")
 	quit(1 if failed else 0)

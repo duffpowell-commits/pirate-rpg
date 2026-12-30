@@ -61,6 +61,8 @@ for voyage_arg in --region-new --region-resume; do
 		cat "$LOG"; rm -f "$LOG"; exit 1
 	fi
 	grep -E '^PIRATE NEARWATER (DRAWN|COLD)' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }
+	# The new voyage also has to be steered and walked by the compass alone.
+	if [ "$voyage_arg" = --region-new ]; then grep -E '^PIRATE COMPASS PASS' "$LOG" || { cat "$LOG"; rm -f "$LOG"; exit 1; }; fi
 	rm -f "$LOG"
 done
 # Boarding and physical room upgrades, followed by a cold process resume.

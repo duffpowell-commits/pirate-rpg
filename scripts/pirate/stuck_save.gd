@@ -5,6 +5,7 @@ extends Control
 const UI = preload("res://scripts/ui.gd")
 const SaveFile = preload("res://scripts/save_game.gd")
 const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
+const Big = preload("res://scripts/pirate/big.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const SCENE := "res://scenes/pirate/stuck_save.tscn"
 const WHOLE := ["user://pirate_voyage_v1.json", "user://pirate_nearwater_v1.json", "user://pirate_finale_v1.json"]
@@ -60,8 +61,8 @@ func _ready() -> void:
 		var words := UI.label(line[0], line[1])
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.column.add_child(words)
-	card.foot.add_child(UI.button("BACK TO TITLE", _title, 62))
-	card.foot.add_child(UI.button("START THIS PART AGAIN", _again, 62))
+	card.foot.add_child(Big.button("BACK TO TITLE", _title, "Nothing changes"))
+	card.foot.add_child(Big.button("START THIS PART AGAIN", _again, "The old file is kept"))
 
 
 func _title() -> void:

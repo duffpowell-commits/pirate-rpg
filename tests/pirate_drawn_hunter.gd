@@ -45,7 +45,7 @@ func run() -> void:
 	await frames(12)
 	if not await click("CONTINUE"): quit(1); return
 	await frames(9)
-	if not await click("CAST OFF"): quit(1); return
+	if not await click("LEAVE PORT"): quit(1); return
 	if not await meet("Skelffin"): quit(1); return
 	var plates := int(current_scene.logbook.battle_hp)
 	await shot("m5_crown_ledger")
@@ -62,7 +62,7 @@ func run() -> void:
 	var guard := int(current_scene.board.rival_vigour)
 	await shot("m5_bounty_captain")
 	await press_axis(Vector2(0,-1),26)
-	await fight_by_cue("CUT",func(): return not current_scene.logbook.boarding)
+	await fight_by_cue("ATTACK",func(): return not current_scene.logbook.boarding)
 	await read_news()
 	if not current_scene.logbook.contracts_done.has("ledger_hunter"): bad("the boarding fight has to settle the hunter"); quit(1); return
 	if not await sail_for("Skelffin"): quit(1); return
@@ -81,7 +81,7 @@ func run() -> void:
 			await shot("m5_skelffin_choice")
 			if not await click(d["share"]): quit(1); return
 	await read_news()
-	if buttons("READ THE LAST WATCH").is_empty(): bad("Skelffin settled opens the last watch")
+	if buttons("FACE THE NAVY").is_empty(): bad("Skelffin settled opens the last watch")
 	await shot("m5_skelffin_settled")
 	print("PIRATE HUNTER DRAWN PASS · price %d · The Crown Ledger, %d plates, %d tow%s · bounty captain, %d guard · Skelffin, Soss and the way to the last watch" % [price,plates,tows,"" if tows == 1 else "s",guard])
 	quit(1 if failed else 0)
@@ -95,36 +95,37 @@ func shot(name: String) -> void:
 	RenderingServer.render_loop_enabled = false
 
 
-## Sail toward the harbour until the ship that bars it turns up.
+## Follow the needle until the ship that bars the harbour turns up. It has to name her, not the harbour.
 func meet(land: String) -> bool:
-	var approach := RegEx.create_from_string("^Bow toward (.+)  ·  ([0-9]+) m  ·  (ahead|right|left)(?: ([0-9]+)°)?")
+	var bar := str(current_scene.logbook.data["watch"]["ledger_hunter"]["name"])
 	for i in 120:
-		if not text_start("Target ").is_empty(): return true
-		var sail := approach.search(text_start("Bow toward "))
-		if sail == null: await frames(3); continue
-		var off := float(sail.get_string(4))*(1.0 if sail.get_string(3) == "right" else -1.0)
+		if shows("FIRE LEFT"): return true
+		var dial := compass()
+		if dial == null: await frames(3); continue
+		if dial.goal != bar: bad("the compass says %s and should say %s" % [dial.goal,bar]); return false
+		var off := rad_to_deg(dial.heading)      # to the right is positive
 		await press_axis(Vector2(clampf(off/45.0,-0.85,0.85),-0.28 if absf(off) > 21.0 else -1.0),14)
 	bad("nothing barred the crossing to " + land)
 	return false
 
 
-## True once she is crippled, false if you were towed home. It does what the words on the screen say:
+## True once she is crippled, false if you were towed home. It does what the screen says:
 ## close in, but not under 8 m, show her a side, and turn or brake when a volley is coming.
 ## The thumb stays down the whole time, as a player's does. Lifting it between looks drops the sails.
 func sea_fight() -> bool:
-	var target := RegEx.create_from_string("^Target (right|left) ([0-9]+)° · ([0-9]+) m")
 	var done := false
 	var settled := false
 	for turn in 2400:
 		if not buttons("BOARD ·").is_empty(): done = true; settled = true; break
-		var aim := target.search(text_start("Target "))
-		if aim == null:
-			if not text_start("Bow toward ").is_empty(): settled = true; break
+		var dial := compass()
+		if not shows("FIRE LEFT"):
+			if dial != null: settled = true; break
 			await tick(3); continue
-		var bearing := float(aim.get_string(2))*(-1.0 if aim.get_string(1) == "right" else 1.0)   # + is to the left
-		var gap := float(aim.get_string(3))
-		if not buttons("PORT GUNS").is_empty() and gap <= 20.0 and gap >= 8.0: await click("PORT GUNS")
-		elif not buttons("STARBOARD").is_empty() and gap <= 20.0 and gap >= 8.0: await click("STARBOARD")
+		if dial == null: await tick(3); continue
+		var bearing := -rad_to_deg(dial.heading)   # + is to the left
+		var gap: float = dial.metres
+		if not buttons("FIRE LEFT").is_empty() and gap <= 20.0 and gap >= 8.0: await click("FIRE LEFT")
+		elif not buttons("FIRE RIGHT").is_empty() and gap <= 20.0 and gap >= 8.0: await click("FIRE RIGHT")
 		if text_has("TURN OR BRAKE"): await hold_axis(Vector2(1.0,-1.0))
 		elif gap > 17.0: await hold_axis(Vector2(clampf(-bearing/45.0,-1.0,1.0),-1.0))
 		else: await hold_axis(Vector2(clampf(((90.0 if bearing >= 0 else -90.0)-bearing)/31.0,-1.0,1.0),-1.0 if gap < 10.0 else -0.6))
@@ -138,7 +139,7 @@ var held_at := Vector2.INF
 
 
 func hold_axis(value: Vector2) -> void:
-	var start: Vector2 = root.get_final_transform() * Vector2(112.5,597.5)
+	var start := stick_at()
 	if held_at == Vector2.INF:
 		var touch := InputEventScreenTouch.new()
 		touch.index = 6
