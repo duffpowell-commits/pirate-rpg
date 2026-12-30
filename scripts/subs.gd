@@ -11,6 +11,7 @@ var _queue: Array[String] = []
 var _label: Label
 var _bg: PanelContainer
 var _left := 0.0
+var _owed := 0.0                       # time left on a sound that a warning cut into
 var hush := false                      # a card is up: sounds in [brackets] wait behind it, so they never cover its buttons
 
 
@@ -61,6 +62,7 @@ func tell(line: String) -> void:
 func clear() -> void:
 	_queue.clear()
 	_left = 0.0
+	_owed = 0.0
 	hush = false
 	_bg.visible = false
 	_bg.offset_left = 0
@@ -80,15 +82,33 @@ func showing() -> String:
 
 
 func _process(dt: float) -> void:
-	if _left > 0.0:
+	var held := hush and _left > 0.0 and _is_sound(_label.text)
+	if _left > 0.0 and not held:
 		_left -= dt
 		if _left <= 0.0:
 			_bg.visible = false
-	if _left <= 0.0 and _queue.size() > 0:
-		var line: String = _queue.pop_front()
-		_label.text = line
-		_label.add_theme_font_size_override("font_size", UI.font_size(22))
-		_label.add_theme_color_override("font_color", UI.ink())
-		_bg.visible = true
-		_left = 1.2 + 0.3 * line.split(" ").size()
-	if _left > 0.0: _bg.visible = not (hush and _label.text.begins_with("["))
+	# Behind a card the sounds keep their place and the time they had left. What a player has to know goes first.
+	var next := 0
+	while hush and next < _queue.size() and _is_sound(_queue[next]): next += 1
+	if next < _queue.size() and (_left <= 0.0 or held):
+		var line: String = _queue.pop_at(next)
+		if held:
+			_queue.push_front(_label.text)
+			_owed = _left
+		_show(line)
+	if _left > 0.0: _bg.visible = not (hush and _is_sound(_label.text))
+
+
+func _is_sound(line: String) -> bool:
+	return line.begins_with("[")
+
+
+func _show(line: String) -> void:
+	_label.text = line
+	_label.add_theme_font_size_override("font_size", UI.font_size(22))
+	_label.add_theme_color_override("font_color", UI.ink())
+	_bg.visible = true
+	_left = 1.2 + 0.3 * line.split(" ").size()
+	if _owed > 0.0 and _is_sound(line):
+		_left = _owed
+		_owed = 0.0

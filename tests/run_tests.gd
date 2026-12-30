@@ -1916,7 +1916,8 @@ func test_salt_back_and_focus_pause_the_first_duel() -> void:
 	keep(VOYAGE_SAVE, {})
 
 
-## Duff, Dec 29: the buttons were too close together. Every pair on every sheet has bare board between them.
+## Duff, Dec 29: the buttons were too close together. On the play screens every pair keeps 30 units
+## (test_salt_controls_reach_the_edges_of_a_wide_phone). On a card, where rows are full width, it is at least 20.
 func test_salt_buttons_on_cards_have_room() -> void:
 	var settings: Node = root.get_node("Settings")
 	var sea := Waters.new()
@@ -1928,7 +1929,7 @@ func test_salt_buttons_on_cards_have_room() -> void:
 	asking.create(0, 0, [1, 1, 1, 0, 0, 0], 12)
 	asking.act("brief")
 	var looked := 0
-	for size in [1, settings.TEXT_NAMES.size() - 1]:
+	for size in settings.TEXT_NAMES.size():
 		settings.values["text_size"] = size
 		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
 			for view in [["nearwater", "_jobs"], ["nearwater", "_shipyard"], ["nearwater", "_crew_book"], ["nearwater", "_world_chart"], ["nearwater", "_pause_help"],
@@ -1944,12 +1945,15 @@ func test_salt_buttons_on_cards_have_room() -> void:
 				check(buttons.size() > 0, "%s %s has buttons" % view)
 				for i in buttons.size():
 					for j in range(i + 1, buttons.size()):
-						# Those on the same scroll, or both under it. One scrolled out of sight can't be pressed.
-						if in_scroll(buttons[i]) != in_scroll(buttons[j]): continue
-						check(not buttons[i].get_global_rect().grow(19.0).intersects(buttons[j].get_global_rect()), "a thumb can hit %s and %s at once: %s %s, %s text, %s" % [buttons[i].text, buttons[j].text, view[0], view[1], settings.TEXT_NAMES[size], canvas])
+						# On the same scroll they keep their distance wherever it is. Across its edge, only what shows can be pressed.
+						var together := in_scroll(buttons[i]) == in_scroll(buttons[j])
+						var one: Rect2 = buttons[i].get_global_rect() if together else in_reach(buttons[i])
+						var two: Rect2 = buttons[j].get_global_rect() if together else in_reach(buttons[j])
+						if not one.has_area() or not two.has_area(): continue
+						check(not one.grow(19.0).intersects(two), "a thumb can hit %s and %s at once: %s %s, %s text, %s" % [buttons[i].text, buttons[j].text, view[0], view[1], settings.TEXT_NAMES[size], canvas])
 				looked += 1
 				await strike(set_up[0])
-	check(looked == 40, "every sheet was measured: %d" % looked)
+	check(looked == 80, "every sheet was measured: %d" % looked)
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
@@ -1970,27 +1974,53 @@ func test_salt_title_sheets_fit_the_screen() -> void:
 	settings.values["text_size"] = settings.DEFAULTS["text_size"]
 
 
-## A sound caption waits behind an open card instead of lying across its buttons. A warning still shows.
+## A sound caption waits behind an open card and still gets its time afterwards. A warning goes straight up.
 func test_salt_captions_wait_behind_a_card() -> void:
 	var sea := Waters.new()
 	sea.open(0)
 	keep(SEA_SAVE, sea.snapshot())
 	var subs: Node = root.get_node("Subs")
 	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1280, 720))
+	subs.set_process(false)            # the test drives its clock
 	subs.clear()
 	subs.cue("[Broadside]")
-	for i in 3: await process_frame
+	subs._process(0.0)
 	check(subs.showing() == "[Broadside]", "the sound is written out at sea")
+	subs._process(0.5)
+	var had: float = subs._left
 	play._log()
 	for i in 3: await process_frame
-	check(subs.showing() == "", "and waits while a card is up")
-	subs.clear()
+	check(subs.hush, "the frame says a card is up")
+	subs.cue("[A bell]")
+	for i in 40: subs._process(0.25)   # ten seconds, far longer than either caption lasts
+	check(subs.showing() == "", "sounds wait while a card is up")
 	subs.tell("That didn't save.")
+	subs._process(0.0)
+	check(subs.showing() == "That didn't save.", "what you have to know goes ahead of the waiting sounds")
+	for i in 40: subs._process(0.25)
+	check(subs.showing() == "", "and leaves when its time is up")
+	play._close()
 	for i in 3: await process_frame
-	check(subs.showing() == "That didn't save.", "what you have to know still shows")
+	check(not subs.hush, "the card is gone")
+	subs._process(0.0)
+	check(subs.showing() == "[Broadside]" and is_equal_approx(subs._left, had), "the first sound is back with the time it had left: %.2f of %.2f" % [subs._left, had])
+	subs._process(had - 0.01)
+	check(subs.showing() == "[Broadside]", "for all of that time")
+	subs._process(0.02)
+	check(subs.showing() == "[A bell]", "then the one that came while the card was open")
 	subs.clear()
+	subs.set_process(true)
 	await leave_window(play)
 	keep(SEA_SAVE, {})
+
+
+func in_reach(button: Control) -> Rect2:
+	var box := button.get_global_rect()
+	var over := in_scroll(button)
+	while over != null:
+		box = box.intersection((over as Control).get_global_rect())
+		over = in_scroll(over.get_parent())
+	return box
 
 
 func in_scroll(node: Node) -> Node:

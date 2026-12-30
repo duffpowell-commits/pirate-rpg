@@ -58,7 +58,10 @@ them: every class carries its carved one, and these only stand in if a class los
 - `scripts/salt/board.gd` draws every panel and button from the pictures in `assets/salt/ui`, painted by
   `tools/salt/boards.py`. High contrast swaps them for plain black and white. The sea chart paints a low island where the
   game writes each name, so run it again if `islands` in `assets/pirate.json` moves.
-- Buttons stay `SafeFrame.APART` from each other (Duff, Dec 29, 2026: they were too close together), at every text size.
+- The charts have no drawn outlines, borders or grid: land, compass and hem are raised pieces, and light gives them their edges
+  (`docs/renders/locked-look/charts_phone_high_low.jpg`).
+- Buttons on the play screens stay `SafeFrame.APART` (30 units) from each other, and rows on a card at least 20 (Duff, Dec 29, 2026:
+  they were too close together), at every text size.
   `test_salt_controls_reach_the_edges_of_a_wide_phone` and `test_salt_buttons_on_cards_have_room` measure it.
 - `class_gear` in `assets/pirate.json` says what each class puts on and which of the captain's pieces it leaves off.
 
