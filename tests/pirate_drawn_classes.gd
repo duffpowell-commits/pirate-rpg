@@ -22,7 +22,7 @@ func run() -> void:
 		save.free()
 		change_scene_to_file("res://scenes/pirate/spine.tscn")
 		await frames(10)
-		if not await click("Accept the quay duel"): quit(1); return
+		if not await click("START THE DUEL"): quit(1); return
 		var style := "Berrit Rook" if role%2==0 else "Pell Stave"
 		if not await click(style): quit(1); return
 		await tick(25)
@@ -33,10 +33,10 @@ func run() -> void:
 		await shot("m2_class%d_drawn_fight" % role)
 		# A loss sends you back to the terms, not to a game over. Slow test machines may need that.
 		for bout in 3:
-			await fight_by_cue("SWING",func(): return shows("Claim the charter") or shows("Accept the quay duel"))
-			if shows("Claim the charter"): break
-			if not await click("Accept the quay duel") or not await click(style): quit(1); return
-		if not shows("Claim the charter"):
+			await fight_by_cue("ATTACK",func(): return shows("TAKE THE SEAL") or shows("START THE DUEL"))
+			if shows("TAKE THE SEAL"): break
+			if not await click("START THE DUEL") or not await click(style): quit(1); return
+		if not shows("TAKE THE SEAL"):
 			bad("class %d did not win rendered duel" % role); quit(1); return
 		print("PIRATE CLASS DRAWN PASS %s versus %s" % [game.data["classes"][role],style])
 	print("PIRATE SEVEN CLASSES DRAWN PASS")

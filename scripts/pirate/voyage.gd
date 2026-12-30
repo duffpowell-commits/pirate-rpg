@@ -198,7 +198,7 @@ func rival_open() -> bool:
 
 ## The one thing worth doing right now, for every duel screen.
 func cue() -> String:
-	if rival_open(): return "OPEN · CUT NOW"
+	if rival_open(): return "OPEN · ATTACK NOW"
 	if sword_telegraph(): return "%s NOW" % answer_due().to_upper()
 	return ""
 
@@ -217,7 +217,7 @@ func parry() -> bool:
 	if step != "fight" or parry_wait > 0 or not sword_telegraph():
 		return false
 	if answer_due() != "parry":
-		exchange = "Too heavy to parry · dodge it"
+		exchange = "Too heavy to parry. Dodge it!"
 		return false
 	guard_up = float(rival_profile()["telegraph"]) + 0.08
 	parry_wait = 0.72
@@ -265,15 +265,15 @@ func _blow_lands(in_reach: bool) -> void:
 	if in_reach and (braced > 0 or (guard_up > 0 and wanted == "parry")):
 		_open_rival(float(rival_profile()["opening"]))
 		riposte = true
-		exchange = "Parried · they're open, cut twice"
+		exchange = "Parried! Their guard is broken. Attack twice."
 	elif slipped and wanted == "dodge":
 		_open_rival(float(rival_profile()["opening"]))
 		riposte = true
-		exchange = "They overreached · cut twice"
+		exchange = "They missed and their guard is broken. Attack twice."
 	elif slipped:
-		exchange = "Missed you · their guard is still up"
+		exchange = "They missed you, but their guard is still up."
 	else:
-		exchange = "Hit · lost 1 guard"
+		exchange = "You got hit. You lose 1 health."
 		vigour = maxi(0,vigour-1)
 		if vigour == 0:
 			step = "challenge"
@@ -296,7 +296,7 @@ func swing(distance: float) -> bool:
 	swing_wait = float(profile["cooldown"])
 	if distance < float(profile["reach"]):
 		if not rival_open():
-			exchange = "Blocked · " + str(rival_profile().get("teach","their guard is set"))
+			exchange = "Blocked. First, %s." % str(rival_profile().get("teach","break their guard"))
 			return false
 		var damage := int(profile["damage"]) + (1 if riposte else 0)
 		riposte = false
@@ -304,9 +304,9 @@ func swing(distance: float) -> bool:
 		if cuts_left == 0:
 			stagger = minf(stagger,float(data["duel"]["reset"]))
 		_hurt_rival(damage)
-		exchange = "Cut · %d guard taken" % damage
+		exchange = "Good hit! They lose %d health." % damage
 		return true
-	exchange = "Cut fell short"
+	exchange = "Too far away. Step closer."
 	return false
 
 
@@ -347,7 +347,7 @@ func use_trick(index: int) -> Dictionary:
 		var cost := mini(maxi(0,vigour-1),int(details["cost"]))
 		vigour -= cost
 		result["cost"] = cost
-	exchange = "%d + %d + %d bonus = %d vs %d · %s" % [result["dice"][0],result["dice"][1],int(details["bonus"])+int(details["crew"]),result["total"],result["target"],"trick worked" if result["passed"] else "lost %d guard" % result["cost"]]
+	exchange = "You rolled %d and %d, plus %d. That makes %d and you needed %d. %s" % [result["dice"][0],result["dice"][1],int(details["bonus"])+int(details["crew"]),result["total"],result["target"],"It worked!" if result["passed"] else "It failed, and you lose %d health." % result["cost"]]
 	return result
 
 

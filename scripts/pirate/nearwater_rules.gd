@@ -148,11 +148,11 @@ func route_lock(which: int) -> String:
 	if which<=0:
 		return ""
 	if which>1 and stories[which-1]<3:
-		return "First finish the welcome at "+str(port_data(which-1)["name"])+"."
-	if which==4 and not complete(): return "Fit the brace and finish the Pennies cache before you cross into Far Sound."
+		return "You can’t land here yet. Finish helping the people at "+str(port_data(which-1)["name"])+" first."
+	if which==4 and not complete(): return "You can’t land here yet. Fit the hull brace at Caulk Key and dig up the treasure at Three Pennies first."
 	for id in data["watch"]:
 		var watch: Dictionary=data["watch"][id]
-		if int(watch["gate"])==which and not contracts_done.has(id): return str(watch["name"])+" bars the crossing."
+		if int(watch["gate"])==which and not contracts_done.has(id): return str(watch["name"])+" is in the way. Beat it first."
 	if which==2 and not fleet_done:
 		return str(data["notices"]["fleet_block"])
 	if which==3 and not monster_done:
@@ -187,7 +187,7 @@ func cast_off() -> bool:
 	yaw=atan2(direction.x,direction.y)
 	port=-1
 	speed=0
-	notice("Push up to sail. Steer until your bow points toward the next harbour.")
+	notice("Push up to sail. Push left or right to turn.")
 	return true
 
 
@@ -219,7 +219,7 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 			if wave_wait>=4.0:
 				wave_wait=0
 				hull=maxi(1,hull-1)
-				notice("Hard swell · one plank split. Ease off the sail.")
+				notice("A big wave took 1 ship health. Slow down.")
 		else: wave_wait=0
 	else: wave_wait=0
 	var bounds:Array=data["sea_bounds"]
@@ -253,7 +253,7 @@ func steer(dt: float, turn: float, throttle: float) -> void:
 			boat=harbours[last_port]+Vector2(0,-1.4)
 			hull=max_hull
 			speed=0
-			notice("Towed back to the last harbour. The crew patched the hull.")
+			notice("You lost that fight. You were towed back to the last harbour and your ship was repaired.")
 
 
 func volley_warning() -> float:
@@ -268,17 +268,17 @@ func volley_incoming() -> bool:
 func _volley_lands() -> void:
 	var rules:Dictionary=data["sea_fight"]
 	if boat.distance_to(aim_spot)>float(rules["splash"]):
-		notice("It came up under your wake. Clean miss." if seabeast() else "Their volley hits the water you just left.")
+		notice("It came up behind you and missed." if seabeast() else "They missed. Their shots hit the water behind you.")
 		return
 	if fitting_guard>0:
 		fitting_guard-=1
-		notice("Your class fitting catches the impact once.")
+		notice("Your ship was protected from that hit.")
 		return
 	# A ship at rest is an easy mark.
 	var planks:=int(rules["rest_planks"]) if absf(speed)<float(rules["rest_speed"]) else 1
 	hull=maxi(0,hull-planks)
-	if planks>1: notice("You sat still for it. %d planks gone." % planks)
-	else: notice("A wave struck the hull." if seabeast() else "The enemy tore a plank.")
+	if planks>1: notice("You were sitting still, so it hit hard. You lose %d ship health." % planks)
+	else: notice("It hit you. You lose 1 ship health." if seabeast() else "They hit you. You lose 1 ship health.")
 
 
 ## Every foe holds the distance that suits it and circles there.
@@ -349,7 +349,7 @@ func begin(kind: String) -> void:
 	volley_live=false
 	foe_yaw=atan2(boat.x-target.x,boat.y-target.y)
 	last_side=""
-	notice(str(active["label"]) if heat()==0 else "Your price brought a harder crew: %d plates. %s" % [battle_hp,active["label"]])
+	notice(str(active["label"]) if heat()==0 else "Your bounty brought a tougher enemy, with %d health. %s" % [battle_hp,active["label"]])
 
 
 func seabeast() -> bool:
@@ -372,12 +372,12 @@ func surfaced() -> bool:
 
 
 func vulnerability(side: String) -> String:
-	if not surfaced(): return "Wait for the wake to surface."
+	if not surfaced(): return "It’s underwater. Wait for it to come up."
 	var pattern: String = opponent().get("pattern","any")
-	if pattern=="range_band" and (boat.distance_to(target)<8 or boat.distance_to(target)>20): return "Keep between 8 and 20 m."
-	if pattern=="far" and boat.distance_to(target)<13.0: return "Back off beyond 13 m."
-	if pattern=="near" and boat.distance_to(target)>14.0: return "Close within 14 m."
-	if pattern=="alternate" and side==last_side: return "Use the other broadside."
+	if pattern=="range_band" and (boat.distance_to(target)<8 or boat.distance_to(target)>20): return "That did nothing. Stay between 8 and 20 m away."
+	if pattern=="far" and boat.distance_to(target)<13.0: return "That did nothing. Get more than 13 m away."
+	if pattern=="near" and boat.distance_to(target)>14.0: return "That did nothing. Get within 14 m."
+	if pattern=="alternate" and side==last_side: return "That did nothing. Fire from your other side."
 	return ""
 
 
@@ -391,7 +391,7 @@ func fire(side: String) -> bool:
 		return false
 	last_side=side
 	battle_hp-=1
-	notice("Broadside scattered the wake." if seabeast() else "Broadside struck the hull.")
+	notice("You hit it!" if seabeast() else "You hit them!")
 	if battle_hp<=0:
 		var old:=battle
 		var beast:=seabeast()
@@ -406,10 +406,10 @@ func fire(side: String) -> bool:
 				silver+=3+job_pay(old)
 				earn_deed("monster")
 				contract=""
-				notice("The wake breaks. A useful token is left in the wash.")
+				notice("You beat it, and find some silver in the water.")
 		else:
 			capture=old
-			notice("The other ship is crippled. Decide whether to sink, rob or board.")
+			notice("Their ship can’t move. Choose what to do with it.")
 	return true
 
 
@@ -427,7 +427,7 @@ func end_boarding(won: bool) -> bool:
 	boarding=false
 	board_state.clear()
 	if not won:
-		notice("Shoved back to your deck. The damaged ship still rides the wash.")
+		notice("You lost the sword fight. Their ship still can’t move, so you can choose again.")
 		return false
 	return finish_capture("board")
 
@@ -448,15 +448,15 @@ func finish_capture(method: String) -> bool:
 	match method:
 		"sink":
 			change_name(-2)
-			notice("The damaged vessel sinks. A tied brace floats clear.")
+			notice("Their ship sinks. People will fear you more.")
 		"rob":
 			var haul:=rob_haul()
 			silver+=haul
-			notice("The spare goes in the hold. %d silver follow." % haul)
+			notice("You rob them and get %d silver." % haul)
 		"board":
 			silver+=4
 			change_name(1)
-			notice("Boarding won fair. Four silver and the crew's acknowledgement.")
+			notice("You won the sword fight. You get 4 silver, and people respect it.")
 	return true
 
 
@@ -526,7 +526,7 @@ func cleanse() -> bool:
 	if contract==curse: contract=""
 	curse=""
 	silver+=2
-	notice("The curse gives. The ship feels like yours again.")
+	notice("The curse is broken. Your ship is back to normal. +2 silver.")
 	return true
 
 
@@ -543,21 +543,21 @@ func recover_hunt() -> bool:
 	match hunt["pattern"]:
 		"north":
 			if absf(wrapf(yaw-PI,-PI,PI))>0.68:
-				notice("The bell ring needs a north-facing bow.")
+				notice("Turn your ship to point north first.")
 				return false
 		"tide":
 			if tide>5.0:
-				notice("Hold at the surface until the tide reads low.")
+				notice("Wait here until the tide is low.")
 				return false
 		"two":
 			if not clue_rubbed:
 				clue_rubbed=true
-				notice("The rubbing points to the second buoy.")
+				notice("You found the clue. Now follow the compass to the second marker.")
 				return true
 	silver+=int(hunt["reward"])
 	contracts_done.append(contract)
 	contract=""
-	notice("Found a tucked cache. Silver recorded in the ship log.")
+	notice("You found it! The silver is in your ship’s purse.")
 	return true
 
 
@@ -569,7 +569,7 @@ func knot_tide() -> bool:
 	if class_choice!=3 or port>=0 or calm_debt or boarding or battle!="" or not capture.is_empty() or absf(speed)>3.5 or storm().is_empty(): return false
 	calm_left=6.0
 	calm_debt=true
-	notice(str(data["rites"]["name"])+" · still water under your keel")
+	notice(str(data["rites"]["name"])+" · the water is calm for six seconds")
 	return true
 
 
@@ -626,7 +626,7 @@ func story(beat: int, reply: String) -> bool:
 		var answers:Array=shore["sequence"]
 		var picked:=int(island_steps.get(str(port),0))
 		if picked>=answers.size() or reply!=answers[picked]:
-			notice("Not that mark. Read the note at the ring again.")
+			notice("That’s not the right one. Read the note again.")
 			return false
 		island_steps[str(port)]=picked+1
 		if picked+1<answers.size(): return true
@@ -750,7 +750,7 @@ func dig_far() -> bool:
 	if not can_dig_port() or not in_reach(point(port_data(port)["dig"]["at"])): return false
 	shore_digs.append(port)
 	silver+=int(port_data(port)["dig"]["reward"])
-	notice("The cache is lifted and its exact claim is in the log.")
+	notice("You dug up the treasure. The silver is in your ship’s purse.")
 	return true
 
 
@@ -857,7 +857,7 @@ func upgrade_hold() -> bool:
 	hold_upgraded=true
 	max_hull=int(data["hulls"][hull_kind]["hp"])+2+(2 if upgrades.has(2) else 0)
 	hull=max_hull
-	notice("The brace is fitted. Your hold and hull take two more points of strain.")
+	notice("The brace is on. Your ship has 2 more health.")
 	return true
 
 

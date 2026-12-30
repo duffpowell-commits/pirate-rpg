@@ -38,7 +38,7 @@ func run() -> void:
 	await frames(12)
 	if not await click("CONTINUE"): quit(1); return
 	await frames(9)
-	if not await click("CAST OFF"): quit(1); return
+	if not await click("LEAVE PORT"): quit(1); return
 	var target_port:int=4 if west else 8
 	var d:Dictionary=prior.port_data(target_port)
 	if not await sail_for(d["name"]): quit(1); return
@@ -54,19 +54,19 @@ func run() -> void:
 	await read_news()
 	await shot("m5_"+str(d["name"]).to_snake_case()+"_closed_scene")
 	if west:
-		if not await click("CREW BOOK") or not await click("Eda Sill"): quit(1); return
+		if not await from_menu("CREW") or not await click("Eda Sill"): quit(1); return
 		await shot("m5_mate_bonuses")
-		if not await click("ASK THEM TO COME ASHORE") or not await click("BACK"): quit(1); return
+		if not await click("BRING THEM ASHORE") or not await click("BACK"): quit(1); return
 		await press_axis(Vector2(0,1),48)
-		if not buttons("SHORE PARLEY").is_empty():
-			if not await click("SHORE PARLEY"): quit(1); return
+		if not buttons("MAKE A DEAL").is_empty():
+			if not await click("MAKE A DEAL"): quit(1); return
 			await shot("m5_shore_dice_facts")
-			if not await click("ROLL BOTH DICE"): quit(1); return
+			if not await click("ROLL THE DICE"): quit(1); return
 			await shot("m5_shore_roll_result")
-			if not await click("BACK ASHORE"): quit(1); return
+			if not await click("CARRY ON"): quit(1); return
 		else:
 			bad("cannot reach optional shore parley after story"); quit(1); return
-	if not await click("CHART"): quit(1); return
+	if not await click("MAP"): quit(1); return
 	await shot("m5_visited_only_chart_"+str(target_port))
 	if not buttons("Skelffin").is_empty():
 		bad("never allow fast travel to unopened Skelffin")

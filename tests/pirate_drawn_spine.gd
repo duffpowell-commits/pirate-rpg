@@ -70,7 +70,7 @@ func fight_by_cue(cut: String, over: Callable) -> bool:
 		var words := ""
 		for note in root.find_children("*","Label",true,false):
 			if note.is_visible_in_tree(): words += note.text + "\n"
-		if words.contains("OPEN · CUT NOW"):
+		if words.contains("OPEN · ATTACK NOW"):
 			# A player waits for them to stumble into reach rather than cutting air.
 			if within_reach() and not buttons(cut).is_empty(): await click(cut)
 			else: await tick(1)
@@ -94,8 +94,25 @@ func within_reach() -> bool:
 	return play.hero.position.distance_to(play.actor.position) < float(play.voyage.role_profile()["reach"])
 
 
+## The middle of the stick, wherever this scene put it.
+func stick_at() -> Vector2:
+	var pad: Control = current_scene.get("thumb") if current_scene.get("thumb") != null else current_scene.get("stick")
+	return root.get_final_transform() * pad.get_global_rect().get_center()
+
+
+## The compass, if it is up. What it shows is all the player gets: which way, how far, and to what.
+func compass() -> Control:
+	for dial in get_nodes_in_group("compass"):
+		if dial.is_visible_in_tree() and not dial.is_queued_for_deletion(): return dial
+	return null
+
+
+func from_menu(item: String) -> bool:
+	return await click("MENU") and await click(item)
+
+
 func walk_forward(n: int) -> void:
-	var base: Vector2 = root.get_final_transform() * Vector2(112.5,597.5)
+	var base := stick_at()
 	var touch := InputEventScreenTouch.new()
 	touch.index = 7
 	touch.position = base
@@ -130,49 +147,51 @@ func run() -> void:
 		return
 	if not await click("NEW GAME"): quit(1); return
 	if not await click("◊  Chain Yard"): quit(1); return
+	await shot("m1_creator_past")
+	if not await click("NEXT"): quit(1); return
 	for i in 3:
 		if not await click("+",3): quit(1); return
 	await shot("m1_creator")
-	if not await click("SIGN AND WALK"): quit(1); return
+	if not await click("START MY VOYAGE"): quit(1); return
 	await frames(12)
 	await shot("m1_port")
 	var saw_coach := false
 	for note in root.find_children("*","Label",true,false):
-		if note.is_visible_in_tree() and note.text.contains("Drag the stick toward the gold marker"):
+		if note.is_visible_in_tree() and note.text.contains("Drag the stick to walk to the gold ring"):
 			saw_coach = true
 	if not saw_coach: bad("movement hint must be visible without the bot's help")
 	for lesson in 12:
-		if not buttons("Speak to the keeper").is_empty(): break
+		if not buttons("TALK TO IVEN").is_empty(): break
 		await walk_forward(9)
-	if not await click("Speak to the keeper"): quit(1); return
+	if not await click("TALK TO IVEN"): quit(1); return
 	print("PIRATE STARTER COACH PASS: visible stick hint and live interaction enable")
-	if not await click("TITLE"): quit(1); return
+	if not await from_menu("SAVE AND QUIT"): quit(1); return
 	if not await click("CONTINUE"): quit(1); return
-	if not await click("VIEW THE CHECK"): quit(1); return
-	if not await click("Talk ·"): quit(1); return
+	if not await click("SEE THE CLERK"): quit(1); return
+	if not await click("Talk to the clerk"): quit(1); return
 	await shot("m1_odds")
-	if not await click("ROLL BOTH DICE"): quit(1); return
-	if not await click("BACK TO THE QUAY"): quit(1); return
-	if not await click("Accept the quay duel"): quit(1); return
+	if not await click("ROLL THE DICE"): quit(1); return
+	if not await click("CARRY ON"): quit(1); return
+	if not await click("START THE DUEL"): quit(1); return
 	if not await click("Berrit Rook"): quit(1); return
 	await shot("m1_fight")
-	if not await click("SWING"): quit(1); return
+	if not await click("ATTACK"): quit(1); return
 	await tick(2)
 	await shot("m1_blocked")
-	if not await fight_by_cue("SWING",func(): return shows("Claim the charter")): bad("won the quay duel by answering it"); quit(1); return
+	if not await fight_by_cue("ATTACK",func(): return shows("TAKE THE SEAL")): bad("won the quay duel by answering it"); quit(1); return
 	print("PIRATE DUEL DRAWN PASS: a cut on a set guard is blocked, the named answer opens it")
-	if not await click("Claim the charter"): quit(1); return
-	if not await click("WANTED"): quit(1); return
+	if not await click("TAKE THE SEAL"): quit(1); return
+	if not await from_menu("WANTED POSTER"): quit(1); return
 	await shot("m1_wanted")
 	if not await click("CLOSE POSTER"): quit(1); return
-	if not await click("Board your ship"): quit(1); return
+	if not await click("BOARD YOUR SHIP"): quit(1); return
 	await frames(8)
 	await shot("m1_deck")
-	if not await click("CHART"): quit(1); return
+	if not await click("MAP"): quit(1); return
 	await shot("m1_chart")
-	if not await click("CLOSE CHART"): quit(1); return
+	if not await click("CLOSE MAP"): quit(1); return
 	if "--checkpoint-only" in OS.get_cmdline_user_args():
-		if not await click("TITLE"): quit(1); return
+		if not await from_menu("SAVE AND QUIT"): quit(1); return
 		await frames(10)
 		print("PIRATE DRAWN CHECKPOINT PASS: deck saved for a new process")
 		quit(1 if failed else 0)
@@ -182,7 +201,7 @@ func run() -> void:
 
 func _reach_credits() -> void:
 	await walk_forward(139)
-	if not await click("Answer the Fleet"): quit(1); return
+	if not await click("ANSWER THE NAVY"): quit(1); return
 	await shot("m1_ending")
 	if not await click("READ THE CREDITS"): quit(1); return
 	await shot("m1_credits")
