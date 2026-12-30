@@ -463,6 +463,7 @@ func _physics_process(dt:float) -> void:
 		driver.position=at(logbook.foot)
 		if axis.length()>0.05:
 			driver.rotation.y=lerp_angle(driver.rotation.y,atan2(axis.x,axis.y),minf(dt*12,1))
+		if is_instance_valid(guest): guest.attend(driver,logbook.line if logbook.line_left>0 else "")
 	_camera(minf(dt*7.4,1))
 	_update()
 	save_left-=dt

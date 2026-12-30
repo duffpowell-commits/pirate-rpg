@@ -287,7 +287,7 @@ func test_salt_carved_people_are_whole() -> void:
 	for named in faces_of:
 		var own: String = faces_of[named]
 		check(Duel.look_for(named) == own, "%s has their own face" % named)
-		check(looks[own]["borrow"].get(own, []) == ["head_face"], "%s wears the head carved for them" % named)
+		check(looks[own]["borrow"].get(own, []) == ["head_face", "head_live"], "%s wears the head carved for them" % named)
 	check(Duel.look_of("watcher") == Duel.look_for("Berrit Rook"), "Berrit is the same person in a duel and at the mark")
 	check(Duel.look_of("breaker") == Duel.look_for("Pell Stave"), "Pell is the same person in a duel and at the mark")
 	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
@@ -549,6 +549,67 @@ func test_salt_title_mark_has_no_square() -> void:
 	check(art.get_pixel(w / 2, w / 2).a > 0.98, "and the fox is not")
 	check(mark.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and art.has_mipmaps(), "shrunk smoothly")
 	title.free()
+
+
+## Every carved head can shout, wince, laugh, blink and talk, in both sets, and is itself again afterwards.
+func test_salt_faces_change() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var looks: Dictionary = load("res://scripts/pirate_assets.gd").catalog()["looks"]
+	var heads := looks.keys().filter(func(id): return looks[id].get("face") == "head")
+	check(heads.size() == 15, "fifteen heads carved for one person each: %d" % heads.size())
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for id in heads:
+			var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+			who.look = id
+			root.add_child(who)
+			await process_frame
+			var skin: MeshInstance3D = who._live
+			check(skin != null and skin.visible and skin.skin != null, "%s %s has a face that moves" % [set_name, id])
+			if skin == null:
+				who.free()
+				continue
+			var shown := func() -> Dictionary:
+				var out := {}
+				for shape in who._shapes: out[shape] = skin.get_blend_shape_value(who._shapes[shape])
+				return out
+			check(who._shapes.size() == 7, "%s %s has its seven shapes: %s" % [set_name, id, who._shapes.keys()])
+			who._lid = 9.0
+			for i in 20: who._process(1.0 / 60.0)
+			check((shown.call() as Dictionary).values().all(func(v): return v < 0.001), "%s %s rests as it was carved" % [set_name, id])
+			for mood in [["shout", "jaw"], ["hurt", "blink"], ["laugh", "smile"]]:
+				who.mood(mood[0], 0.4)
+				for i in 18: who._process(1.0 / 60.0)
+				check(who.feel == mood[0] and shown.call()[mood[1]] > 0.6, "%s %s: %s shows (%.2f)" % [set_name, id, mood[0], shown.call()[mood[1]]])
+				who._lid = 9.0
+				for i in 60: who._process(1.0 / 60.0)
+				check(who.feel == "" and shown.call()[mood[1]] < 0.02, "%s %s: %s passes" % [set_name, id, mood[0]])
+			who._lid = 0.02
+			var shut := 0.0
+			for i in 20:
+				who._process(1.0 / 60.0)
+				shut = maxf(shut, shown.call()["blink"])
+			check(shut > 0.85 and shown.call()["blink"] < 0.05, "%s %s blinks (%.2f)" % [set_name, id, shut])
+			# Someone walks up and gets an answer. The same line isn't said twice.
+			var ear := Node3D.new()
+			root.add_child(ear)
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			var wide := 0.0
+			for i in 60:
+				who.attend(ear, "Mind the third plank.")
+				who._process(1.0 / 60.0)
+				wide = maxf(wide, shown.call()["jaw"])
+			check(who.talking and wide > 0.25, "%s %s talks (%.2f)" % [set_name, id, wide])
+			for i in 90:
+				who.attend(ear, "Mind the third plank.")
+				who._process(1.0 / 60.0)
+			check(not who.talking and shown.call()["jaw"] < 0.05, "%s %s stops when the line is over" % [set_name, id])
+			ear.global_position += Vector3(0, 0, 9.0)
+			who.attend(ear, "Come back.")
+			check(who.watch == null and who._talk_t == 0.0, "%s %s doesn't shout after you" % [set_name, id])
+			ear.free()
+			who.free()
+	Look.force = ""
 
 
 ## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
