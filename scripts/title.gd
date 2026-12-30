@@ -7,7 +7,7 @@ const UI = preload("res://scripts/ui.gd")
 const Config = preload("res://scripts/config.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BANNER = preload("res://assets/art/salt_and_articles_banner_lantern_free.jpg")
-const FOX = preload("res://branding/studio_logo.webp")
+const FOX = preload("res://branding/studio_mark.webp")
 
 var _ver_taps := 0
 var _banner: Node2D
@@ -45,6 +45,7 @@ func _ready() -> void:
 	_mark = TextureRect.new()
 	_mark.name = "StudioMark"
 	_mark.texture = FOX
+	_mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -536,6 +536,21 @@ func test_salt_ships_are_carved() -> void:
 	Look.force = ""
 
 
+## The studio mark on the title is only the mark: the sky shows round it, and its edges are smooth at that size.
+func test_salt_title_mark_has_no_square() -> void:
+	var title: Control = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	root.add_child(title)
+	await process_frame
+	var mark: TextureRect = title.find_child("StudioMark", true, false)
+	var art: Image = mark.texture.get_image()
+	if art.is_compressed(): art.decompress()
+	var w := art.get_width() - 1
+	for at in [Vector2i(0, 0), Vector2i(w, 0), Vector2i(0, w), Vector2i(w, w)]: check(art.get_pixelv(at).a < 0.02, "the corner at %s is clear" % at)
+	check(art.get_pixel(w / 2, w / 2).a > 0.98, "and the fox is not")
+	check(mark.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and art.has_mipmaps(), "shrunk smoothly")
+	title.free()
+
+
 ## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
 func test_salt_beasts_are_carved_and_dive() -> void:
 	var Look = load("res://scripts/salt/look.gd")
@@ -575,6 +590,78 @@ func test_salt_beasts_are_carved_and_dive() -> void:
 				play.logbook.enemy_wait = 3.5 if up else 1.0
 				await physics_frame
 	await leave_window(play)
+
+
+## They move their own bodies: swimming, rearing back before a blow, flinching at a hit, rolling over when beaten.
+## And only their bodies: the rules never hear about any of it.
+func test_salt_beasts_move_their_bodies() -> void:
+	var shape := func(beast: Node3D) -> Array:
+		var out := []
+		for i in beast.sk.get_bone_count(): out.append(beast.sk.get_bone_global_pose(i))
+		return out
+	var apart := func(a: Array, b: Array) -> float:
+		var most := 0.0
+		for i in a.size(): most = maxf(most, (a[i].origin as Vector3).distance_to(b[i].origin) + (a[i].basis.get_rotation_quaternion() as Quaternion).angle_to(b[i].basis.get_rotation_quaternion()))
+		return most
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	for foe in [["monster", ""], ["drake", "drake"], ["lantern", "lantern"], ["coil", "coil"]]:
+		var sea := Waters.new()
+		sea.open(0)
+		sea.port = -1
+		sea.boat = Vector2(-8, -60)
+		sea.bounty = 900
+		if foe[1] != "": sea.contract = foe[1]
+		sea.begin(foe[0])
+		sea.target = sea.boat + Vector2(9, -3)
+		sea.enemy_wait = 3.5
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var tick := func(times: int, wait: float) -> void:
+			for i in times:
+				play.logbook.enemy_wait = wait
+				play._physics_process(1.0 / 60.0)
+				play.target_model.beast._process(1.0 / 60.0)
+		await tick.call(90, 3.5)
+		var beast: Node3D = play.target_model.beast
+		check(beast.rise == 0.0, "%s has settled after coming up" % foe[0])
+		var one: Array = shape.call(beast)
+		await tick.call(40, 3.5)
+		check(apart.call(one, shape.call(beast)) > 0.15, "%s swims: its body moved by %.2f" % [foe[0], apart.call(one, shape.call(beast))])
+		# Nobody drives it under a card, so it holds still with the water.
+		for i in 12: beast._process(1.0 / 60.0)
+		one = shape.call(beast)
+		for i in 30: beast._process(1.0 / 60.0)
+		check(apart.call(one, shape.call(beast)) < 0.001, "%s holds still when the sea does" % foe[0])
+		# The warning: reared back when the blow is due, and let go once it has landed.
+		for i in 40:
+			play.logbook.volley_set = true
+			play.logbook.volley_live = true
+			play.logbook.enemy_wait = play.logbook.volley_warning() * (1.0 - i / 40.0) + 0.03
+			play._physics_process(1.0 / 60.0)
+			beast._process(1.0 / 60.0)
+		check(beast.ready_to_strike > 0.9, "%s has reared back when its blow is due (%.2f)" % [foe[0], beast.ready_to_strike])
+		play.logbook.volley_set = false
+		play.logbook.volley_live = false
+		await tick.call(60, 3.5)
+		check(beast.ready_to_strike < 0.05, "%s lets go after the blow (%.2f)" % [foe[0], beast.ready_to_strike])
+		var spot: Vector2 = play.logbook.target
+		play.logbook.battle_hp -= 1
+		play._physics_process(0.0)
+		check(beast.flinch > 0.9, "%s flinches when a broadside goes home" % foe[0])
+		check(play.logbook.target == spot, "%s stays where the rules put it" % foe[0])
+		# Beaten: the fight is over at once, the body goes down by itself and is gone.
+		play.logbook.battle_hp = 0
+		play.logbook.battle = ""
+		play._physics_process(1.0 / 60.0)
+		check(play.target_model == null and is_instance_valid(play.beaten) and play.last_battle == "", "%s is out of the fight, still in the picture" % foe[0])
+		for i in 130:
+			if not is_instance_valid(play.beaten): break
+			beast._process(1.0 / 60.0)
+			play._sink_on()
+		check(not is_instance_valid(play.beaten) or play.beaten == null, "%s has gone under" % foe[0])
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 
 ## The open sea and the hulls agree on the waves, and none of it reaches the rules.

@@ -23,6 +23,8 @@ var driver: Node3D
 var target_model: Node3D
 var open_sea: MeshInstance3D
 var foe_draft := 0.0
+var foe_plates_seen := 0               # so a monster flinches when a broadside goes home
+var beaten: Node3D                     # a monster you beat, rolling over on its way down
 var marker: Node3D
 var guest: Node3D
 var canvas: Control
@@ -125,6 +127,7 @@ func _scene() -> void:
 		realm.remove_child(child)
 		child.queue_free()
 	target_model=null
+	beaten=null
 	splash_mark=null
 	side_job=null
 	class_ring=null
@@ -429,12 +432,14 @@ func _physics_process(dt:float) -> void:
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
 			if is_instance_valid(target_model):
-				target_model.queue_free()
+				if active=="" and logbook.battle_hp<=0 and target_model.get("beast")!=null: _let_sink()
+				else: target_model.queue_free()
 				target_model=null
 			if active!="":
 				var enemy_art: String=logbook.opponent(active).get("art","nearwater_monster" if logbook.seabeast() else "nearwater_enemy")
 				target_model=instantiate(enemy_art,at(logbook.target))
 				foe_draft=0.0 if logbook.surfaced() else -1.9
+				foe_plates_seen=logbook.battle_hp
 			else: open_sea.haunt(logbook.target,0.0)
 			last_battle=active
 			_save()
@@ -448,6 +453,8 @@ func _physics_process(dt:float) -> void:
 			target_model.visible=shows
 			open_sea.float_on(target_model,logbook.target,logbook.foe_yaw,foe_draft)
 			open_sea.haunt(logbook.target,0.0 if shows else 1.0)
+			_stir(shows)
+		_sink_on()
 		_sync_splash()
 		_sync_job_mark()
 		if not logbook.capture.is_empty(): _capture_card()
@@ -462,6 +469,28 @@ func _physics_process(dt:float) -> void:
 	if save_left<=0:
 		_save()
 		save_left=1.25
+
+
+## A monster rears back while its blow is on the way, lets go when it lands, and flinches at a hit.
+func _stir(shows: bool) -> void:
+	var beast: Node3D=target_model.get("beast")
+	if beast==null: return
+	if logbook.battle_hp<foe_plates_seen: beast.hurt()
+	foe_plates_seen=logbook.battle_hp
+	beast.drive(shows,1.0-logbook.enemy_wait/logbook.volley_warning() if logbook.volley_incoming() else -1.0)
+
+
+## Beaten, it stays in the picture just long enough to go under. The fight is over the moment the rules say so.
+func _let_sink() -> void:
+	if is_instance_valid(beaten): beaten.queue_free()
+	beaten=target_model
+	beaten.visible=true
+
+
+func _sink_on() -> void:
+	if is_instance_valid(beaten) and beaten.get("beast").sink():
+		beaten.queue_free()
+		beaten=null
 
 
 ## A ring on the water where the next volley will land. Be somewhere else.
