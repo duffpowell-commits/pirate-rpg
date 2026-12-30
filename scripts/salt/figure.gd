@@ -183,17 +183,21 @@ func mood(want: String, seconds: float) -> void:
 	_show_face(want)
 
 
-## Near enough to talk to: they look at you, and say the line when it's a new one.
+## Near enough to talk to: they look at you, and say the line when it's a new one. Walk off and they stop.
 func attend(other: Node3D, line: String) -> void:
 	watch = other if is_instance_valid(other) and global_position.distance_to(other.global_position) < EARSHOT else null
-	if watch == null or line == _said: return
+	if watch == null:
+		_talk_t = 0.0
+		talking = false
+		return
+	if line == _said: return
 	_said = line
 	if line != "": _talk_t = clampf(line.length() * 0.055, 1.2, 5.5)
 
 
 ## One carved head, every mood: the shapes ease from one to the next, it blinks by itself, and it talks.
 func _express(dt: float) -> void:
-	_talk_t = maxf(0.0, _talk_t - dt)
+	_talk_t = 0.0 if duelling else maxf(0.0, _talk_t - dt)
 	talking = _talk_t > 0.0
 	if _live == null: return
 	feel = ""

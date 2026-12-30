@@ -636,6 +636,23 @@ func test_salt_faces_change() -> void:
 			ear.global_position += Vector3(0, 0, 9.0)
 			who.attend(ear, "Come back.")
 			check(who.watch == null and who._talk_t == 0.0, "%s %s doesn't shout after you" % [set_name, id])
+			# Leaving halfway through a long line stops it there and then, mouth and hands.
+			var long := "Mind the third plank, and the fourth, and whatever you do keep off the fifth, it was never any good."
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			for i in 40:
+				who.attend(ear, long)
+				who._process(1.0 / 60.0)
+			check(who.talking and who._talk_t > 3.0, "%s %s is halfway through a long line (%.1f s left)" % [set_name, id, who._talk_t])
+			ear.global_position += Vector3(0, 0, 1.6)
+			who.attend(ear, long)
+			check(not who.talking and who.watch == null, "%s %s stops the moment you leave" % [set_name, id])
+			who._lid = 9.0
+			var after := 0.0
+			for i in 30:
+				who.attend(ear, long)
+				who._process(1.0 / 60.0)
+				if i > 14: after = maxf(after, shown.call()["jaw"])
+			check(not who.talking and after < 0.02, "%s %s has its mouth shut (%.3f)" % [set_name, id, after])
 			ear.free()
 			who.free()
 	Look.force = ""
@@ -714,7 +731,7 @@ func test_salt_beasts_move_their_bodies() -> void:
 				play.target_model.beast._process(1.0 / 60.0)
 		await tick.call(90, 3.5)
 		var beast: Node3D = play.target_model.beast
-		check(beast.rise == 0.0, "%s has settled after coming up" % foe[0])
+		check(beast.doing == "swim", "%s has settled after coming up" % foe[0])
 		var one: Array = shape.call(beast)
 		await tick.call(40, 3.5)
 		check(apart.call(one, shape.call(beast)) > 0.15, "%s swims: its body moved by %.2f" % [foe[0], apart.call(one, shape.call(beast))])
@@ -723,22 +740,35 @@ func test_salt_beasts_move_their_bodies() -> void:
 		one = shape.call(beast)
 		for i in 30: beast._process(1.0 / 60.0)
 		check(apart.call(one, shape.call(beast)) < 0.001, "%s holds still when the sea does" % foe[0])
-		# The warning: reared back when the blow is due, and let go once it has landed.
+		# The warning, as a player sees it. Three rear back in plain sight. The Ravel gives its warning from
+		# under the water, where it can't be hit or seen: its cue is the pale wake, then it comes up biting.
+		var head: int = beast.sk.find_bone("basket" if foe[1] == "lantern" else "head")
+		var before: float = beast.sk.get_bone_global_pose(head).origin.y
+		var under: bool = foe[0] == "monster"
+		var honest := true
+		var most := before
 		for i in 40:
 			play.logbook.volley_set = true
 			play.logbook.volley_live = true
-			play.logbook.enemy_wait = play.logbook.volley_warning() * (1.0 - i / 40.0) + 0.03
+			play.logbook.enemy_wait = play.logbook.volley_warning() * (1.0 - i / 40.0) - 0.01
 			play._physics_process(1.0 / 60.0)
 			beast._process(1.0 / 60.0)
-		check(beast.ready_to_strike > 0.9, "%s has reared back when its blow is due (%.2f)" % [foe[0], beast.ready_to_strike])
+			var wake: float = (play.open_sea._paint.get_shader_parameter("below") as Vector4).w
+			honest = honest and play.logbook.surfaced() == not under and play.target_model.visible == not under and wake == (1.0 if under else 0.0)
+			if under: honest = honest and beast.ready_to_strike == 0.0 and beast.doing != "rear"
+			most = maxf(most, beast.sk.get_bone_global_pose(head).origin.y)
+		check(honest, "%s warns %s the whole way" % [foe[0], "by its wake, out of sight and out of reach," if under else "in plain sight"])
+		if not under: check(beast.ready_to_strike > 0.9 and most > before + 0.25, "%s has reared back when its blow is due (%.2f, head up %.2f)" % [foe[0], beast.ready_to_strike, most - before])
 		play.logbook.volley_set = false
 		play.logbook.volley_live = false
-		await tick.call(60, 3.5)
-		check(beast.ready_to_strike < 0.05, "%s lets go after the blow (%.2f)" % [foe[0], beast.ready_to_strike])
+		await tick.call(1, 3.5)
+		check(play.target_model.visible and beast.doing == ("rise" if under else "snap"), "%s is in sight as the blow lands: %s" % [foe[0], beast.doing])
+		await tick.call(75, 3.5)
+		check(beast.ready_to_strike == 0.0 and beast.doing == "swim", "%s goes back to swimming after the blow" % foe[0])
 		var spot: Vector2 = play.logbook.target
 		play.logbook.battle_hp -= 1
 		play._physics_process(0.0)
-		check(beast.flinch > 0.9, "%s flinches when a broadside goes home" % foe[0])
+		check(beast.doing == "hurt", "%s flinches when a broadside goes home" % foe[0])
 		check(play.logbook.target == spot, "%s stays where the rules put it" % foe[0])
 		# Beaten: the fight is over at once, the body goes down by itself and is gone.
 		play.logbook.battle_hp = 0
@@ -752,6 +782,31 @@ func test_salt_beasts_move_their_bodies() -> void:
 		check(not is_instance_valid(play.beaten) or play.beaten == null, "%s has gone under" % foe[0])
 		await leave_window(play)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Their motion is real clips, not sums: every bone of each monster has a track in all six moves, a swim
+## closes on itself, and the script that plays them never works out a pose of its own.
+func test_salt_beasts_play_real_clips() -> void:
+	var lib: AnimationLibrary = load("res://assets/salt/beast_clips.res")
+	for kind in ["ravel", "drake", "coil", "lantern"]:
+		for set_name in ["hi", "lo"]:
+			var body: Node3D = (load("res://assets/salt/%s/beast_%s.glb" % [set_name, kind]) as PackedScene).instantiate()
+			var sk: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+			for move in ["swim", "rise", "rear", "snap", "hurt", "sink"]:
+				var clip: Animation = lib.get_animation("%s_%s" % [kind, move])
+				var bones := {}
+				var gap := 0.0
+				for n in clip.get_track_count():
+					var path := clip.track_get_path(n)
+					if path.get_subname_count() > 0: bones[str(path.get_subname(0))] = true
+					check(body.get_node_or_null(NodePath(str(path).get_slice(":", 0))) != null, "%s %s_%s moves something that is there" % [set_name, kind, move])
+					if clip.track_get_type(n) == Animation.TYPE_ROTATION_3D:
+						gap = maxf(gap, (clip.track_get_key_value(n, 0) as Quaternion).angle_to(clip.track_get_key_value(n, clip.track_get_key_count(n) - 1)))
+				check(bones.size() == sk.get_bone_count(), "%s %s_%s has every bone (%d of %d)" % [set_name, kind, move, bones.size(), sk.get_bone_count()])
+				if move == "swim": check(clip.loop_mode == Animation.LOOP_LINEAR and gap < 0.01, "%s swims in a loop with no jump (%.3f)" % [kind, gap])
+			body.free()
+	var code := FileAccess.get_file_as_string("res://scripts/salt/beast.gd")
+	for word in ["sin(", "cos(", "set_bone_pose", "set_bone_global_pose", "create_tween"]: check(not word in code, "the monster script has no %s" % word)
 
 
 ## The open sea and the hulls agree on the waves, and none of it reaches the rules.

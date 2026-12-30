@@ -53,8 +53,10 @@ them: every class carries its carved one, and these only stand in if a class los
 - Faces: `tools/salt/faces.py` gives each of the fifteen heads seven shapes (jaw, smile, grit, brows up, down and worried, blink) on
   the skin it was carved with; `faces.json` holds where its lips and lids run. `figure.gd` mixes them (`FEEL`), blinks, and talks when
   someone it knows stands near (`attend`). The captain and the commodore still swap whole heads.
-- Monsters: `tools/salt/beasts.py` puts bones in the four and `scripts/salt/beast.gd` swims them. The sea fight only calls `drive`,
-  `hurt` and `sink`; the rules never hear back.
+- Monsters: `tools/salt/beasts.py` puts bones in the four, `tools/salt/make_beast_clips.gd` animates them into real clips
+  (`assets/salt/beast_clips.res`: swim, rise, rear, snap, hurt, sink) and `scripts/salt/beast.gd` plays those. The sea fight only
+  calls `drive`, `hurt` and `sink`; the rules never hear back. Drake, Coil and Beacon rear back in sight before a blow. The Brine
+  Ravel can't be seen or hit while its blow is on the way: its warning is the pale wake, and it comes up biting.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps
