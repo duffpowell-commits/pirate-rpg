@@ -32,8 +32,10 @@ The sea bull is carved too. No such creature is in the game, so it stays out unt
 ## Stand-ins, on purpose
 People with no model of their own wear finished pieces in other mixes: `looks` in `assets/pirate.json`.
 The portraits are canon (Duff, Dec 29, 2026): a head follows its portrait, in human proportion, never the other way round.
-Everyone with a head of their own still wears one of those two coats, cut and dyed to them. Blue coats stay with the
-player and bone white stays with the navy. The class weapons in `scripts/pirate/weapon.gd` are plain shapes, but nobody sees
+Coats come in ten cuts: the captain's (long for the player, short for Pip), the navy's, and eight in `tools/salt/rig.py` COATS
+(greatcoat, oilskin, smock, jerkin, parka, shawl, the hands' short jacket, Pell's boat cloak). A look borrows one, leaves its kit's own
+coat off and dyes it (`tint.cut`); they are carved pale for that. The long blue coat stays the player's and bone white stays
+the navy's (`test_salt_coats_have_different_cuts`). The class weapons in `scripts/pirate/weapon.gd` are plain shapes, but nobody sees
 them: every class carries its carved one, and these only stand in if a class loses its outfit.
 
 ## How it fits together
@@ -48,6 +50,11 @@ them: every class carries its carved one, and these only stand in if a class los
 - Two sets: `assets/salt/hi` (Android) and `lo` (browser). Each build carries only its own; `export_presets.cfg`
   leaves the other out. The browser and LOW graphics run no light or shadow pass (`Look.light()`), and LOW lets
   models go simple sooner (`Quality.LOD`). CI opens both finished builds and counts what is inside (`tools/test_export_art.sh`).
+- Faces: `tools/salt/faces.py` gives each of the fifteen heads seven shapes (jaw, smile, grit, brows up, down and worried, blink) on
+  the skin it was carved with; `faces.json` holds where its lips and lids run. `figure.gd` mixes them (`FEEL`), blinks, and talks when
+  someone it knows stands near (`attend`). The captain and the commodore still swap whole heads.
+- Monsters: `tools/salt/beasts.py` puts bones in the four and `scripts/salt/beast.gd` swims them. The sea fight only calls `drive`,
+  `hurt` and `sink`; the rules never hear back.
 - Motion is the shared skeleton's real clips (Quaternius UAL 1 + 2, CC0), copied into `assets/salt/clips.res`
   by `tools/salt/make_clips.gd`. Coat tails, hair and scarf are spring bones.
 - Every picture imports as Basis (`compress/mode=4`), so it stays squeezed in video memory. `Look.piece` keeps
@@ -67,13 +74,15 @@ them: every class carries its carved one, and these only stand in if a class los
 
 ## Rebuild
 Sculpts are baked files in the studio folder (`pirate-rpg/styles/models/salt-hi-lo-models.tgz` and
-`salt-five-heads.tgz` (Dec 29, unpacked over the older faces), `salt-rooms-and-ten-heads.tgz` (Dec 29), `salt-six-classes.tgz`, `salt-ships.tgz`, `salt-beasts.tgz` and `salt-islands.tgz`), about 150 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
+`salt-five-heads.tgz` (Dec 29, unpacked over the older faces), `salt-rooms-and-ten-heads.tgz` (Dec 29), `salt-eight-coats.tgz` (Dec 30), `salt-six-classes.tgz`, `salt-ships.tgz`, `salt-beasts.tgz` and `salt-islands.tgz`), about 150 MB, so they are not in this repo. Unpack them, then (numpy and pillow only):
 ```sh
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rig.py hi lo     # people
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/place.py hi      # places, then again with lo
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/isles.py hi      # island pieces, then again with lo
 SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/rooms.py hi      # rooms and the ring, then again with lo
+SALT_MODELS=/path/to/unpacked/ SALT_OUT=/tmp/salt python3 tools/salt/beasts.py hi     # monsters, then again with lo
 python3 tools/salt/boards.py assets/salt/ui            # menus (needs scipy too)
+python3 tools/salt/studio_mark.py                      # the approved studio mark without its black square (scipy)
 ```
 Copy the `.glb` and `.png` files into `assets/salt/<set>/` and import. Pictures with lit windows must keep
 `process/fix_alpha_border=false`, or the paint under them is lost.

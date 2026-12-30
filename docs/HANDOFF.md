@@ -42,5 +42,9 @@ carved again from the portraits. Then the rest: six ship rooms, ten more heads, 
 charts, and every menu and button. Nothing a player sees is a plain shape any more. Buttons also stand further apart, and
 the sea and shore menus are two columns.
 
+Dec 30: what was still stiff now moves. Fifteen heads change expression, blink and talk; the four monsters swim, rear, snap, flinch and
+sink on their own bones; ten coat cuts instead of two; the studio mark on the title has no black square. Pictures only: no rule,
+number, word or save changed. Not done: the captain and Commodore Slate still swap whole heads instead of easing between them.
+
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.
