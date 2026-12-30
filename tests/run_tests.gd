@@ -605,7 +605,7 @@ func test_salt_hulls_ride_the_sea_they_show() -> void:
 	await physics_frame
 	await process_frame
 	var held: float = play.open_sea.clock
-	for i in 20: await process_frame
+	for i in 20: await physics_frame
 	check(play.panel != null and play.open_sea.clock == held, "the sea waits while a card is open")
 	play._close()
 	for i in 20: await physics_frame
@@ -1879,9 +1879,8 @@ func test_salt_endings_reachable_at_every_text_size() -> void:
 						for i in 2: await process_frame
 						check(play.story.stage == "final_credits", "a finger on it opens the credits: " + where)
 				await finger(shown_button(play, "SAVE AND TITLE").get_global_rect().get_center())
-				for i in 90:
-					await process_frame
-					if i > 4 and current_scene != null: break
+				for i in 5: await process_frame
+				await until(func(): return current_scene != null)
 				check(current_scene != null and current_scene.scene_file_path == "res://scenes/title.tscn", "a finger on SAVE AND TITLE leaves: " + where)
 				unload_current_scene()
 				taps += 1
@@ -2568,10 +2567,15 @@ func test_salt_setting_aside_never_loses_a_file() -> void:
 	file.free()
 
 
+## Scenes load on another thread, so give them seconds, not a number of frames: frames here are as short as they can be.
+func until(ready: Callable) -> void:
+	var stop := Time.get_ticks_msec() + 8000
+	while not ready.call() and Time.get_ticks_msec() < stop: await process_frame
+
+
 func arrive() -> String:
-	for i in 240:
-		await process_frame
-		if root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready() and i > 4: break
+	for i in 5: await process_frame
+	await until(func(): return root.get_node("Loader")._path == "" and current_scene != null and current_scene.is_node_ready())
 	return "" if current_scene == null else str(current_scene.name)
 
 
@@ -2652,9 +2656,7 @@ func test_salt_a_voyage_it_cannot_read_is_never_replaced() -> void:
 			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
 			play.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 			play.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-			for i in 60:
-				if current_scene != null and current_scene.name == "StuckSave": break
-				await process_frame
+			await until(func(): return current_scene != null and current_scene.name == "StuckSave")
 			check(FileAccess.get_file_as_string(view[1]) == words, where + ": the file is untouched")
 			check(current_scene != null and current_scene.name == "StuckSave", where + ": the player is told")
 			await leave_window(play)
@@ -2795,7 +2797,7 @@ func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 				far = 18.0 * (step + 1)
 				await slide(from - Vector2(0, far), Vector2(0, -18))
 			await thumb(1, from - Vector2(0, far), false)
-			for i in 6: await process_frame
+			for i in 6: await physics_frame
 			check(touched.is_empty() and settings.values == kept, "%s, swipe %d touches nothing: %s" % [where, turn, touched])
 			check(get_nodes_in_group("sheet")[-1] == sheet, "%s, swipe %d: Settings is still on top" % [where, turn])
 			if not touched.is_empty() or glass.encloses(shown_button(play, "CREDITS").get_global_rect()): break
@@ -2812,7 +2814,7 @@ func test_salt_a_swipe_reaches_the_end_of_settings() -> void:
 			await slide(at, (Vector2(start.x + 60, sfx.end.y + 20) - start) / 10.0)
 			over = over or sheet.find_child("sfx", true, false).get_global_rect().has_point(at)
 		await thumb(1, Vector2(start.x + 60, sfx.end.y + 20), false)
-		for i in 6: await process_frame
+		for i in 6: await physics_frame
 		check(over, where + ": a swipe really ran over a slider")
 		check(touched.is_empty() and settings.values == kept, where + ": and the slider stayed put: %s" % [touched])
 		check(get_nodes_in_group("sheet")[-1] == sheet, where + ": with Settings still on top")
@@ -2833,6 +2835,7 @@ func slide(at: Vector2, by: Vector2) -> void:
 	drag.position = root.get_final_transform() * at
 	drag.relative = by
 	Input.parse_input_event(drag)
+	await physics_frame   # a thumb takes time, and the list works out its glide from it
 	await process_frame
 
 
@@ -2875,9 +2878,8 @@ func test_salt_nothing_pops_up_over_a_fight() -> void:
 	var was: bool = menu.enabled
 	menu.enabled = true
 	change_scene_to_file("res://scenes/pirate/spine.tscn")
-	for i in 60:
-		await process_frame
-		if current_scene != null and current_scene.is_node_ready(): break
+	await process_frame
+	await until(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("spine.tscn"), "in a duel: %s" % current_scene)
 	check(root.get_node("Updater")._in_play(), "an update waits for the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
@@ -2900,9 +2902,8 @@ func test_salt_exported_builds_have_no_dev_menu() -> void:
 	check(not "get_cmdline" in FileAccess.get_file_as_string("res://scripts/debug_menu.gd"), "and no launch switch turns it on")
 	menu.enabled = Config.dev_build(true)
 	change_scene_to_file("res://scenes/title.tscn")
-	for i in 60:
-		await process_frame
-		if current_scene != null and current_scene.is_node_ready(): break
+	await process_frame
+	await until(func(): return current_scene != null and current_scene.is_node_ready())
 	check(current_scene != null and current_scene.scene_file_path.ends_with("title.tscn"), "on the title")
 	for i in 3: await thumb(i, Vector2(300 + i * 60, 300), true)
 	check(menu.box == null, "three fingers on the title open nothing")

@@ -1003,6 +1003,7 @@ func const_chart(lead: Dictionary) -> Control:
 	paper.add_child(secret)
 	for storm:Dictionary in logbook.data["storms"]:
 		var sail:=label("···",19,"#7a725b")
+		sail.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sail.position=_chart_pos(chart_rect,Rules.point(storm["at"]))
 		paper.add_child(sail)
 	return paper
