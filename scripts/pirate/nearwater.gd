@@ -916,7 +916,7 @@ func _board_tick(dt: float, axis: Vector2) -> void:
 	if bout!=null: bout.tick(board)
 	marker.visible=board.sword_telegraph()
 	marker.position=board_enemy.position
-	if marker.visible and not warning: get_node("/root/Subs").cue("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
+	if marker.visible and not warning: get_node("/root/Subs").warn("[The captain readies a cut]" if board.answer_due()=="parry" else "[The captain winds up a heavy blow]")
 	if before!=board.vigour: _save()
 	_board_done()
 
@@ -964,6 +964,7 @@ func _board_tricks() -> void:
 
 func _board_done() -> void:
 	if board.step=="fight": return
+	get_node("/root/Subs").call_off()
 	var won:=board.step=="charter"
 	logbook.end_boarding(won)
 	_save()

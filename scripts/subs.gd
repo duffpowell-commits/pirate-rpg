@@ -11,6 +11,7 @@ var _queue: Array[String] = []
 var _label: Label
 var _bg: PanelContainer
 var _left := 0.0
+var _blow := ""                        # the wind-up warn() last wrote out
 var _owed := 0.0                       # time left on a sound that a warning cut into
 var hush := false                      # a card is up: sounds in [brackets] wait behind it, so they never cover its buttons
 
@@ -54,6 +55,31 @@ func cue(sound: String) -> void:
 	say(sound)
 
 
+## The sound of a blow being wound up. The next one is along before a caption can be read twice, so it doesn't
+## wait in line: it takes the place of the last one, and of any sound still showing.
+func warn(sound: String) -> void:
+	call_off()
+	var before := _queue.size()
+	cue(sound)
+	if _queue.size() == before: return     # captions are off
+	_queue.push_front(_queue.pop_back())
+	_blow = sound
+	_owed = 0.0                            # time owed to a waiting sound isn't this one's
+	if _left > 0.0 and _is_sound(_label.text): _left = 0.0
+
+
+## That blow is over with, or the fight is: stop announcing it.
+func call_off() -> void:
+	if _blow == "": return
+	if _queue.has(_blow):
+		_queue.erase(_blow)
+		_owed = 0.0                           # only a caption at the head of the line is owed time, and this was it
+	elif _label.text == _blow and _left > 0.0:
+		_left = 0.0
+		_bg.visible = false
+	_blow = ""
+
+
 ## For what a player has to know, whether or not captions are on.
 func tell(line: String) -> void:
 	if not _queue.has(line) and showing() != line: _queue.append(line)
@@ -61,6 +87,7 @@ func tell(line: String) -> void:
 
 func clear() -> void:
 	_queue.clear()
+	_blow = ""
 	_left = 0.0
 	_owed = 0.0
 	hush = false

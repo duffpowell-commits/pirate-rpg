@@ -137,6 +137,7 @@ func _paper_look() -> StyleBox:
 
 
 func _clear() -> void:
+	if story.stage!="duel": get_node("/root/Subs").call_off()
 	for child in overlay.get_children():
 		overlay.remove_child(child)
 		child.queue_free()
@@ -262,7 +263,7 @@ func _physics_process(dt:float) -> void:
 		if bout!=null: bout.tick(story.duel)
 		hint.position=cast.position
 		hint.visible=story.duel.sword_telegraph()
-		if hint.visible and not was: get_node("/root/Subs").cue("[Slate raises a cut]" if story.duel.answer_due()=="parry" else "[Slate winds up a heavy blow]")
+		if hint.visible and not was: get_node("/root/Subs").warn("[Slate raises a cut]" if story.duel.answer_due()=="parry" else "[Slate winds up a heavy blow]")
 		if story.stage!="duel":
 			scene_hint="The line is still open. You can face the Commodore again."
 			_save()

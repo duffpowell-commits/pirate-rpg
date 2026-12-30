@@ -2013,6 +2013,61 @@ func test_salt_captions_wait_behind_a_card() -> void:
 	keep(SEA_SAVE, {})
 
 
+## A wind-up caption is about the blow on its way. It never queues behind an old one, and it ends with the fight.
+## (A blow comes round faster than its caption takes to read, so waiting in line put them blows behind.)
+func test_salt_a_blow_caption_is_never_an_old_blow() -> void:
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "ledger_hunter"
+	deck.boarding = true
+	deck.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	var subs: Node = root.get_node("Subs")
+	for view in [["nearwater", SEA_SAVE, deck.snapshot()], ["finale", WATCH_SAVE, tale.snapshot()]]:
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		keep(view[1], view[2])
+		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1280, 720))
+		play.set_physics_process(false)   # the test drives both clocks
+		subs.set_process(false)
+		subs.clear()
+		var fight: RefCounted = play.story.duel if view[0] == "finale" else play.board
+		var blows := 0
+		var late := []
+		var warned := false
+		for tick in 1200:
+			fight.vigour = 6              # he only stands there and takes it
+			play._physics_process(1.0 / 60.0)
+			subs._process(1.0 / 60.0)
+			var warning: bool = fight.sword_telegraph()
+			if warning and not warned: blows += 1
+			var says: String = subs.showing()
+			if warning and not says.contains("cut" if fight.answer_due() == "parry" else "heavy blow"): late.append("blow %d says '%s'" % [blows, says])
+			warned = warning
+		check(blows > 8, "%s: enough blows to judge by: %d" % [view[0], blows])
+		check(late.is_empty(), "%s: the caption names the blow being wound up: %d wrong ticks, first %s" % [view[0], late.size(), late.slice(0, 1)])
+		fight.danger_clock = float(fight.rival_profile()["telegraph"]) + 0.01
+		fight.stagger = 0.0
+		play._physics_process(1.0 / 60.0)
+		subs._process(0.0)
+		check(subs.showing() != "", view[0] + ": a last wind-up is on screen")
+		fight.vigour = 1
+		for tick in 60:
+			if fight.step != "fight": break
+			play._physics_process(1.0 / 60.0)
+		check(fight.step != "fight", view[0] + ": the fight is over")
+		subs._process(0.0)
+		check(subs.showing() == "", "%s: no blow is announced after it: '%s'" % [view[0], subs.showing()])
+		subs.clear()
+		subs.set_process(true)
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
+
+
 func in_reach(button: Control) -> Rect2:
 	var box := button.get_global_rect()
 	var over := in_scroll(button)
