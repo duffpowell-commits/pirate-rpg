@@ -1406,12 +1406,15 @@ func test_salt_an_ending_clears_the_fight_off_the_screen() -> void:
 			sea.target = sea.boat + Vector2(9, 3)
 			sea.hull = 1
 			sea.enemy_wait = 1.0
+			sea.guns_wait = 0.0
 		keep(SEA_SAVE, sea.snapshot())
 		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
 		play.set_physics_process(false)
 		var warned := false
+		var orders := ""
 		for tick in 900:
 			if play.curtain > 0.0: break
+			orders = play.aside.text
 			play._physics_process(1.0 / 60.0)
 			var shouting: bool = is_instance_valid(play.canvas._shout) and play.canvas._shout.visible
 			warned = warned or shouting
@@ -1422,16 +1425,50 @@ func test_salt_an_ending_clears_the_fight_off_the_screen() -> void:
 		var before: Dictionary = play.logbook.snapshot()
 		check(not play.canvas._shout.visible, ending + ": nothing is shouted over it")
 		var pads: Array = [play.board_guard, play.board_dash, play.board_swing, play.board_trick] if ending == "boarding" else [play.port_fire, play.starboard_fire, play.dock]
-		for pad: Button in pads: check(pad.disabled, "%s: %s is off" % [ending, pad.text])
+		for pad: Button in pads: check(put_away(pad), "%s: %s is off and says nothing" % [ending, pad.text])
 		if ending == "boarding": check(play.place.text.contains("THEIR CAPTAIN 0"), "and their captain reads 0")
+		else:
+			check(orders.contains("Press FIRE"), "you were lined up when it hit: " + orders)
+			check(play.place.text == "YOUR SHIP 0 / %d" % play.logbook.max_hull, "your ship reads 0: " + play.place.text)
+			check(play.task.text == "" and play.aside.text == "", "and nothing tells you to turn or fire: " + play.task.text + play.aside.text)
 		play._update()
 		check(play.logbook.snapshot() == before, ending + ": only the screen changed")
 		for tick in 400:
 			if play.curtain <= 0.0: break
 			play._physics_process(1.0 / 60.0)
 		check(play.curtain <= 0.0 and not play._held(), ending + ": then on with it")
+		if ending == "your ship": check(play.logbook.port >= 0 or play.place.text.contains("Ship health"), "back to the usual words: " + play.place.text)
 		await leave_window(play)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+func put_away(pad: Button) -> bool:
+	var why := pad.get_node_or_null("Why") as Label
+	return pad.disabled and (why == null or why.text == "")
+
+
+## The last duel's ending does the same, won or lost.
+func test_salt_the_last_duels_ending_clears_the_screen() -> void:
+	for won in [true, false]:
+		var tale := LastWatch.new()
+		tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+		tale.pick("steel")
+		for action in ["set_receipt", "take_guard"]:
+			tale.foot = tale.marker()
+			tale.interact(action)
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		keep(WATCH_SAVE, tale.snapshot())
+		var play = await in_window("res://scenes/pirate/finale.tscn", Vector2i(1280, 720))
+		play.set_physics_process(false)
+		for tick in 60: play._physics_process(1.0 / 60.0)
+		var before: String = JSON.stringify(play.story.snapshot())
+		play._let_down(won)
+		check(play.curtain > 0.0, "the ending plays")
+		for pad: Button in [play.guard, play.dodge, play.cut, play.tricks]: check(put_away(pad), "%s is off and says nothing" % pad.text)
+		check(play.status.text.ends_with(" 0"), "whoever fell reads 0: " + play.status.text)
+		check(JSON.stringify(play.story.snapshot()) == before, "only the screen changed")
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, WATCH_SAVE]: keep(path, {})
 
 
 ## He brought his tea, and it stays level through his own cuts.

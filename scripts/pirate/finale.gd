@@ -26,6 +26,7 @@ var thumb:Control
 var deck_action:Button
 var cut:Button
 var guard:Button
+var tricks:Button
 var dodge:Button
 var status:Label
 var compass:Control
@@ -194,7 +195,8 @@ func _draw() -> void:
 				dodge=Big.button("DODGE",_dodge,"Avoids a heavy blow")
 				cut=Big.main(Big.button("ATTACK",_strike))
 				Big.explain(cut,"Wait for an opening")
-				overlay.duel_pad(cut,guard,dodge,Big.button("TRICKS",_tricks,"Special class moves"))
+				tricks=Big.button("TRICKS",_tricks,"Special class moves")
+				overlay.duel_pad(cut,guard,dodge,tricks)
 			else:
 				deck_action=Big.main(Big.button("",_objective))
 				overlay.pin(deck_action,Vector2(900,594),Vector2(356,104))
@@ -354,9 +356,10 @@ func _let_down(won:bool) -> void:
 		return
 	curtain=watch
 	overlay.shout("")
+	status.text="YOUR HEALTH %d   ·   %s 0" % [story.duel.vigour,str(story.duel.rival_profile()["name"]).to_upper()] if won else "YOUR HEALTH 0"
 	caption.text=story.duel.exchange
 	beats.text=""
-	for pad:Button in [guard,dodge,cut]: pad.disabled=true
+	Big.rest([guard,dodge,cut,tricks])
 
 
 func _tricks() -> void:

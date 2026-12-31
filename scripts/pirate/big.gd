@@ -41,6 +41,13 @@ static func explain(b: Button, why: String) -> void:
 	_dress(b)
 
 
+## Nothing left to press: greyed, and the line under each one no longer says when to.
+static func rest(pads: Array) -> void:
+	for b: Button in pads:
+		b.disabled = true
+		explain(b,"")
+
+
 ## The one button that moves the story on. It turns gold when it can be pressed.
 static func main(b: Button) -> Button:
 	b.set_meta("main",true)

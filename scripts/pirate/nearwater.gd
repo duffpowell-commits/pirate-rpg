@@ -361,13 +361,16 @@ func _update() -> void:
 			task.text=board.exchange
 			aside.text=""
 			canvas.shout("")
-			for pad:Button in [board_guard,board_dash,board_swing,board_trick]: pad.disabled=true
-			Big.explain(board_swing,"")
+			Big.rest([board_guard,board_dash,board_swing,board_trick])
 		elif is_instance_valid(dock):  # a ship going down, theirs or yours
 			compass.rest()
 			canvas.shout("")
 			job_button.hide()
-			for pad:Button in [port_fire,starboard_fire,dock]: pad.disabled=true
+			if wreck_at==Vector3.INF:  # yours. The rules have already repaired you, so the words wait for the harbour
+				place.text="YOUR SHIP 0 / %d" % logbook.max_hull
+				task.text=""
+				aside.text=""
+			Big.rest([port_fire,starboard_fire,dock])
 		return
 	if logbook.boarding:
 		compass.rest()
