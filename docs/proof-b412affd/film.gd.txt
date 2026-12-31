@@ -1,0 +1,75 @@
+extends SceneTree
+## Evidence film for PR #18. The real shore scene at LOW, walked with the scene's own stick; only the camera is mine.
+## The shore position is a made-up fixture (rules object opened at the port), NOT an earned save.
+const Waters := preload("res://scripts/pirate/nearwater_rules.gd")
+const SaveFile := preload("res://scripts/save_game.gd")
+const Sword := preload("res://scripts/pirate/voyage.gd")
+var cam: Camera3D
+var note: Label
+func _initialize() -> void: go.call_deferred()
+func arg(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="): return a.get_slice("=", 1)
+	return d
+func keep(path: String, s: Dictionary) -> void:
+	var f := SaveFile.new(); f.path = path; f.write(s); f.free()
+func bone(f: Node3D, id: String) -> Vector3:
+	return f.sk.global_transform * f.sk.get_bone_global_pose(f.sk.find_bone(id)).origin
+func go() -> void:
+	await process_frame
+	load("res://scripts/salt/look.gd").force = "low"
+	var port := int(arg("port", "3"))
+	var mode := arg("mode", "talk")
+	var cap := Sword.new(); cap.create(0, 0, [1, 1, 1, 0, 0, 0], 5)
+	keep("user://pirate_voyage_v1.json", cap.snapshot())
+	var sea := Waters.new(); sea.open(0, 0, 200)
+	sea.port = port; sea.last_port = port; sea.foot = Vector2(0, 1.4)
+	if not sea.visited.has(port): sea.visited.append(port)
+	keep("user://pirate_nearwater_v1.json", sea.snapshot())
+	change_scene_to_file("res://scenes/pirate/nearwater.tscn")
+	await process_frame
+	while current_scene == null or not current_scene.is_node_ready(): await process_frame
+	var s: Node = current_scene
+	var who: Node3D = s.guest if mode == "talk" else s.driver
+	cam = Camera3D.new(); cam.far = 700; cam.fov = 38; s.add_child(cam); cam.make_current()
+	var layer := CanvasLayer.new(); layer.layer = 90; root.add_child(layer)
+	note = Label.new(); note.position = Vector2(14, 8); note.add_theme_font_size_override("font_size", 26)
+	note.add_theme_color_override("font_outline_color", Color.BLACK); note.add_theme_constant_override("outline_size", 8); layer.add_child(note)
+	for c in s.get_children(): if c is CanvasLayer: c.visible = false
+	print("PORT ", s.logbook.port_data(port)["name"], " look ", who.look, " light ", load("res://scripts/salt/look.gd").light())
+	for i in 30: await process_frame
+	if mode == "talk":
+		s.logbook.story(0, "hear")          # the port's own first conversation
+		print("LINE ", s.logbook.line, " left ", s.logbook.line_left)
+	var was := {}
+	var was_q := {}
+	for i in int(arg("frames", "150")):
+		var axis := Vector2.ZERO
+		if mode == "talk":
+			if i >= 60: axis = Vector2(0.25, 1.0)
+		elif i >= 20 and i < 75: axis = Vector2(0, 1)
+		s.stick.axis = axis
+		var p: Vector3 = who.global_position
+		if mode == "talk":
+			cam.global_position = p + Vector3(-0.75, 1.35, 2.6); cam.look_at(p + Vector3(0, 1.12, 0))
+		else:
+			cam.global_position = p + Vector3(2.7, 0.75, 0.0); cam.look_at(p + Vector3(0, 0.55, 0))
+		await process_frame
+		var row := "f%03d" % i
+		if mode == "talk":
+			var d: float = who.global_position.distance_to(s.driver.global_position)
+			var jaw: float = who._showing.get("jaw", 0.0)
+			var hl := bone(who, "hand_l"); var hr := bone(who, "hand_r")
+			var ml: float = (hl - was.get("l", hl)).length(); var mr: float = (hr - was.get("r", hr)).length()
+			was = {"l": hl, "r": hr}
+			row += "  %.2f m  talking %s  jaw %.2f  hand move L %.1f R %.1f cm" % [d, who.talking, jaw, ml * 100, mr * 100]
+		else:
+			for side in ["l", "r"]:
+				var q: Quaternion = who.sk.get_bone_pose_rotation(who.sk.find_bone("calf_" + side))
+				var turn := rad_to_deg(was_q.get(side, q).angle_to(q)); was_q[side] = q
+				var hip := bone(who, "thigh_" + side); var knee := bone(who, "calf_" + side); var foot := bone(who, "foot_" + side)
+				row += "  %s turn %.0f knee %.0f shin %.1fcm" % [side.to_upper(), turn, rad_to_deg((hip - knee).angle_to(foot - knee)), (foot - knee).length() * 100]
+			row += "  speed %.1f" % who.speed
+		note.text = row
+		print("ROW ", row)
+	quit()
