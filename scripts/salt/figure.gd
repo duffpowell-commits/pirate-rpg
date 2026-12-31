@@ -104,6 +104,7 @@ var _lid := 1.5                        # seconds to the next blink
 var _winks := 0
 var _said := ""
 var _talk_t := 0.0
+var _stand := "idle"                   # how they stood last frame
 var _parts: Array[MeshInstance3D] = []
 var _held: Node3D
 var _gear := ""                        # the class weapon whose whole outfit is on
@@ -580,6 +581,9 @@ func _pose(dt: float) -> void:
 	out.resize(n); alt.resize(n)
 	# Legs first: stand, walk or run by real ground speed.
 	var stand := "ready" if duelling else ("talk" if talking else "idle")
+	# The hands ease in and out of a talk. They end in different places, so a straight swap would jump.
+	if stand != _stand and "talk" in [stand, _stand] and _clip == "" and dt > 0.0: _blend(0.28)
+	_stand = stand
 	var hip := _sample(stand, fmod(_idle, (_tracks[stand][0] as Animation).length), out)
 	# Setting off and pulling up each take a sixth of a second, so no leg snaps from standing to full stride.
 	_gait = move_toward(_gait, smoothstep(0.1, 0.9, speed), dt * 6.0)
