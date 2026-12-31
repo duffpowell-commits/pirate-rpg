@@ -736,6 +736,33 @@ func test_salt_beasts_are_carved_and_dive() -> void:
 	await leave_window(play)
 
 
+## Vig saw FIRE RIGHT lit while the top line still said to wait for it to come up. What it says and what you can do agree.
+func test_salt_the_ravel_never_says_wait_when_you_can_fire() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.boat = Vector2(-8, -60)
+	sea.begin("monster")
+	sea.target = sea.boat + Vector2(9, 0)
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	play.set_physics_process(false)
+	for under in [true, false]:
+		for note in ["", "It’s underwater. Wait for it to come up."]:
+			play.logbook.enemy_wait = 0.9 if under else 3.0
+			play.logbook.line = note
+			play.logbook.line_left = 5.0 if note != "" else 0.0
+			play._update()
+			check(play.task.text.contains("Wait for it") == under, "%s it says '%s'" % ["underwater" if under else "on top", play.task.text])
+	play.logbook.line = "You hit it!"
+	play.logbook.line_left = 5.0
+	play._update()
+	check(play.task.text == "You hit it!", "other news still shows")
+	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
 ## They move their own bodies: swimming, rearing back before a blow, flinching at a hit, rolling over when beaten.
 ## And only their bodies: the rules never hear about any of it.
 func test_salt_beasts_move_their_bodies() -> void:

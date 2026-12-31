@@ -411,6 +411,8 @@ func _update() -> void:
 			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
 			place.text="YOUR SHIP %d / %d   ·   %s %d / %d" % [logbook.hull,logbook.max_hull,str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())]
 			task.text=words if not words.is_empty() else str(foe["label"])
+			# Once it's up, no line may still tell you to wait for it. The one below says what to do.
+			if logbook.battle=="monster" and logbook.surfaced() and task.text.contains("Wait for it to come up"): task.text=""
 			var gap:float=logbook.boat.distance_to(logbook.target)
 			aside.text="It’s underwater. Wait for it to come up." if not logbook.surfaced() else ("Too far away. Get closer." if gap>float(logbook.data["sea_fight"]["gun_range"]) else \
 				("Turn until it’s straight out to your left or right." if side=="" else "Lined up! Press FIRE %s." % ("LEFT" if side=="port" else "RIGHT")))
