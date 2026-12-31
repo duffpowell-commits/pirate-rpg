@@ -11,12 +11,30 @@ const CLIPS = preload("res://assets/salt/clips.res")
 const BLOB = preload("res://shaders/salt/blob.gdshader")
 const TAILS := ["a", "b", "c", "d", "e"]
 const UPPER := ["spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
-## clip, first second, last second, seconds it takes on screen, body speed that still shows the legs
+## clip, first second, last second, seconds it takes on screen, and the second of the clip that touches (0: nothing does)
 const MOVES := {
-	"cut_a": ["cut_a", 0.10, 0.43, 0.26], "cut_b": ["cut_b", 0.12, 0.53, 0.30], "cut_c": ["cut_c", 0.42, 1.30, 0.52],
-	"lunge": ["chop", 0.24, 1.00, 0.55], "roll": ["roll", 0.08, 1.05, 0.52], "hurt": ["hurt", 0.0, 0.33, 0.34],
-	"hurt_head": ["hurt_head", 0.0, 0.43, 0.40], "knock": ["knock", 0.0, 0.80, 0.62], "stagger": ["stagger", 0.0, 1.05, 1.2],
-	"clash": ["block", 0.62, 1.20, 0.42], "fall": ["fall", 0.0, 2.2, 1.7], "take": ["take", 0.0, 2.0, 1.6], "yes": ["yes", 0.0, 2.5, 2.2]}
+	"slash_up": ["cut_a", 0.10, 0.43, 0.26, 0.25], "slash_back": ["cut_b", 0.12, 0.53, 0.30, 0.23], "spin": ["cut_c", 0.42, 1.30, 0.52, 0.70], "twirl": ["cut_c", 0.44, 1.24, 0.45, 0.70],
+	"thrust": ["dash", 0.06, 0.71, 0.34, 0.36], "jab": ["thrust_l", 0.14, 0.55, 0.26, 0.28], "hook": ["hook", 0.04, 0.47, 0.30, 0.26],
+	"slam": ["throw", 0.22, 0.85, 0.46, 0.44], "hew": ["hew", 0.0, 0.35, 0.36, 0.16], "chop": ["chop", 0.24, 0.90, 0.42, 0.42],
+	"scoop": ["heavy", 0.39, 1.18, 0.50, 0.79], "fell": ["heavy", 2.40, 3.35, 0.72, 2.80], "charge": ["charge", 0.05, 0.80, 0.55, 0.36],
+	"throw": ["throw", 0.0, 1.10, 0.70, 0.44], "cast": ["cast", 0.0, 0.50, 0.55, 0.10], "whirl": ["cut_c", 0.20, 1.60, 0.80, 0.0],
+	"feint": ["cut_a", 0.02, 0.20, 0.16, 0.0], "flourish": ["salute", 0.0, 0.30, 0.30, 0.0], "yield": ["kneel", 0.0, 0.62, 0.42, 0.0],
+	"shove": ["shove", 0.05, 0.75, 0.62, 0.0], "ward": ["block", 0.10, 0.55, 0.34, 0.0], "ward_long": ["block", 0.08, 0.70, 0.70, 0.0],
+	"duck": ["land", 0.06, 0.90, 0.62, 0.0], "leap": ["leap", 0.0, 0.40, 0.30, 0.0], "land": ["land", 0.0, 0.80, 0.50, 0.0],
+	"bind": ["kneel", 0.0, 1.0, 0.80, 0.0], "sip": ["sip", 0.05, 1.25, 0.90, 0.0], "call": ["yes", 0.23, 1.60, 0.90, 0.0],
+	"roll": ["roll", 0.08, 1.05, 0.52, 0.0], "hurt": ["hurt", 0.0, 0.33, 0.34, 0.0], "hurt_head": ["hurt_head", 0.0, 0.43, 0.40, 0.0],
+	"reel": ["knock", 0.0, 0.13, 0.20, 0.0], "jolt": ["knock", 0.02, 0.20, 0.24, 0.0], "fumble": ["stagger", 0.08, 0.80, 0.70, 0.0], "clash": ["block", 0.62, 1.20, 0.42, 0.0],
+	"fall": ["fall", 0.25, 1.75, 1.05, 0.0], "rise": ["rise", 0.0, 1.53, 1.25, 0.0], "kneel": ["kneel", 0.0, 0.95, 0.75, 0.0],
+	"salute": ["salute", 0.0, 0.60, 1.10, 0.0], "take": ["take", 0.0, 2.0, 1.6, 0.0], "yes": ["yes", 0.0, 2.5, 2.2, 0.0]}
+## A rival's blow, driven by the fight's own clock: clip, start, arm right back, steel arrives, end.
+const BLOWS := {
+	"slash": ["cut_a", 0.0, 0.165, 0.262, 0.43], "back": ["cut_b", 0.0, 0.12, 0.23, 0.53], "thrust": ["dash", 0.0, 0.20, 0.36, 0.71],
+	"fell": ["heavy", 2.20, 2.58, 2.80, 3.35], "chop": ["chop", 0.0, 0.24, 0.42, 0.90], "slam": ["throw", 0.0, 0.22, 0.44, 0.85]}
+const CUTS := ["slash_up", "slash_back", "spin", "twirl", "thrust", "jab", "hook", "slam", "hew", "chop", "scoop", "fell"]
+const FEET_FREE := ["slash_up", "slash_back", "spin", "twirl", "jab", "hook", "hew", "slam", "block", "clash", "ward", "rebound", "hurt", "hurt_head", "salute"]
+const FAR_REACH := ["scoop", "hook", "whirl", "chop", "thrust"]      # these start with the arm a long way from guard
+const OFF_FEET := ["roll", "fall", "rise", "leap", "land", "jolt", "reel", "charge"]
+const DOWN := ["fall", "kneel"]         # these stay where they end until something else is asked
 const WALK_SPEED := 1.45               # ground each clip covers in a second at its own pace
 const RUN_SPEED := 3.7
 const ELBOW_ROOM := 1.55
@@ -59,6 +77,7 @@ var _seek := -1.0                      # >= 0: the fight clock is driving this m
 var _hold := false
 var _legs_free := false
 var _stride := 0.0
+var _gait := 0.0                       # 0 standing, 1 on the move
 var _idle := 0.0
 var _last := Vector3.INF
 var _vel := Vector3.ZERO
@@ -66,6 +85,13 @@ var _heading := 0.0
 var _twist := 0.0
 var _combo := 0
 var _combo_t := 0.0
+var _next: Array = []                  # the rest of a move made of several
+var _due: Array = []                   # [seconds, what then]: a hit is felt when the blade arrives, not when the thumb lands
+var _style := {}                       # this class's own cuts and tricks (assets/pirate.json "fight_moves")
+var _touch := 0.0                      # seconds into the move that something is touched
+var _blow := ""
+var _legs := []                        # [thigh, calf, foot, where it is planted (world), how firmly it is held, letting go]
+var _blows_n := 0
 var _mood := ""
 var _mood_t := 0.0
 var _flash := 0.0
@@ -203,11 +229,11 @@ func _express(dt: float) -> void:
 	if _live == null: return
 	feel = ""
 	if _mood_t > 0.0 and FEEL.has(_mood): feel = _mood
-	elif action in ["fall", "stagger", "knock"]: feel = "hurt"
+	elif action in ["fall", "stagger", "reel", "jolt", "fumble"]: feel = "hurt"
 	elif action.ends_with("_blow"): feel = "strain"
-	elif action in ["block", "clash", "roll"]: feel = "brace"
+	elif action in ["block", "clash", "roll", "ward", "ward_long", "shove", "duck"]: feel = "brace"
 	elif duelling: feel = "guard"
-	elif action in ["yes", "take"]: feel = "glad"
+	elif action in ["yes", "take", "salute"]: feel = "glad"
 	var want: Dictionary = (FEEL[feel] as Dictionary).duplicate() if feel != "" else {}
 	if talking:                        # syllables, and a brow that goes with them
 		var beat := absf(sin(_idle * 8.3) + 0.6 * sin(_idle * 13.7)) / 1.6
@@ -237,6 +263,8 @@ func _bind() -> void:
 		_now.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
 		_off.append(Quaternion.IDENTITY)
 	_pelvis = sk.find_bone("pelvis")
+	_legs.clear()
+	for side in ["_l", "_r"]: _legs.append([sk.find_bone("thigh" + side), sk.find_bone("calf" + side), sk.find_bone("foot" + side), Vector3.INF, 0.0, false])
 	for id in ["spine_01", "spine_02", "spine_03"]: _spine.append(sk.find_bone(id))
 	for id in CLIPS.get_animation_list():
 		var clip: Animation = CLIPS.get_animation(id)
@@ -291,6 +319,7 @@ func _shade_patch() -> void:
 
 ## Class weapons that have no carved model yet still sit in the fist and follow the arm.
 func wield(asset: String) -> void:
+	_style = Art.catalog().get("fight_moves", {}).get(asset, {})
 	var gear := asset if look == "captain" and Art.catalog().get("class_gear", {}).has(asset) else ""
 	if gear != _gear:
 		_gear = gear
@@ -318,28 +347,96 @@ func wield(asset: String) -> void:
 
 func act(move: String) -> void:
 	if move == "cut":
-		move = ["cut_a", "cut_b", "cut_c"][_combo]
-		_combo = (_combo + 1) % 3
+		var cuts: Array = _style.get("cuts", ["slash_up", "slash_back", "spin"])
+		move = cuts[_combo % cuts.size()]
+		_combo = (_combo + 1) % cuts.size()
 		_combo_t = 1.1
-		mood("shout", 0.45)
 	if not MOVES.has(move): return
 	var m: Array = MOVES[move]
-	_begin(move, m[0], m[1], m[2], m[3], 0.07)
-	if move.begins_with("hurt") or move == "knock":
+	_begin(move, m[0], m[1], m[2], m[3], {"rise": 0.22, "scoop": 0.17}.get(move, 0.11 if move in FAR_REACH else 0.07))
+	_touch = _touch_of(move)
+	if CUTS.has(move): mood("shout", 0.45)
+	if move in ["hurt", "hurt_head", "reel", "jolt"]:
 		mood("hurt", 0.6)
 		_flash = 1.0
+
+
+## One move after another, as one: a feint and then the thrust.
+func play(moves: Array) -> void:
+	if moves.is_empty(): return
+	act(str(moves[0]))
+	_next = moves.slice(1)
+
+
+## This class's own trick, 0 to 2; 3 is a shout for the crew. One that fails starts the same and stumbles.
+func trick(index: int, works: bool) -> void:
+	var own: Array = _style.get("tricks", [])
+	var moves: Array = own[index] if index < own.size() else ["call"]
+	play(moves if works else [moves[0], "fumble"])
+
+
+func _touch_of(move: String) -> float:
+	var m: Array = MOVES[move]
+	return m[3] * (m[4] - m[1]) / (m[2] - m[1]) if m[4] > 0.0 else 0.0
+
+
+## Seconds until the last thing this move will hit is hit. 0 when nothing is on its way.
+func lands_in() -> float:
+	if _clip == "" or _seek >= 0.0: return 0.0
+	var last := maxf(0.0, _touch - _t)
+	var so_far := _for - _t
+	for move in _next:
+		var at := _touch_of(move)
+		if at > 0.0: last = so_far + at
+		so_far += MOVES[move][3]
+	return last
+
+
+func soon(wait: float, what: Callable) -> void:
+	if wait <= 0.0: what.call()
+	else: _due.append([wait, what])
+
+
+func waiting() -> bool:
+	return not _due.is_empty()
+
+
+## Take the place of someone who looks the same, mid-breath.
+func carry_on(other: Node3D) -> void:
+	_idle = other._idle
+	_heading = other._heading
+	rotation.y = other.rotation.y
+	_last = Vector3.INF
+
+
+## A new fight: nothing left over from the last one.
+func fresh() -> void:
+	_due.clear()
+	_next = []
+	_combo = 0
+	if action != "": _end()
+
+
+## The blade met another one: back the way it came.
+func rebound() -> void:
+	if not CUTS.has(action): return
+	var at := _clip_time()
+	_begin("rebound", _clip, at, maxf(_from, at - 0.17), 0.20, 0.03)
 
 
 ## A move whose end is the fight's clock: the warning before a blow. `left` is seconds to contact.
 func wind_up(heavy: bool, left: float, whole: float) -> void:
 	var id := "heavy_blow" if heavy else "quick_blow"
-	if action != id:
-		_begin(id, "heavy" if heavy else "cut_a", 2.20 if heavy else 0.0, 3.35 if heavy else 0.43, 1.0, 0.12)
+	if action != id or _seek < 0.0:
+		var all: Dictionary = Art.catalog().get("rival_moves", {})
+		var mine: Array = (all.get(look, all.get("anyone", {})) as Dictionary).get("heavy" if heavy else "quick", ["fell" if heavy else "slash"])
+		_blow = str(mine[_blows_n % mine.size()])
+		_blows_n += 1
+		_begin(id, BLOWS[_blow][0], BLOWS[_blow][1], BLOWS[_blow][4], 1.0, 0.12)
+	var b: Array = BLOWS[_blow]
 	var u := 1.0 - clampf(left / maxf(whole, 0.01), 0.0, 1.0)
-	var top := 2.58 if heavy else 0.165           # arm all the way back
-	var hit := 2.80 if heavy else 0.262           # steel arrives
 	var tell := 1.0 - 0.13 / maxf(whole, 0.2)
-	_seek = lerpf(_from, top, ease(clampf(u / tell, 0, 1), 0.35)) if u < tell else lerpf(top, hit, (u - tell) / (1.0 - tell))
+	_seek = lerpf(b[1], b[2], ease(clampf(u / tell, 0, 1), 0.35)) if u < tell else lerpf(b[2], b[3], (u - tell) / (1.0 - tell))
 
 
 ## The blow has landed (or been stopped): let the arm finish.
@@ -361,8 +458,9 @@ func release(move: String) -> void:
 	if action == move: _end()
 
 
-func stagger(seconds: float) -> void:
-	_begin("stagger", "stagger", 0.0, 1.05, maxf(seconds, 0.4), 0.08)
+## Off balance and open. After a hit it carries on swaying instead of starting again.
+func stagger(seconds: float, already := false) -> void:
+	_begin("stagger", "stagger", 0.42 if already else 0.0, 1.05, maxf(seconds, 0.4), 0.14 if already else 0.08)
 	mood("hurt", seconds)
 
 
@@ -374,17 +472,20 @@ func _begin(move: String, clip: String, from: float, to: float, seconds: float, 
 	_for = seconds
 	_t = 0.0
 	_seek = -1.0
-	_hold = false
-	_legs_free = move.begins_with("cut") or move == "block" or move == "clash" or move == "hurt"
+	_touch = 0.0
+	_next = []
+	_hold = move in DOWN
+	_legs_free = FEET_FREE.has(move)
 	_blend(fade)
 
 
 func _end() -> void:
+	var slow := action in ["reel", "jolt"]
 	action = ""
 	_clip = ""
 	_seek = -1.0
 	_hold = false
-	_blend(0.16)
+	_blend(0.26 if slow else 0.16)
 
 
 func _blend(seconds: float) -> void:
@@ -406,9 +507,17 @@ func _process(dt: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - dt * 7.0)
 		for p in _parts: p.set_instance_shader_parameter("flash", _flash * 0.12)
+	for i in range(_due.size() - 1, -1, -1):
+		_due[i][0] -= dt
+		if _due[i][0] <= 0.0: (_due.pop_at(i)[1] as Callable).call()
 	if _clip != "" and _seek < 0.0:
 		_t += dt
-		if _t >= _for and not _hold: _end()
+		if _t >= _for and not _hold:
+			if _next.is_empty(): _end()
+			else:
+				var rest := _next
+				act(str(rest.pop_front()))
+				_next = rest
 	_express(dt)
 	_pose(dt)
 
@@ -476,8 +585,10 @@ func _pose(dt: float) -> void:
 	if stand != _stand and "talk" in [stand, _stand] and _clip == "" and dt > 0.0: _blend(0.28)
 	_stand = stand
 	var hip := _sample(stand, fmod(_idle, (_tracks[stand][0] as Animation).length), out)
-	if speed > 0.0:
-		var go := smoothstep(0.1, 0.9, speed)
+	# Setting off and pulling up each take a sixth of a second, so no leg snaps from standing to full stride.
+	_gait = move_toward(_gait, smoothstep(0.1, 0.9, speed), dt * 6.0)
+	if _gait > 0.0:
+		var go := _gait
 		var fast := smoothstep(1.9, 3.1, speed)
 		var step: Array[Quaternion] = []
 		step.resize(n)
@@ -489,7 +600,7 @@ func _pose(dt: float) -> void:
 		_mix(out, step, go)
 		hip = hip.lerp(h, go)
 	if _clip != "":
-		var t := _seek if _seek >= 0.0 else lerpf(_from, _to, clampf(_t / maxf(_for, 0.01), 0.0, 1.0))
+		var t := _clip_time()
 		var h := _sample(_clip, t, alt)
 		var legs_keep := _legs_free and speed > 0.6
 		_mix(out, alt, 1.0, legs_keep)
@@ -513,8 +624,59 @@ func _pose(dt: float) -> void:
 		for id in _spine:
 			var g := sk.get_bone_global_pose(id)
 			sk.set_bone_global_pose(id, Transform3D(Basis(Vector3.UP, _twist / 3.0) * g.basis, g.origin))
+	if dt > 0.0: _plant(dt)
 	_look_up()
-	if not _cup.is_empty() and not action in ["fall", "roll", "stagger"]: _carry_cup()
+	if not _cup.is_empty() and not action in ["fall", "rise", "roll", "stagger"]: _carry_cup()
+
+
+## A boot that is on the ground stays there. Every bit of motion is the clip's own: this only holds a planted
+## foot to its spot, and lets go, one foot at a time, once the move has gone on without it.
+func _plant(dt: float) -> void:
+	var free := action in OFF_FEET
+	var out := sk.global_transform
+	for f in _legs.size():
+		var leg: Array = _legs[f]
+		var at: Vector3 = out * sk.get_bone_global_pose(leg[2]).origin
+		var low: bool = at.y - global_position.y < 0.15
+		if leg[3] == Vector3.INF: leg[3] = at
+		var gap := Vector2(at.x - leg[3].x, at.z - leg[3].z).length()
+		if free or not low or gap > 0.9 or (gap > 0.24 and not _legs[1 - f][5]): leg[5] = true
+		leg[4] = move_toward(leg[4], 0.0 if leg[5] else 1.0, dt * 9.0)
+		if leg[5] and leg[4] <= 0.0:       # let go of; it is where the clip has it, and holds there next
+			leg[3] = at
+			leg[5] = free or not low
+		if leg[4] > 0.0: _reach(leg, out.affine_inverse() * at.lerp(Vector3(leg[3].x, at.y, leg[3].z), leg[4]))
+
+
+## Hip, knee and ankle turned just enough to put the ankle at `to` (skeleton space). The boot keeps its own angle.
+func _reach(leg: Array, to: Vector3) -> void:
+	var thigh := sk.get_bone_global_pose(leg[0])
+	var calf := sk.get_bone_global_pose(leg[1])
+	var foot := sk.get_bone_global_pose(leg[2])
+	if foot.origin.distance_to(to) < 0.002: return
+	var a := calf.origin - thigh.origin
+	var b := foot.origin - calf.origin
+	var bend := a.cross(b)
+	if bend.length() < 0.0001: return
+	var far := clampf(to.distance_to(thigh.origin), absf(a.length() - b.length()) + 0.01, (a.length() + b.length()) * 0.998)
+	var want := acos(clampf((far * far - a.length_squared() - b.length_squared()) / (2.0 * a.length() * b.length()), -1.0, 1.0))
+	var knee := Basis(bend.normalized(), want - a.angle_to(b))
+	var end := calf.origin + knee * b - thigh.origin
+	var aim := Basis(Quaternion(end.normalized(), (to - thigh.origin).normalized()))
+	sk.set_bone_global_pose(leg[0], Transform3D(aim * thigh.basis, thigh.origin))
+	sk.set_bone_global_pose(leg[1], Transform3D(aim * knee * calf.basis, thigh.origin + aim * a))
+	sk.set_bone_global_pose(leg[2], Transform3D(foot.basis, thigh.origin + aim * end))
+
+
+## Where in its clip the move is. A stagger rocks at its most off balance until the opening is nearly over,
+## so for as long as they can be hit they look it.
+func _clip_time() -> float:
+	if _seek >= 0.0: return _seek
+	if action == "stagger":
+		var reeling := minf(_t / 0.2, 1.0) * 0.30 if _from == 0.0 else 0.30
+		var up := smoothstep(_for - 0.28, _for, _t)
+		return lerpf(reeling + 0.07 * (1.0 - cos(maxf(0.0, _t - 0.2) * 7.0)), _to, up)
+	return lerpf(_from, _to, clampf(_t / maxf(_for, 0.01), 0.0, 1.0))
 
 
 ## Moving in a duel, the arms stay on guard.
@@ -525,7 +687,7 @@ func _keep_guard(step: Array[Quaternion], guard: Array[Quaternion]) -> void:
 
 ## The clips watch the floor. In a duel the eyes stay on the other sword; otherwise the chin comes up.
 func _look_up() -> void:
-	if action in ["roll", "fall", "stagger", "knock"]: return
+	if action in ["roll", "fall", "rise", "kneel", "stagger", "reel", "jolt", "fumble"]: return
 	var head := sk.find_bone("Head")
 	var g := sk.get_bone_global_pose(head)
 	var now := (g.basis * sk.get_bone_global_rest(head).basis.inverse() * Vector3.BACK).normalized()

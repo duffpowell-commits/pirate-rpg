@@ -4,7 +4,11 @@ extends RefCounted
 ##   Duel.arm(hero, "weapon_gunner")          before a fight
 ##   stage = Duel.new(hero, foe)              when it starts
 ##   stage.tick(voyage)                       every frame, after voyage.fight_tick()
+##   stage.trick(0, true)                     a trick was tried, and whether it worked
+##   stage.close(true)                        the rules say it's over: someone goes down, someone salutes
+## Every reaction waits for the blade that causes it. The rules have already decided; only the picture waits.
 const Art = preload("res://scripts/pirate_assets.gd")
+const Puff = preload("res://scripts/salt/puff.gd")
 const CLEAR := 0.72                    # radians between the camera and the line of the two swords
 var hero: Node3D
 var foe: Node3D
@@ -13,6 +17,7 @@ var _theirs := -1
 var _blows := -1
 var _open := false
 var _evading := false
+var _swing := 0.0
 var _side := -1.0
 
 
@@ -76,6 +81,7 @@ func _init(player: Node3D, rival: Node3D) -> void:
 	foe = rival
 	for pair in [[hero, foe], [foe, hero]]:
 		if moves(pair[0]):
+			pair[0].fresh()
 			pair[0].foe = pair[1]
 			pair[0].duelling = true
 
@@ -104,35 +110,83 @@ func finish() -> void:
 		if is_instance_valid(who) and moves(who): who.duelling = false
 
 
+## Where the two blades cross, for the chips that fly off them.
+func _clash(hard := 1.0) -> void:
+	if not is_instance_valid(hero) or not is_instance_valid(foe): return
+	var a := hero.global_position
+	var b := foe.global_position
+	Puff.burst(hero.get_parent(), a.lerp(b, 0.5) + Vector3(0, 1.28, 0), Vector3.UP + (a - b).normalized() * 0.4, "chips", hard)
+
+
+func trick(index: int, works: bool) -> void:
+	if not is_instance_valid(hero) or not moves(hero): return
+	hero.trick(index, works)
+	if works and hero.action == "cast":                        # a fistful of silt in the eyes
+		hero.soon(hero.lands_in(), func(): if is_instance_valid(foe): Puff.burst(hero.get_parent(), foe.global_position + Vector3(0, 1.35, 0) + (hero.global_position - foe.global_position).normalized() * 0.45, Vector3.UP, "silt"))
+	if not works: _mine = -1           # the stumble is the hit you took
+
+
 func tick(v: RefCounted) -> void:
 	if not is_instance_valid(hero) or not is_instance_valid(foe): return
 	if not moves(foe) or not moves(hero):
 		foe.scale = Vector3.ONE * (0.92 if v.rival_open() else (1.05 if v.sword_telegraph() else 1.0))
 		return
-	if _mine < 0:
-		_mine = v.vigour
+	if _mine < 0: _mine = v.vigour
+	if _theirs < 0:
 		_theirs = v.rival_vigour
 		_blows = v.strike_n
 	var open: bool = v.rival_open()
 	var warned: bool = v.sword_telegraph()
+	var lands: float = hero.lands_in()  # a cut or a trick still on its way
 	# His side: the arm goes back as the warning shows and arrives as the blow lands.
 	if v.strike_n != _blows:
 		_blows = v.strike_n
 		foe.follow_through()
 		if v.vigour < _mine: foe.mood("laugh", 0.9)
-		elif hero.action == "block": hero.act("clash")
-	if open and not _open: foe.stagger(maxf(v.stagger, 0.5))
+		elif hero.action == "block":
+			hero.act("clash")
+			_clash()
+	if open and not _open: foe.soon(lands, func(): if is_instance_valid(foe): foe.stagger(maxf(v.stagger, 0.5)))
 	elif _open and not open: foe.release("stagger")
-	elif open and foe.action == "": foe.stagger(maxf(v.stagger, 0.3))
+	elif open and foe.action == "" and not foe.waiting(): foe.stagger(maxf(v.stagger, 0.3), true)
 	elif warned and not open:
 		foe.wind_up(v.answer_due() == "dodge", maxf(v.danger_clock, 0.0), float(v.rival_profile()["telegraph"]))
-	if v.rival_vigour < _theirs and v.rival_vigour > 0: foe.act("hurt_head" if v.rival_vigour % 2 == 0 else "hurt")
+	if v.rival_vigour < _theirs and v.rival_vigour > 0:
+		var hurt := "jolt" if _theirs - v.rival_vigour > 1 or v.rival_vigour % 2 == 0 else "reel"
+		foe.soon(lands, func(): if is_instance_valid(foe): foe.act(hurt))
+	elif v.swing_wait > _swing + 0.001 and not open and hero.position.distance_to(foe.position) < float(v.role_profile()["reach"]):
+		# Their guard is up: they turn it aside and your blade comes back. Never over a wind-up you need to see.
+		if not warned: foe.soon(maxf(0.0, lands - 0.07), func(): if is_instance_valid(foe) and foe.action == "": foe.act("ward"))
+		hero.soon(lands, func():
+			hero.rebound()
+			_clash())
 	# Your side.
 	if v.evade > 0.0 and not _evading: hero.act("roll")
 	elif v.guard_up > 0.0 and hero.action != "clash": hero.hold("block")
 	elif hero.action == "block": hero.release("block")
-	if v.vigour < _mine: hero.act("knock" if _mine - v.vigour > 1 else "hurt")
+	if v.vigour < _mine: hero.act("jolt" if _mine - v.vigour > 1 else "reel")
 	_evading = v.evade > 0.0
+	_swing = v.swing_wait
 	_open = open
 	_mine = v.vigour
 	_theirs = v.rival_vigour
+
+
+## The rules have ended it. The last blade arrives, the loser goes down and the winner salutes. `then` is what
+## the loser does next: "rise" and carry on ashore, stay in the "fall" till the scene changes, or only "kneel".
+## Nobody dies here: everyone in a harbour is somebody you'll meet tomorrow. Returns how long there is to watch.
+func close(won: bool, then := "rise") -> float:
+	if not is_instance_valid(hero) or not is_instance_valid(foe) or not moves(hero) or not moves(foe): return 0.0
+	var up := hero if won else foe
+	var down := foe if won else hero
+	var lands: float = hero.lands_in() if won else 0.0
+	var alive := func(who: Node3D, what: String): if is_instance_valid(who): who.act(what)
+	down._due.clear()
+	down.soon(lands, func():
+		alive.call(down, "kneel" if then == "kneel" else "fall")
+		down.mood("hurt", 1.6)
+		if won: _clash(1.4))
+	if then == "rise": down.soon(lands + 1.75, func(): alive.call(down, "rise"))
+	up.soon(lands + (0.55 if won else 0.65), func(): alive.call(up, "salute"))
+	if not won: up.mood("laugh", 1.4)
+	return lands + (3.05 if then == "rise" else 1.9)

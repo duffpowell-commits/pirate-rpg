@@ -14,6 +14,7 @@ const Big = preload("res://scripts/pirate/big.gd")
 const Compass = preload("res://scripts/pirate/compass.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
+const Gunnery=preload("res://scripts/salt/gunnery.gd")
 const OpenSea = preload("res://scripts/salt/open_sea.gd")
 const Isle = preload("res://scripts/salt/isle.gd")
 const Look=preload("res://scripts/salt/look.gd")
@@ -43,6 +44,12 @@ var compass: Control
 var dim: ColorRect
 var panel: Control
 var save_left := 1.0
+var guns: Node3D                       # smoke, shot and spray while ships fight
+var beast_turn:=0.0                    # 1 when a beast has its head round to you
+var wreck_at:=Vector3.INF              # where the ship you chose to sink is going down
+var beast_down:=false                  # your last shot beat what target_model shows
+var laid:=false                        # their next volley is already in the air
+var curtain:=0.0                       # seconds left to watch a sword fight that is already over
 var last_battle := ""
 var side_job: Node3D
 var job_button: Button
@@ -52,6 +59,7 @@ var bout: RefCounted
 var sight:=Vector3.ZERO
 var board_dodge := Vector3.ZERO
 var board_swing: Button
+var board_trick: Button
 var board_guard: Button
 var board_dash: Button
 var pause := false
@@ -125,6 +133,8 @@ func instantiate(key: String,p: Vector3, extras: Dictionary={}) -> Node3D:
 
 
 func _scene() -> void:
+	curtain=0.0
+	wreck_at=Vector3.INF
 	for child in realm.get_children():
 		realm.remove_child(child)
 		child.queue_free()
@@ -151,6 +161,9 @@ func _scene() -> void:
 	elif logbook.port<0:
 		open_sea=OpenSea.new()
 		realm.add_child(open_sea)
+		guns=Gunnery.new()
+		realm.add_child(guns)
+		laid=false
 		_sync_coasts()
 		for storm: Dictionary in logbook.data["storms"]:
 			for i in 4:
@@ -257,7 +270,8 @@ func _hud() -> void:
 		board_dash=Big.button("DODGE",_board_evade,"Avoids a heavy blow")
 		board_swing=Big.main(Big.button("ATTACK",_board_cut))
 		Big.explain(board_swing,"Wait for an opening")
-		canvas.duel_pad(board_swing,board_guard,board_dash,Big.button("TRICKS",_board_tricks,"Special class moves"))
+		board_trick=Big.button("TRICKS",_board_tricks,"Special class moves")
+		canvas.duel_pad(board_swing,board_guard,board_dash,board_trick)
 	elif logbook.room>=0:
 		action=_gold("BUILD IT",_room_fit)
 		Big.explain(button("LEAVE THE ROOM",Vector2(900,460),Vector2(356,104),_room_leave),"Go back to your ship")
@@ -341,6 +355,23 @@ func _sea_destination() -> int:
 
 
 func _update() -> void:
+	if curtain>0.0:                    # nothing left to do in this fight but watch it end
+		if board!=null and is_instance_valid(board_enemy):
+			place.text="YOUR HEALTH %d   ·   THEIR CAPTAIN 0" % board.vigour if board.step=="charter" else "YOUR HEALTH 0"
+			task.text=board.exchange
+			aside.text=""
+			canvas.shout("")
+			Big.rest([board_guard,board_dash,board_swing,board_trick])
+		elif is_instance_valid(dock):  # a ship going down, theirs or yours
+			compass.rest()
+			canvas.shout("")
+			job_button.hide()
+			if wreck_at==Vector3.INF:  # yours. The rules have already repaired you, so the words wait for the harbour
+				place.text="YOUR SHIP 0 / %d" % logbook.max_hull
+				task.text=""
+				aside.text=""
+			Big.rest([port_fire,starboard_fire,dock])
+		return
 	if logbook.boarding:
 		compass.rest()
 		place.text="YOUR HEALTH %d   ·   THEIR CAPTAIN %d" % [board.vigour,board.rival_vigour]
@@ -394,11 +425,19 @@ func _update() -> void:
 			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
 			place.text="YOUR SHIP %d / %d   ·   %s %d / %d" % [logbook.hull,logbook.max_hull,str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())]
 			task.text=words if not words.is_empty() else str(foe["label"])
+			# Once it's up, no line may still tell you to wait for it. The one below says what to do.
+			if logbook.battle=="monster" and logbook.surfaced() and task.text.contains("Wait for it to come up"): task.text=""
 			var gap:float=logbook.boat.distance_to(logbook.target)
 			aside.text="It’s underwater. Wait for it to come up." if not logbook.surfaced() else ("Too far away. Get closer." if gap>float(logbook.data["sea_fight"]["gun_range"]) else \
 				("Turn until it’s straight out to your left or right." if side=="" else "Lined up! Press FIRE %s." % ("LEFT" if side=="port" else "RIGHT")))
 			return
 		canvas.shout("")
+		if not logbook.capture.is_empty():       # their ship is stopped; the card is up as soon as your last shot lands
+			dock.disabled=true
+			job_button.visible=false
+			task.text=words
+			aside.text=""
+			return
 		var job:=_job_point()
 		var storm: Dictionary=logbook.storm()
 		var zone:int=int(logbook.port_data(_next_port()).get("region",0))
@@ -484,7 +523,20 @@ func _update() -> void:
 func _physics_process(dt:float) -> void:
 	# The hulls stop under a card, so the water they sit on stops with them.
 	if is_instance_valid(open_sea): open_sea.still=panel!=null or pause
+	if is_instance_valid(guns): guns.set_physics_process(panel==null and not pause)
 	if stick==null or panel!=null or pause:
+		return
+	if curtain>0.0:                    # the sword fight is over and saved; watch how it ends, then on with it
+		curtain-=dt
+		if wreck_at!=Vector3.INF:      # the ship you sank: your own holds still and you turn to look
+			_ride()
+			_sink_on(dt)
+			_camera(minf(dt*5.0,1))
+			if curtain<=0.0: wreck_at=Vector3.INF
+			return
+		if is_instance_valid(beaten): _sink_on(dt)
+		else: _camera(minf(dt*9.0,1))
+		if curtain<=0.0: _scene()
 		return
 	if _crew_word(): return
 	var axis:Vector2=stick.axis
@@ -498,13 +550,26 @@ func _physics_process(dt:float) -> void:
 		if axis.length()>0.05: driver.rotation.y=lerp_angle(driver.rotation.y,atan2(axis.x,axis.y),minf(dt*12,1))
 		_camera(minf(dt*7.4,1))
 	elif logbook.port<0:
-		logbook.steer(dt,-axis.x,-axis.y)
+		var fight:String=logbook.battle
+		var was:=[logbook.boat,logbook.yaw,logbook.volley_live,logbook.aim_spot]
+		if logbook.capture.is_empty(): logbook.steer(dt,-axis.x,-axis.y)
+		# Only steering ever lands a volley, and only in the fight it was fired in: a new fight just clears it.
+		var landed:bool=was[2] and not logbook.volley_live and fight!="" and logbook.battle==fight
+		if fight!="" and logbook.battle=="" and logbook.capture.is_empty() and logbook.battle_hp>0:
+			_lose_ship(was)
+			return
 		_ride()
+		if is_instance_valid(target_model):
+			if logbook.battle==last_battle: _their_guns(landed,was[3])
+			else:                      # you stopped them first, so whatever they had in the air never comes down
+				guns.hush(target_model)
+				laid=false
 		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
 			if is_instance_valid(target_model):
-				if active=="" and logbook.battle_hp<=0 and target_model.get("beast")!=null: _let_sink()
+				# Beaten is beaten, even if the next fight has already started on the same tick.
+				if (beast_down or (active=="" and logbook.battle_hp<=0)) and target_model.get("beast")!=null: _let_sink(target_model)
 				else: target_model.queue_free()
 				target_model=null
 			if active!="":
@@ -514,6 +579,7 @@ func _physics_process(dt:float) -> void:
 				foe_plates_seen=logbook.battle_hp
 			else: open_sea.haunt(logbook.target,0.0)
 			last_battle=active
+			beast_down=false
 			_save()
 		if is_instance_valid(target_model):
 			# A beast that can't be hit is out of sight, all but its pale wake.
@@ -524,12 +590,14 @@ func _physics_process(dt:float) -> void:
 			else: foe_draft=-1.9
 			target_model.visible=shows
 			open_sea.float_on(target_model,logbook.target,logbook.foe_yaw,foe_draft)
+			guns.lean(target_model)
+			_face_you(dt)
 			open_sea.haunt(logbook.target,0.0 if shows else 1.0)
 			_stir(shows)
-		_sink_on()
+		_sink_on(dt)
 		_sync_splash()
 		_sync_job_mark()
-		if not logbook.capture.is_empty(): _capture_card()
+		if not logbook.capture.is_empty() and guns.busy<=0.0: _capture_card()
 	else:
 		logbook.walk(dt,axis)
 		driver.position=at(logbook.foot)
@@ -548,22 +616,73 @@ func _physics_process(dt:float) -> void:
 func _stir(shows: bool) -> void:
 	var beast: Node3D=target_model.get("beast")
 	if beast==null: return
-	if logbook.battle_hp<foe_plates_seen: beast.hurt()
+	if logbook.battle_hp<foe_plates_seen: guns._after(guns.busy,func(): if is_instance_valid(beast): beast.hurt())
 	foe_plates_seen=logbook.battle_hp
 	beast.drive(shows,1.0-logbook.enemy_wait/logbook.volley_warning() if logbook.volley_incoming() else -1.0)
 
 
+## Whatever it was doing, it turns its head to you to strike. Only the picture turns, on the spot.
+func _face_you(dt: float) -> void:
+	var beast: Node3D=target_model.get("beast")
+	if beast==null: return
+	beast_turn=move_toward(beast_turn,1.0 if beast.doing in ["rear","snap"] or (beast.doing=="rise" and beast.kind=="ravel") else 0.0,dt*(4.0 if beast.kind!="ravel" else 60.0))
+	var way: Vector2=logbook.boat-logbook.target
+	target_model.rotation.y=lerp_angle(logbook.foe_yaw,atan2(way.x,way.y),smoothstep(0.0,1.0,beast_turn))
+
+
 ## Beaten, it stays in the picture just long enough to go under. The fight is over the moment the rules say so.
-func _let_sink() -> void:
+func _let_sink(what: Node3D) -> void:
 	if is_instance_valid(beaten): beaten.queue_free()
-	beaten=target_model
+	beaten=what
 	beaten.visible=true
 
 
-func _sink_on() -> void:
-	if is_instance_valid(beaten) and beaten.get("beast").sink():
-		beaten.queue_free()
-		beaten=null
+func _sink_on(dt: float) -> void:
+	if not is_instance_valid(beaten): return
+	var beast: Node3D=beaten.get("beast")
+	if beast!=null and guns.busy>0.0:  # the shot that beat it is still in the air
+		beast.drive(true)
+		return
+	if beast!=null and beast.drowned==0.0: guns.splash(beaten.position,1.5)
+	if not (beast.sink() if beast!=null else guns.founder(beaten,dt)): return
+	beaten.queue_free()
+	beaten=null
+
+
+## Their volley leaves in time to land when the rules say it lands. A beast has no guns; it only makes a splash.
+func _their_guns(landed: bool, spot: Vector2) -> void:
+	var beast: bool=target_model.get("beast")!=null
+	if logbook.volley_incoming():
+		if not laid and not beast and logbook.enemy_wait<=0.46:
+			laid=true
+			var mark:=at(logbook.aim_spot)
+			guns.broadside(target_model,mark,maxf(logbook.enemy_wait,0.1),func(_where): pass,1.0)
+		return
+	if landed:
+		var home: bool=logbook.boat.distance_to(spot)<=float(logbook.data["sea_fight"]["splash"])
+		if home:
+			for n in 3: guns.strike(driver,driver.position+driver.global_basis.z.normalized()*(n-1)*0.9+Vector3.UP*0.6,target_model.position,not beast or n==1)
+			guns.rock(driver,-guns._side(driver,target_model.position)*0.5)
+		else:
+			for n in 3: guns.splash(at(spot)+Vector3((n-1)*1.1,0,(n%2)*0.9),1.5)
+	laid=false
+
+
+## Your ship has gone down. The rules have you back in harbour already; watch her go first.
+func _lose_ship(was: Array) -> void:
+	var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
+	var wreck: Node3D=instantiate(body["art"],Vector3.ZERO)
+	wreck.scale=Vector3.ONE*float(body["silhouette"])
+	open_sea.float_on(wreck,was[0],was[1])
+	for n in 3: guns.strike(wreck,wreck.position+Vector3((n-1)*0.7,0.6,0),wreck.position+Vector3(4,0,0))
+	_let_sink(wreck)
+	driver.hide()
+	open_sea.follow(was[0],was[1],0.0,0.0)
+	if is_instance_valid(splash_mark): splash_mark.hide()
+	stick.cancel()
+	_save()
+	curtain=Gunnery.GO_DOWN
+	_update()
 
 
 ## A ring on the water where the next volley will land. Be somewhere else.
@@ -579,6 +698,7 @@ func _sync_splash() -> void:
 func _ride() -> void:
 	var body: Dictionary=logbook.data["hulls"][logbook.hull_kind]
 	open_sea.float_on(driver,logbook.boat,logbook.yaw)
+	guns.lean(driver)
 	open_sea.follow(logbook.boat,logbook.yaw,absf(logbook.speed)/float(body["speed"]),float(body["silhouette"]))
 
 
@@ -589,6 +709,11 @@ func _camera(blend:float) -> void:
 	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
 	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
 	var look:=pos+dir*2.1+Vector3(0,0.8,0)
+	if ocean and wreck_at!=Vector3.INF:
+		var away:=(pos-wreck_at)*Vector3(1,0,1)
+		away=away.normalized() if away.length()>0.5 else -dir
+		eye=pos+away*5.5+away.cross(Vector3.UP)*3.2+Vector3(0,5.2,0)
+		look=wreck_at.lerp(pos,0.25)+Vector3(0,0.6,0)
 	if bout!=null:
 		eye=bout.eye()
 		look=bout.look()
@@ -599,7 +724,7 @@ func _camera(blend:float) -> void:
 
 ## Paused, or reading a card: nothing under it may act, however it was pressed.
 func _held() -> bool:
-	return pause or panel!=null
+	return pause or panel!=null or curtain>0.0
 
 
 ## On-screen buttons whose action a card also offers. The button waits for the card; the card doesn't.
@@ -627,12 +752,20 @@ func _cast() -> void:
 
 func _fire(side:String) -> void:
 	if _held(): return
-	var origin:=driver.global_position+Vector3(0,0.78,0)
-	var finish:=at(logbook.target)+Vector3(0,0.46,0)
-	if logbook.fire(side):
+	var finish:=at(logbook.target)+Vector3(0,0.55,0)
+	var loaded: bool=logbook.guns_wait<=0
+	var hit: bool=logbook.fire(side)
+	if hit and logbook.battle_hp<=0: beast_down=true
+	if hit:
 		Art.cue(self,"broadside")
 		get_node("/root/Subs").cue("[Cannons fire]")
-		_shot_line(origin,finish)
+	if loaded and logbook.guns_wait>0 and is_instance_valid(target_model):
+		var foe:=target_model
+		var hide: bool=foe.get("beast")!=null
+		var short:=finish.lerp(driver.position,0.22)       # it did nothing, so it falls short of them
+		guns.broadside(driver,finish if hit else short,Gunnery.FLIGHT,func(where: Vector3):
+			if hit: guns.strike(foe,where,driver.position if is_instance_valid(driver) else where,not hide)
+			else: guns.splash(where))
 	_save()
 	_update()
 
@@ -966,8 +1099,23 @@ func _capture_card() -> void:
 		var offer:String="ROB · %d SILVER" % (logbook.rob_haul()+logbook.job_pay(logbook.capture)) if id=="rob" else str(item["label"])
 		if id=="board": offer="BOARD · %d SILVER" % (4+logbook.job_pay(logbook.capture))
 		if id=="sink" and logbook.job_pay(logbook.capture)>0: offer="SINK · %d SILVER" % logbook.job_pay(logbook.capture)
-		sheet.add_child(Big.button(offer,func():
-			if logbook.resolve_capture(id): _save(); _scene(),str(item["why"])))
+		sheet.add_child(Big.button(offer,_decide.bind(id,str(vessel.get("art","nearwater_enemy"))),str(item["why"])))
+
+
+func _decide(id: String, hulk: String) -> void:
+	var spot:Vector2=logbook.target
+	var heading:float=logbook.foe_yaw
+	if not logbook.resolve_capture(id): return
+	_save()
+	_scene()
+	if id!="sink" or logbook.port>=0 or logbook.boarding: return
+	var wreck: Node3D=instantiate(hulk,Vector3.ZERO)
+	open_sea.float_on(wreck,spot,heading,-0.28)
+	_let_sink(wreck)
+	wreck_at=wreck.position
+	curtain=Gunnery.GO_DOWN
+	stick.cancel()
+	_update()
 
 
 func _board_intro() -> void:
@@ -1064,7 +1212,8 @@ func _board_tricks() -> void:
 		var facts: Dictionary=board.trick_preview(i)
 		if facts.is_empty(): continue
 		sheet.add_child(Big.button(str(facts["label"]),func():
-			board.use_trick(i)
+			var said: Dictionary=board.use_trick(i)
+			if bout!=null and not said.is_empty(): bout.trick(i,said["passed"])
 			_close()
 			_save()
 			_board_done(),Big.trick(facts)))
@@ -1076,7 +1225,11 @@ func _board_done() -> void:
 	var won:=board.step=="charter"
 	logbook.end_boarding(won)
 	_save()
-	_scene()
+	if is_instance_valid(marker): marker.hide()
+	stick.cancel()
+	curtain=bout.close(won,"fall") if bout!=null else 0.0
+	if curtain<=0.0: _scene()
+	else: _update()
 
 
 func _pause_help() -> void:
@@ -1120,26 +1273,6 @@ func const_chart(lead: Dictionary) -> Control:
 
 func _chart_pos(rect:Rect2, coord:Vector2) -> Vector2:
 	return rect.position+Vector2((coord.x+62.0)/124.0,(coord.y+290.0)/303.0)*rect.size
-
-
-func _shot_line(from: Vector3, toward: Vector3) -> void:
-	var flight:=MeshInstance3D.new()
-	var core:=SphereMesh.new()
-	core.height=0.36
-	core.radius=0.18
-	core.radial_segments=8
-	core.rings=3
-	flight.mesh=core
-	var glow:=StandardMaterial3D.new()
-	glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color=Art.color("foam")
-	flight.material_override=glow
-	realm.add_child(flight)
-	flight.global_position=from
-	var transit:=create_tween()
-	transit.tween_property(flight,"global_position",toward,0.23)
-	transit.tween_property(flight,"scale",Vector3(3.3,2.2,3.3),0.10)
-	transit.tween_callback(flight.queue_free)
 
 
 func _sync_coasts() -> void:
