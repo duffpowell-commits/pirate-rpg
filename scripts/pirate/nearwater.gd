@@ -46,6 +46,7 @@ var panel: Control
 var save_left := 1.0
 var guns: Node3D                       # smoke, shot and spray while ships fight
 var beast_turn:=0.0                    # 1 when a beast has its head round to you
+var wreck_at:=Vector3.INF              # where the ship you chose to sink is going down
 var beast_down:=false                  # your last shot beat what target_model shows
 var laid:=false                        # their next volley is already in the air
 var curtain:=0.0                       # seconds left to watch a sword fight that is already over
@@ -58,6 +59,7 @@ var bout: RefCounted
 var sight:=Vector3.ZERO
 var board_dodge := Vector3.ZERO
 var board_swing: Button
+var board_trick: Button
 var board_guard: Button
 var board_dash: Button
 var pause := false
@@ -132,6 +134,7 @@ func instantiate(key: String,p: Vector3, extras: Dictionary={}) -> Node3D:
 
 func _scene() -> void:
 	curtain=0.0
+	wreck_at=Vector3.INF
 	for child in realm.get_children():
 		realm.remove_child(child)
 		child.queue_free()
@@ -267,7 +270,8 @@ func _hud() -> void:
 		board_dash=Big.button("DODGE",_board_evade,"Avoids a heavy blow")
 		board_swing=Big.main(Big.button("ATTACK",_board_cut))
 		Big.explain(board_swing,"Wait for an opening")
-		canvas.duel_pad(board_swing,board_guard,board_dash,Big.button("TRICKS",_board_tricks,"Special class moves"))
+		board_trick=Big.button("TRICKS",_board_tricks,"Special class moves")
+		canvas.duel_pad(board_swing,board_guard,board_dash,board_trick)
 	elif logbook.room>=0:
 		action=_gold("BUILD IT",_room_fit)
 		Big.explain(button("LEAVE THE ROOM",Vector2(900,460),Vector2(356,104),_room_leave),"Go back to your ship")
@@ -357,7 +361,13 @@ func _update() -> void:
 			task.text=board.exchange
 			aside.text=""
 			canvas.shout("")
-			for pad:Button in [board_guard,board_dash,board_swing]: pad.disabled=true
+			for pad:Button in [board_guard,board_dash,board_swing,board_trick]: pad.disabled=true
+			Big.explain(board_swing,"")
+		elif is_instance_valid(dock):  # a ship going down, theirs or yours
+			compass.rest()
+			canvas.shout("")
+			job_button.hide()
+			for pad:Button in [port_fire,starboard_fire,dock]: pad.disabled=true
 		return
 	if logbook.boarding:
 		compass.rest()
@@ -515,6 +525,12 @@ func _physics_process(dt:float) -> void:
 		return
 	if curtain>0.0:                    # the sword fight is over and saved; watch them get up, then on with it
 		curtain-=dt
+		if wreck_at!=Vector3.INF:      # the ship you sank: your own holds still and you turn to look
+			_ride()
+			_sink_on(dt)
+			_camera(minf(dt*5.0,1))
+			if curtain<=0.0: wreck_at=Vector3.INF
+			return
 		if is_instance_valid(beaten): _sink_on(dt)
 		else: _camera(minf(dt*9.0,1))
 		if curtain<=0.0: _scene()
@@ -663,6 +679,7 @@ func _lose_ship(was: Array) -> void:
 	stick.cancel()
 	_save()
 	curtain=Gunnery.GO_DOWN
+	_update()
 
 
 ## A ring on the water where the next volley will land. Be somewhere else.
@@ -689,6 +706,11 @@ func _camera(blend:float) -> void:
 	var dir:=Vector3(sin(logbook.yaw),0,cos(logbook.yaw)) if ocean else Vector3(0,0,-1)
 	var eye:=pos-dir*(9.0 if ocean else 6.4)+Vector3(0,6.5 if ocean else 4.3,0)
 	var look:=pos+dir*2.1+Vector3(0,0.8,0)
+	if ocean and wreck_at!=Vector3.INF:
+		var away:=(pos-wreck_at)*Vector3(1,0,1)
+		away=away.normalized() if away.length()>0.5 else -dir
+		eye=pos+away*5.5+away.cross(Vector3.UP)*3.2+Vector3(0,5.2,0)
+		look=wreck_at.lerp(pos,0.25)+Vector3(0,0.6,0)
 	if bout!=null:
 		eye=bout.eye()
 		look=bout.look()
@@ -1087,6 +1109,10 @@ func _decide(id: String, hulk: String) -> void:
 	var wreck: Node3D=instantiate(hulk,Vector3.ZERO)
 	open_sea.float_on(wreck,spot,heading,-0.28)
 	_let_sink(wreck)
+	wreck_at=wreck.position
+	curtain=Gunnery.GO_DOWN
+	stick.cancel()
+	_update()
 
 
 func _board_intro() -> void:
@@ -1200,6 +1226,7 @@ func _board_done() -> void:
 	stick.cancel()
 	curtain=bout.close(won) if bout!=null else 0.0
 	if curtain<=0.0: _scene()
+	else: _update()
 
 
 func _pause_help() -> void:

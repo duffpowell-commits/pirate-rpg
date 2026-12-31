@@ -1380,9 +1380,57 @@ func test_salt_sea_fight_shows_every_shot() -> void:
 	for i in 170:
 		if not is_instance_valid(play.beaten) or play.beaten == null: break
 		deep = minf(deep, play.beaten.position.y)
-		play._sink_on(1.0 / 60.0)
+		if i == 100: check(play.wreck_at.is_finite() and play.camera.is_position_in_frustum(play.wreck_at), "and you're turned to watch her go")
+		play._physics_process(1.0 / 60.0)
 	check(deep < -3.0 and play.beaten == null, "she rolls over and goes under (%.1f m)" % deep)
+	play._physics_process(1.0 / 60.0)
+	check(play.curtain <= 0.0 and play.wreck_at == Vector3.INF and not play._held(), "then the sea is yours again")
 	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## A fight that's over stops giving orders while its ending plays: no warning, no lit button.
+func test_salt_an_ending_clears_the_fight_off_the_screen() -> void:
+	for ending in ["boarding", "your ship"]:
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		var sea := Waters.new()
+		sea.open(2)
+		sea.port = -1
+		sea.boat = Vector2(-8, -60)
+		if ending == "boarding":
+			sea.boarding = true
+			sea.capture = "fleet"
+			sea.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+		else:
+			sea.begin("fleet")
+			sea.target = sea.boat + Vector2(9, 3)
+			sea.hull = 1
+			sea.enemy_wait = 1.0
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var warned := false
+		for tick in 900:
+			if play.curtain > 0.0: break
+			play._physics_process(1.0 / 60.0)
+			var shouting: bool = is_instance_valid(play.canvas._shout) and play.canvas._shout.visible
+			warned = warned or shouting
+			if ending == "boarding" and shouting:
+				play.board.step = "charter"        # the cut or the trick that wins it
+				play._board_done()
+		check(warned and play.curtain > 0.0, ending + ": the warning was up, and the ending plays")
+		var before: Dictionary = play.logbook.snapshot()
+		check(not play.canvas._shout.visible, ending + ": nothing is shouted over it")
+		var pads: Array = [play.board_guard, play.board_dash, play.board_swing, play.board_trick] if ending == "boarding" else [play.port_fire, play.starboard_fire, play.dock]
+		for pad: Button in pads: check(pad.disabled, "%s: %s is off" % [ending, pad.text])
+		if ending == "boarding": check(play.place.text.contains("THEIR CAPTAIN 0"), "and their captain reads 0")
+		play._update()
+		check(play.logbook.snapshot() == before, ending + ": only the screen changed")
+		for tick in 400:
+			if play.curtain <= 0.0: break
+			play._physics_process(1.0 / 60.0)
+		check(play.curtain <= 0.0 and not play._held(), ending + ": then on with it")
+		await leave_window(play)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 
