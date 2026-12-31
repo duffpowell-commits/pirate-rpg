@@ -1116,6 +1116,28 @@ func test_salt_feet_step_instead_of_sliding() -> void:
 	for one in pair: one.free()
 
 
+## Setting off is a step, not a snap: no shin turns further in a frame than it does at a full run.
+func test_salt_setting_off_is_a_step() -> void:
+	var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+	root.add_child(who)
+	for i in 60: who._process(1.0 / 60.0)
+	var shins := [who.sk.find_bone("calf_l"), who.sk.find_bone("calf_r")]
+	var was := shins.map(func(b): return who.sk.get_bone_pose_rotation(b))
+	var first := 0.0
+	var running := 0.0
+	for i in 100:
+		who.position.z += 4.1 / 60.0
+		who._process(1.0 / 60.0)
+		for k in 2:
+			var now: Quaternion = who.sk.get_bone_pose_rotation(shins[k])
+			var turned := rad_to_deg(now.angle_to(was[k]))
+			was[k] = now
+			if i < 12: first = maxf(first, turned)
+			elif i >= 40: running = maxf(running, turned)
+	check(running > 10.0 and first <= running, "a shin turns %.0f degrees in the first steps and %.0f at a run" % [first, running])
+	who.free()
+
+
 ## At sea the shot flies, lands and is felt, and the rules never know: the same fight with and without the picture.
 func test_salt_sea_fight_shows_every_shot() -> void:
 	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())

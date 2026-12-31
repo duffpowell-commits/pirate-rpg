@@ -77,6 +77,7 @@ var _seek := -1.0                      # >= 0: the fight clock is driving this m
 var _hold := false
 var _legs_free := false
 var _stride := 0.0
+var _gait := 0.0                       # 0 standing, 1 on the move
 var _idle := 0.0
 var _last := Vector3.INF
 var _vel := Vector3.ZERO
@@ -580,8 +581,10 @@ func _pose(dt: float) -> void:
 	# Legs first: stand, walk or run by real ground speed.
 	var stand := "ready" if duelling else ("talk" if talking else "idle")
 	var hip := _sample(stand, fmod(_idle, (_tracks[stand][0] as Animation).length), out)
-	if speed > 0.0:
-		var go := smoothstep(0.1, 0.9, speed)
+	# Setting off and pulling up each take a sixth of a second, so no leg snaps from standing to full stride.
+	_gait = move_toward(_gait, smoothstep(0.1, 0.9, speed), dt * 6.0)
+	if _gait > 0.0:
+		var go := _gait
 		var fast := smoothstep(1.9, 3.1, speed)
 		var step: Array[Quaternion] = []
 		step.resize(n)
