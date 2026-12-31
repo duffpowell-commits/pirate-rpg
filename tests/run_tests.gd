@@ -658,6 +658,43 @@ func test_salt_faces_change() -> void:
 	Look.force = ""
 
 
+## Starting and stopping a talk moves the hands about 40 cm. They travel there; they don't jump in one frame.
+func test_salt_hands_ease_in_and_out_of_a_talk() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Figure = load("res://scripts/salt/figure.gd")
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for id in ["iven", "hali"]:
+			var who: Node3D = Figure.new()
+			who.look = id
+			root.add_child(who)
+			var ear := Node3D.new()
+			root.add_child(ear)
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			var hands := func() -> Array:
+				return ["hand_l", "hand_r"].map(func(b): return who.sk.get_bone_global_pose(who.sk.find_bone(b)).origin)
+			var long := "Mind the third plank, and the fourth, and whatever you do keep off the fifth, it was never any good."
+			for i in 20: who._process(1.0 / 60.0)
+			for leg in ["start", "stop"]:
+				if leg == "stop": ear.global_position += Vector3(0, 0, 1.6)
+				var from: Array = hands.call()
+				var last := from
+				var jump := 0.0
+				for i in 30:
+					who.attend(ear, long)
+					who._process(1.0 / 60.0)
+					var now: Array = hands.call()
+					for h in 2: jump = maxf(jump, (now[h] - last[h]).length())
+					last = now
+				var went: float = maxf((last[0] - from[0]).length(), (last[1] - from[1]).length())
+				check(who.talking == (leg == "start"), "%s %s: talk %s" % [set_name, id, leg])
+				check(went > 0.2, "%s %s: the hands do move at the %s (%.2f m)" % [set_name, id, leg, went])
+				check(jump < 0.09, "%s %s: no jump at the %s (%.2f m in a frame)" % [set_name, id, leg, jump])
+			ear.free()
+			who.free()
+	Look.force = ""
+
+
 ## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
 func test_salt_beasts_are_carved_and_dive() -> void:
 	var Look = load("res://scripts/salt/look.gd")
