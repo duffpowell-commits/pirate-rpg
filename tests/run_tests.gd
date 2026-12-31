@@ -1480,6 +1480,121 @@ func test_salt_the_beaten_captain_stays_down() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 
+## Every ship room costs silver for something its button promises. With and without it, side by side.
+func test_salt_every_ship_room_does_what_it_says() -> void:
+	var pair := func(which: int) -> Array:
+		var both := []
+		for bought in [false, true]:
+			var sea := Waters.new()
+			sea.open(2)
+			sea.silver = 20
+			var purse: int = sea.ship_purse()
+			if bought:
+				check(sea.fit_room(which), "room %d can be built" % which)
+				check(purse - sea.ship_purse() == sea.price(int(sea.data["rooms"][which]["cost"])), "room %d costs what it says" % which)
+				check(not sea.fit_room(which), "room %d is only paid for once" % which)
+			both.append(sea)
+		return both
+	# The cabin's lamp: one more health in a boarding fight.
+	var health := []
+	for sea in pair.call(0):
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		sea.boarding = true
+		sea.capture = "fleet"
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		health.append(play.board.vigour)
+		await leave_window(play)
+	check(health[1] == health[0] + 1, "the lamp gives one more health aboard: %s" % [health])
+	# The chart rail: a storm pushes you less.
+	var pushed := []
+	for sea in pair.call(1):
+		sea.boat = Waters.point(sea.data["storms"][0]["at"])
+		var from: Vector2 = sea.boat
+		for i in 60: sea.steer(1.0 / 60.0, 0.0, 0.0)
+		pushed.append(sea.boat.distance_to(from))
+	check(pushed[1] > 0.0 and pushed[1] < pushed[0] * 0.6, "the rail halves a storm's push: %s" % [pushed])
+	# The braces: two more health, now and at the most.
+	var hold: Array = pair.call(2)
+	check(hold[1].hull == hold[0].hull + 2 and hold[1].max_hull == hold[0].max_hull + 2, "the braces give the ship two more health")
+	# The galley: landing repairs one.
+	var landed := []
+	for sea in pair.call(3):
+		sea.port = -1
+		sea.boat = sea.harbours[0]
+		sea.hull = 3
+		check(sea.arrive(0), "landed")
+		landed.append(sea.hull)
+	check(landed == [3, 4], "hot food repairs one on landing: %s" % [landed])
+	# The bunks: the guns are ready sooner.
+	var wait := []
+	for sea in pair.call(4):
+		sea.begin("fleet")
+		sea.boat = sea.target + Vector2(12, 0)
+		sea.yaw = PI
+		sea.guns_wait = 0.0
+		check(sea.fire(sea.aim_side()), "fired")
+		wait.append(sea.guns_wait)
+	check(wait[1] > 0.0 and wait[1] < wait[0] * 0.9, "more hands reload faster: %s" % [wait])
+	# The pump: rough water can't hurt a fast ship.
+	var dry := []
+	for sea in pair.call(5):
+		sea.boat = Vector2(23, -73)
+		sea.speed = 7.0
+		sea.wave_wait = 3.98
+		var before: int = sea.hull
+		sea.steer(0.04, 0.0, 1.0)
+		dry.append(before - sea.hull)
+	check(dry == [1, 0], "the pump keeps a wave from costing health: %s" % [dry])
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Losing a boarding brings the choice straight back. The card says you lost; nothing half hidden behind it does.
+func test_salt_a_lost_boarding_is_told_on_the_card() -> void:
+	for big in [1, 3]:
+		root.get_node("Settings").set_value("text_size", big)
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		var sea := Waters.new()
+		sea.open(2)
+		sea.port = -1
+		sea.boarding = true
+		sea.capture = "fleet"
+		sea.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		play.board.step = "challenge"
+		play._board_done()
+		for tick in 400:
+			if play.curtain <= 0.0: break
+			play._physics_process(1.0 / 60.0)
+		for i in 4: await process_frame
+		for visit in ["fresh", "a while later", "reopened"]:
+			if visit == "a while later":
+				play.logbook.line_left = 0.0
+				play._update()
+			elif visit == "reopened":
+				play._save()
+				await leave_window(play)
+				play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+				play.set_physics_process(false)
+				for i in 4: await process_frame
+			var at := "text %d, %s: " % [big, visit]
+			check(play.panel != null and play.logbook.capture == "fleet", at + "the choice is back up")
+			if play.panel == null: continue
+			var said := ""
+			for words in play.panel.column.find_children("*", "Label", true, false): said += words.text + "\n"
+			check(said.count("You lost the sword fight") == 1, at + "the card says you lost, once: " + said)
+			check(play.panel.column.find_children("*", "Button", true, false).size() == 3, at + "with all three choices")
+			var card: Rect2 = play.panel.get_global_rect()
+			for words: Label in [play.task, play.aside]:
+				check(words.text == "" or not card.intersects(words.get_global_rect()), at + "the card covers no message: " + words.text)
+			if big == 1: check(not play.panel.scroll.get_v_scroll_bar().visible, at + "and it all fits without scrolling")
+		await leave_window(play)
+	root.get_node("Settings").set_value("text_size", 1)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
 ## The last duel's ending does the same, won or lost.
 func test_salt_the_last_duels_ending_clears_the_screen() -> void:
 	for won in [true, false]:
