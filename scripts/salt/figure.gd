@@ -90,7 +90,7 @@ var _due: Array = []                   # [seconds, what then]: a hit is felt whe
 var _style := {}                       # this class's own cuts and tricks (assets/pirate.json "fight_moves")
 var _touch := 0.0                      # seconds into the move that something is touched
 var _blow := ""
-var _legs := []                        # [thigh, calf, foot, where it is planted (world), how much it is held, stepping]
+var _legs := []                        # [thigh, calf, foot, where it is planted (world), how firmly it is held, letting go]
 var _blows_n := 0
 var _mood := ""
 var _mood_t := 0.0
@@ -264,7 +264,7 @@ func _bind() -> void:
 		_off.append(Quaternion.IDENTITY)
 	_pelvis = sk.find_bone("pelvis")
 	_legs.clear()
-	for side in ["_l", "_r"]: _legs.append([sk.find_bone("thigh" + side), sk.find_bone("calf" + side), sk.find_bone("foot" + side), Vector3.INF, 0.0, 0.0])
+	for side in ["_l", "_r"]: _legs.append([sk.find_bone("thigh" + side), sk.find_bone("calf" + side), sk.find_bone("foot" + side), Vector3.INF, 0.0, false])
 	for id in ["spine_01", "spine_02", "spine_03"]: _spine.append(sk.find_bone(id))
 	for id in CLIPS.get_animation_list():
 		var clip: Animation = CLIPS.get_animation(id)
@@ -629,31 +629,23 @@ func _pose(dt: float) -> void:
 	if not _cup.is_empty() and not action in ["fall", "rise", "roll", "stagger"]: _carry_cup()
 
 
-## A foot that is on the ground stays there. When the clip wants it somewhere else it picks up and steps,
-## so changing from one move to the next never drags a boot across the planks.
+## A boot that is on the ground stays there. Every bit of motion is the clip's own: this only holds a planted
+## foot to its spot, and lets go, one foot at a time, once the move has gone on without it.
 func _plant(dt: float) -> void:
 	var free := action in OFF_FEET
 	var out := sk.global_transform
-	for leg in _legs:
+	for f in _legs.size():
+		var leg: Array = _legs[f]
 		var at: Vector3 = out * sk.get_bone_global_pose(leg[2]).origin
 		var low: bool = at.y - global_position.y < 0.15
-		if free or not low or leg[3] == Vector3.INF or at.distance_to(leg[3]) > 0.9:
-			leg[4] = maxf(0.0, leg[4] - dt * 9.0)
-			if leg[4] <= 0.0 or leg[3] == Vector3.INF:
-				leg[3] = at
-				leg[5] = 0.0
-				if low and not free: leg[4] = 1.0
-				continue
-		else: leg[4] = minf(1.0, leg[4] + dt * 9.0)
-		var gap := Vector3(at.x - leg[3].x, 0.0, at.z - leg[3].z)
-		if leg[5] <= 0.0 and gap.length() > (0.10 if speed == 0.0 else 0.22) and _legs[0][5] + _legs[1][5] <= 0.0: leg[5] = 1.0
-		var lift := 0.0
-		if leg[5] > 0.0:                   # one step, 0.13 s, one foot at a time
-			var was: float = leg[5]
-			leg[5] = maxf(0.0, was - dt / 0.13)
-			leg[3] += gap * (1.0 - leg[5] / was)
-			lift = 0.07 * sin(PI * leg[5])
-		_reach(leg, out.affine_inverse() * at.lerp(Vector3(leg[3].x, at.y + lift, leg[3].z), leg[4]))
+		if leg[3] == Vector3.INF: leg[3] = at
+		var gap := Vector2(at.x - leg[3].x, at.z - leg[3].z).length()
+		if free or not low or gap > 0.9 or (gap > 0.24 and not _legs[1 - f][5]): leg[5] = true
+		leg[4] = move_toward(leg[4], 0.0 if leg[5] else 1.0, dt * 9.0)
+		if leg[5] and leg[4] <= 0.0:       # let go of; it is where the clip has it, and holds there next
+			leg[3] = at
+			leg[5] = free or not low
+		if leg[4] > 0.0: _reach(leg, out.affine_inverse() * at.lerp(Vector3(leg[3].x, at.y, leg[3].z), leg[4]))
 
 
 ## Hip, knee and ankle turned just enough to put the ankle at `to` (skeleton space). The boot keeps its own angle.

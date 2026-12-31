@@ -533,11 +533,12 @@ func _physics_process(dt:float) -> void:
 		var fight:String=logbook.battle
 		var was:=[logbook.boat,logbook.yaw,logbook.volley_live,logbook.aim_spot]
 		if logbook.capture.is_empty(): logbook.steer(dt,-axis.x,-axis.y)
+		var landed:bool=was[2] and not logbook.volley_live       # steering is the only thing that ever lands one
 		if fight!="" and logbook.battle=="" and logbook.capture.is_empty() and logbook.battle_hp>0:
 			_lose_ship(was)
 			return
 		_ride()
-		if is_instance_valid(target_model): _their_guns(was[2],was[3])
+		if is_instance_valid(target_model): _their_guns(landed,was[3])
 		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
@@ -622,15 +623,19 @@ func _sink_on(dt: float) -> void:
 
 
 ## Their volley leaves in time to land when the rules say it lands. A beast has no guns; it only makes a splash.
-func _their_guns(live: bool, spot: Vector2) -> void:
+func _their_guns(landed: bool, spot: Vector2) -> void:
 	var beast: bool=target_model.get("beast")!=null
+	if logbook.battle=="":              # you stopped them first, so whatever they had in the air never comes down
+		guns.hush(target_model)
+		laid=false
+		return
 	if logbook.volley_incoming():
 		if not laid and not beast and logbook.enemy_wait<=0.46:
 			laid=true
 			var mark:=at(logbook.aim_spot)
 			guns.broadside(target_model,mark,maxf(logbook.enemy_wait,0.1),func(_where): pass,1.0)
 		return
-	if live:                           # this very tick it landed
+	if landed:
 		var home: bool=logbook.boat.distance_to(spot)<=float(logbook.data["sea_fight"]["splash"])
 		if home:
 			for n in 3: guns.strike(driver,driver.position+driver.global_basis.z.normalized()*(n-1)*0.9+Vector3.UP*0.6,target_model.position,not beast or n==1)

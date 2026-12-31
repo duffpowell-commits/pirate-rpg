@@ -48,7 +48,7 @@ number, word or save changed. Not done: the captain and Commodore Slate still sw
 
 Dec 30, fight animation pass (Duff: "Do a combat animation review ... fix as needed, add them where needed"): each class has its own
 three cuts and a move for each of its three tricks, each rival their own blows; a set guard blocks; hits are felt when the blade lands;
-the beaten fall, get up and walk back; boots step instead of sliding; guns smoke, shot flies and splashes, hulls rock and ships go
+the beaten fall, get up and walk back; planted boots hold their spot; guns smoke, shot flies and splashes, hulls rock and ships go
 down. Damage, timing, odds, words and saves are unchanged. Setting off is a step and the Ravel stops saying "wait" once it is up. Only new waits: about 3 s to watch a boarding or the last duel end, half a
 second before a stopped ship's card, 2.4 s to watch your own ship sink. The first duel's ending holds nothing up.
 

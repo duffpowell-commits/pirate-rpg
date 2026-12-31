@@ -1157,27 +1157,41 @@ func test_salt_the_beaten_get_up_and_walk_back() -> void:
 	keep(VOYAGE_SAVE, {})
 
 
-## Boots stay where they're put. Before, going from guard to a cut and back dragged them about three metres.
-func test_salt_feet_step_instead_of_sliding() -> void:
-	var pair := _swordsmen(1.6, "weapon_navigator")
-	var who: Node3D = pair[0]
-	who.foe = pair[1]
-	who.duelling = true
-	for move in ["slash_up", "slash_back", "spin", "ward", "reel", "clash", "hook", "slam"]:
-		who.fresh()
-		for i in 50: who._process(1.0 / 60.0)
-		var was := []
-		for leg in who._legs: was.append(who.sk.get_bone_global_pose(leg[2]).origin)
-		var dragged := 0.0
-		who.act(move)
-		for i in 80:
-			who._process(1.0 / 60.0)
-			for f in 2:
-				var at: Vector3 = who.sk.get_bone_global_pose(who._legs[f][2]).origin
-				if at.y < 0.115 and was[f].y < 0.115: dragged += Vector2(at.x - was[f].x, at.z - was[f].z).length()
-				was[f] = at
-		check(dragged < 1.5, "%s drags the boots %.2f m" % [move, dragged])
-	for one in pair: one.free()
+## Planted boots hold their spot. The clips do all the moving, so a move that keeps its stance drags nothing,
+## and going from guard to a lunge and back drags a good deal less than the bare clips do.
+func test_salt_planted_feet_hold_their_ground() -> void:
+	var dragged := {}
+	for held in [true, false]:
+		var pair := _swordsmen(1.6, "weapon_navigator")
+		var who: Node3D = pair[0]
+		var feet: Array = who._legs.map(func(leg): return leg[2])
+		if not held: who._legs.clear()
+		who.foe = pair[1]
+		who.duelling = true
+		for move in ["ward", "clash", "slam", "shove", "hew", "slash_up", "slash_back", "spin"]:
+			who.fresh()
+			for i in 50: who._process(1.0 / 60.0)
+			var was := feet.map(func(b): return who.sk.get_bone_global_pose(b).origin)
+			var far := 0.0
+			who.act(move)
+			for i in 80:
+				who._process(1.0 / 60.0)
+				for f in 2:
+					var at: Vector3 = who.sk.get_bone_global_pose(feet[f]).origin
+					if at.y < 0.115 and was[f].y < 0.115: far += Vector2(at.x - was[f].x, at.z - was[f].z).length()
+					was[f] = at
+			dragged[[move, held]] = far
+		for one in pair: one.free()
+	var with := 0.0
+	var without := 0.0
+	for move in ["ward", "clash", "slam", "shove", "hew"]: check(dragged[[move, true]] < 0.35, "%s drags the boots %.2f m" % [move, dragged[[move, true]]])
+	for key in dragged:
+		if key[1]: with += dragged[key]
+		else: without += dragged[key]
+	check(with < without * 0.7, "%.1f m of dragging over eight moves, %.1f with the clips alone" % [with, without])
+	# And nothing here animates: no sums on a bone, only the reach that holds a foot.
+	var code := FileAccess.get_file_as_string("res://scripts/salt/figure.gd").get_slice("func _plant(", 1).get_slice("## Where in its clip the move is.", 0)
+	check(code.length() > 400 and not "sin(" in code and not "cos(" in code.replace("acos(", ""), "holding a foot adds no motion of its own")
 
 
 ## Setting off is a step, not a snap: no shin turns further in a frame than it does at a full run.
@@ -1252,6 +1266,40 @@ func test_salt_sea_fight_shows_every_shot() -> void:
 				early = early or (play.panel != null and play.guns._shots.size() > 0)
 		check(most["shots"] == 3 and most["rock"] > 0.03 and not early, "broadside %d flies and is felt (%d shots, %.2f rad)" % [i, most["shots"], most["rock"]])
 	check(play.logbook.snapshot() == plain.snapshot(), "the sea fight reads the same with the picture and without")
+	# Stopped with their volley in the air: it never lands. Nothing splashes, nothing rocks you, the card still waits.
+	play.panel = null
+	play._close()
+	play.logbook.capture = ""
+	play.logbook.battle = "fleet"
+	play.logbook.battle_hp = 1
+	play.logbook.guns_wait = 0.0
+	play.logbook.boat = Vector2(-8, -60)
+	play.logbook.yaw = 0.0
+	play.logbook.target = play.logbook.boat + Vector2(9, 0)
+	play.logbook.enemy_wait = 0.30
+	play.logbook.volley_set = true
+	play.logbook.volley_live = true
+	play.logbook.aim_spot = play.logbook.boat
+	tick.call(false)
+	check(play.guns._shots.any(func(s): return s[6] == play.target_model), "their shots are in the air")
+	var health: int = play.logbook.hull
+	play._fire(play.logbook.aim_side())
+	check(play.logbook.capture == "fleet" and play.logbook.volley_live, "stopped, with the rules' warning still set")
+	var settled: Dictionary = play.logbook.snapshot()
+	var bursts := 0
+	var lit := {}
+	for one in play.guns.get_children(): lit[one] = true
+	for k in 40:
+		if play.panel != null: break
+		tick.call(false)
+		check(not play.guns._shots.any(func(s): return s[6] == play.target_model), "their shots are taken back")
+		for one in play.guns.get_children():
+			if one is CPUParticles3D and not lit.has(one):
+				lit[one] = true
+				if one.global_position.distance_to(play.driver.global_position) < 3.0 and one.color_initial_ramp.colors.size() == 3: bursts += 1
+	check(bursts == 0, "nothing lands on you (%d bursts)" % bursts)
+	check(play.panel != null and play.logbook.hull == health, "the card came up and your ship is as it was")
+	check(play.logbook.snapshot() == settled, "and the save is the one from the shot")
 	# Sent to the bottom, she goes there.
 	play.logbook.capture = "fleet"
 	play._capture_card()

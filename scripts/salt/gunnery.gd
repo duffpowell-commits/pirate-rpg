@@ -10,8 +10,8 @@ static var _ball: SphereMesh
 static var _iron: StandardMaterial3D
 var busy := 0.0                        # seconds until the last of it has landed
 var _rock := {}                        # hull: [how far it leans, how fast that's changing]
-var _shots: Array = []                 # [node, from, to, seconds so far, seconds in all, what then]
-var _waits: Array = []
+var _shots: Array = []                 # [node, from, to, seconds so far, seconds in all, what then, whose]
+var _waits: Array = []                 # [seconds left, what then, whose]
 
 
 func _physics_process(dt: float) -> void:
@@ -38,10 +38,20 @@ func _physics_process(dt: float) -> void:
 		r[0] += r[1] * dt
 
 
-func _after(wait: float, what: Callable) -> void:
+func _after(wait: float, what: Callable, whose: Node3D = null) -> void:
 	busy = maxf(busy, wait)
 	if wait <= 0.0: what.call()
-	else: _waits.append([wait, what])
+	else: _waits.append([wait, what, whose])
+
+
+## Take back everything this hull still has in the air or was about to fire.
+func hush(hull: Node3D) -> void:
+	for i in range(_waits.size() - 1, -1, -1):
+		if _waits[i][2] == hull: _waits.remove_at(i)
+	for i in range(_shots.size() - 1, -1, -1):
+		if _shots[i][6] == hull:
+			_shots[i][0].queue_free()
+			_shots.remove_at(i)
 
 
 ## A shove to one side. It rolls back on its own.
@@ -74,11 +84,11 @@ func broadside(from: Node3D, toward: Vector3, flight: float, lands: Callable, wi
 			var mouth: Vector3 = from.global_position + ahead * PORTS[n] + out * 0.75 + Vector3.UP * 0.62
 			Puff.burst(self, mouth, out, "flash")
 			Puff.burst(self, mouth, out + Vector3.UP * 0.25, "smoke")
-			_throw(mouth, toward + ahead * PORTS[n] * wide, maxf(0.08, flight - late), lands))
+			_throw(mouth, toward + ahead * PORTS[n] * wide, maxf(0.08, flight - late), lands, from), from)
 	busy = maxf(busy, flight + 0.05)
 
 
-func _throw(from: Vector3, to: Vector3, seconds: float, lands: Callable) -> void:
+func _throw(from: Vector3, to: Vector3, seconds: float, lands: Callable, whose: Node3D) -> void:
 	if _ball == null:
 		_ball = SphereMesh.new()
 		_ball.radius = 0.13
@@ -93,7 +103,7 @@ func _throw(from: Vector3, to: Vector3, seconds: float, lands: Callable) -> void
 	shot.material_override = _iron
 	add_child(shot)
 	shot.position = from
-	_shots.append([shot, from, to, 0.0, seconds, func(): lands.call(to)])
+	_shots.append([shot, from, to, 0.0, seconds, func(): lands.call(to), whose])
 
 
 func splash(at: Vector3, size := 1.0) -> void:
