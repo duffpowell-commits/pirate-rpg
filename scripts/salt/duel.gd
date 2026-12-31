@@ -172,9 +172,10 @@ func tick(v: RefCounted) -> void:
 	_theirs = v.rival_vigour
 
 
-## The rules have ended it. The last blade arrives, the loser goes down and gets up again, the winner salutes.
+## The rules have ended it. The last blade arrives, the loser goes down and the winner salutes. `then` is what
+## the loser does next: "rise" and carry on ashore, stay in the "fall" till the scene changes, or only "kneel".
 ## Nobody dies here: everyone in a harbour is somebody you'll meet tomorrow. Returns how long there is to watch.
-func close(won: bool, stays_down := false) -> float:
+func close(won: bool, then := "rise") -> float:
 	if not is_instance_valid(hero) or not is_instance_valid(foe) or not moves(hero) or not moves(foe): return 0.0
 	var up := hero if won else foe
 	var down := foe if won else hero
@@ -182,10 +183,10 @@ func close(won: bool, stays_down := false) -> float:
 	var alive := func(who: Node3D, what: String): if is_instance_valid(who): who.act(what)
 	down._due.clear()
 	down.soon(lands, func():
-		alive.call(down, "kneel" if stays_down else "fall")
+		alive.call(down, "kneel" if then == "kneel" else "fall")
 		down.mood("hurt", 1.6)
 		if won: _clash(1.4))
-	if not stays_down: down.soon(lands + 1.75, func(): alive.call(down, "rise"))
+	if then == "rise": down.soon(lands + 1.75, func(): alive.call(down, "rise"))
 	up.soon(lands + (0.55 if won else 0.65), func(): alive.call(up, "salute"))
 	if not won: up.mood("laugh", 1.4)
-	return lands + (1.9 if stays_down else 3.05)
+	return lands + (3.05 if then == "rise" else 1.9)

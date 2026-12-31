@@ -350,7 +350,7 @@ func _let_down(won:bool) -> void:
 	get_node("/root/Subs").call_off()
 	thumb.cancel()
 	hint.visible=false
-	var watch:float=bout.close(won,won) if bout!=null else 0.0
+	var watch:float=bout.close(won,"kneel" if won else "rise") if bout!=null else 0.0
 	if watch<=0.0:
 		_draw()
 		return

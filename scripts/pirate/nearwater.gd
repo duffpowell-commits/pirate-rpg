@@ -526,7 +526,7 @@ func _physics_process(dt:float) -> void:
 	if is_instance_valid(guns): guns.set_physics_process(panel==null and not pause)
 	if stick==null or panel!=null or pause:
 		return
-	if curtain>0.0:                    # the sword fight is over and saved; watch them get up, then on with it
+	if curtain>0.0:                    # the sword fight is over and saved; watch how it ends, then on with it
 		curtain-=dt
 		if wreck_at!=Vector3.INF:      # the ship you sank: your own holds still and you turn to look
 			_ride()
@@ -1227,7 +1227,7 @@ func _board_done() -> void:
 	_save()
 	if is_instance_valid(marker): marker.hide()
 	stick.cancel()
-	curtain=bout.close(won) if bout!=null else 0.0
+	curtain=bout.close(won,"fall") if bout!=null else 0.0
 	if curtain<=0.0: _scene()
 	else: _update()
 

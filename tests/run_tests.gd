@@ -1447,6 +1447,39 @@ func put_away(pad: Button) -> bool:
 	return pad.disabled and (why == null or why.text == "")
 
 
+## Beaten on a deck is beaten: whoever fell is still down when the scene goes back to the sea.
+func test_salt_the_beaten_captain_stays_down() -> void:
+	for won in [true, false]:
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		var sea := Waters.new()
+		sea.open(2)
+		sea.port = -1
+		sea.boarding = true
+		sea.capture = "fleet"
+		sea.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var loser: Node3D = play.board_enemy if won else play.driver
+		var winner: Node3D = play.driver if won else play.board_enemy
+		play.board.step = "charter" if won else "challenge"
+		play._board_done()
+		var did := []
+		var saluted := false
+		var settled := 0.0
+		while play.curtain > 1.0 / 60.0:
+			play._physics_process(1.0 / 60.0)
+			for who in [loser, winner]: who._process(1.0 / 60.0)
+			if loser.action != "" and not loser.action in did: did.append(loser.action)
+			saluted = saluted or winner.action == "salute"
+			if loser.action == "fall": settled += 1.0 / 60.0
+		check(did == ["fall"] and loser.action == "fall", "%s: down, and still down at the end (%s)" % ["won" if won else "lost", did])
+		check(settled > 1.05, "long enough for the whole fall (%.2f s)" % settled)
+		check(saluted, "and the winner salutes")
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
 ## The last duel's ending does the same, won or lost.
 func test_salt_the_last_duels_ending_clears_the_screen() -> void:
 	for won in [true, false]:
