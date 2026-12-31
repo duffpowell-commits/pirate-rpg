@@ -479,6 +479,7 @@ func _physics_process(delta: float) -> void:
 	elif actor != null:
 		var toward := hero.position - actor.position
 		actor.rotation.y = atan2(toward.x,toward.z)
+		if actor.has_method("attend"): actor.attend(hero,_line(voyage.step))
 	_sync_hud()
 
 

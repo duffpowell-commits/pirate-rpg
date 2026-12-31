@@ -3,11 +3,12 @@ python3 rig.py hi|lo  -> out/<tier>/captain.glb, commodore.glb, and one glb with
 import numpy as np, json, struct, sys, io, os
 from PIL import Image
 from bins import load,comps,O
-import tang
+import tang, faces
 A=lambda v: np.asarray(v,float); u_=lambda v: A(v)/np.linalg.norm(A(v)); sst=lambda a,b,x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 C=A([[1,0,0],[0,0,1],[0,-1,0]])
 CLASSES=('duelist','gunner','tide_witch','surgeon','silver_tongue','rigger')      # what each carries and wears, over the captain
 PEOPLE=dict(captain=('iven','sada','tern','eda','pip','hali','lav','moss','hunter','dolle','linch','soss'),commodore=('berrit','pell','officer'))      # heads carved over that kit's shoulders
+COATS=dict(captain=('oil','smock','shawl','parka','jerkin','great'),commodore=('pea','cloak'))      # other cuts, in place of the coat each kit was carved in
 def rx(t): c,s=np.cos(t),np.sin(t); return A([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(t): c,s=np.cos(t),np.sin(t); return A([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(t): c,s=np.cos(t),np.sin(t); return A([[c,-s,0],[s,c,0],[0,0,1]])
@@ -84,7 +85,7 @@ def chainw(t,names,base,t0=.08):
     """soft weights down a chain of 3 moving bones"""
     k=A([t0,.36,.66]); W={base:1-sst(t0-.08,t0+.10,t)}; r=1-W[base]; a=sst(.28,.48,t); b=sst(.58,.78,t); W[names[0]]=r*(1-a); W[names[1]]=r*a*(1-b); W[names[2]]=r*b; return W
 def blend(P,j,u1,u2,w): return sst(-w,w,(P-j)@u_(u_(u1)+u_(u2)))
-def weights(who,V,cmp,B,J):
+def weights(who,V,cmp,B,J,parts=None):
     n=len(V); names=list(B); ix={k:i for i,k in enumerate(names)}; W=np.zeros((n,len(names)),'f4')
     def put(m,D):
         for k,v in D.items(): W[m,ix[k]]+=v
@@ -127,6 +128,25 @@ def weights(who,V,cmp,B,J):
         for i in(46,47): F[i]=two('spine_03','neck_01',.15)
         for i in(57,58,59,60): F[i]=one('lowerarm_r')
         for i in(62,63,64,65): F[i]=one('lowerarm_l')
+    if parts is not None:              # a coat cut later: each piece hangs by its name
+        ref=load(O_TIER[0]+'_'+WHO[who]['body']); rc,_=comps(ref); tv=ref['V'][np.isin(rc,TI[who])]; o=J['pel']+A([0,.03,0]); d=tv-o; hang=np.percentile(np.sqrt(np.maximum(-d[:,1],0)**2+(.6*np.maximum(np.hypot(d[:,0],d[:,2])-.15,0))**2),97)
+        def skirts(P,top=0.):
+            d=P-o; ph=np.arctan2(d[:,0],d[:,2]); s=np.sqrt(np.maximum(-d[:,1],0)**2+(.6*np.maximum(np.hypot(d[:,0],d[:,2])-.15,0)*(d[:,1]<0))**2); t=np.clip(s/hang,0,1); q=np.stack([np.exp(-(np.abs((ph-a+np.pi)%(2*np.pi)-np.pi)/.42)**2) for _,a in TAILS],1); q/=q.sum(1,keepdims=True); D={}
+            for c,(nme,_) in enumerate(TAILS):
+                for k,v in chainw(t,['tail_%s%d'%(nme,j) for j in(1,2,3)],'pelvis').items(): D[k]=D.get(k,0)+v*q[:,c]
+            return D
+        def cape(P,give=.45):          # it lies on the shoulders, lifts a little with an arm, and follows the back below
+            T=trunk(P); l,r=shoulder(P,'L')*(P[:,0]>0)*give,shoulder(P,'R')*(P[:,0]<0)*give; q=1-l-r; D={a:v*q for a,v in T.items()}; D['upperarm_l']=l; D['upperarm_r']=r; return D
+        def cloak(P):
+            f=sst(.10,-.10,P[:,1]-pel[1]-.06); D={k:v*(1-f) for k,v in cape(P,.15).items()}
+            for k,v in skirts(P).items(): D[k]=D.get(k,0)+v*f
+            return D
+        def cuff(P,k): s='_l' if k=='L' else '_r'; w=sst(-.04,.05,(P-J['wr'+k])@u_(J['wr'+k]-J['el'+k])); return {'lowerarm'+s:1-w,'hand'+s:w}
+        for i,nme in enumerate(parts):
+            m=np.where(cmp==i)[0]; P=V[m]; b=nme.lstrip('x'); k=b[-1] if b[-1:] in 'LR' else None
+            if not len(m): continue
+            D=skirts(P) if b[:2]=='sk' else cloak(P) if b=='clk' else cape(P) if b[:4] in('cape','wrap') else arm(P,k) if b[:3]=='slv' else cuff(P,k) if b[:3] in('cuf','flc','for') else arm(P,k) if b[:3]=='rol' else two('clavicle_'+k.lower(),'upperarm_'+k.lower(),.6)(P) if b[:3]=='pad' and k else two('spine_03','neck_01',.35)(P) if b[:4] in('colr','hood') or b=='rim' else torso(P) if b=='torso' else trunk(P); put(m,D)
+        return W
     for i in range(cmp.max()+1):
         m=np.where(cmp==i)[0]; P=V[m]
         if i in TI[who]:
@@ -179,8 +199,8 @@ def wornw(V,c,J,ix,nb):
             else:
                 t=((P-pel)@ax)/L; a=sst(.14,.36,t); b=sst(.38,.60,t); e=sst(.62,.84,t); W[m,ix['pelvis']]=1-a; W[m,ix['spine_01']]=a*(1-b); W[m,ix['spine_02']]=b*(1-e); W[m,ix['spine_03']]=e
     return W
-GRP=dict(captain=lambda i: 'tails' if i in(27,28) else 'ribbon' if i in(32,33,34,35) else 'coat' if i in(1,29,38,39,40,42,43,44) else 'scarf' if i in(30,31) else 'plate' if i in(7,8) else 'blade' if i in(25,26,46,47,48) else 'horn' if i==49 else 'body',
-         commodore=lambda i: 'medals' if i in(2,3,4,48,49,50,51,52,53) else 'cane' if i in(35,66) else 'cup' if i in(36,37,67) else 'body')
+GRP=dict(captain=lambda i: 'tails' if i in(27,28) else 'ribbon' if i in(32,33,34,35) else 'coat' if i in(1,29,38,39,40,42,43,44) else 'fleece' if i in(41,45) else 'scarf' if i in(30,31) else 'plate' if i in(7,8) else 'blade' if i in(25,26,46,47,48) else 'horn' if i==49 else 'body',
+         commodore=lambda i: 'medals' if i in(2,3,4,48,49,50,51,52,53) else 'cane' if i in(35,66) else 'cup' if i in(36,37,67) else 'tails' if i in(38,39) else 'epaul' if 7<=i<=26 else 'coat' if i in(1,40,41) or 56<=i<=65 else 'body')
 class GLB:
     def __init__(s): s.b=bytearray(); s.v=[]; s.a=[]; s.j=dict(asset=dict(version='2.0',generator='salt rig.py'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],skins=[],accessors=s.a,bufferViews=s.v,materials=[])
     def acc(s,x,ct,ty,tgt=None,mm=False):
@@ -196,7 +216,9 @@ class GLB:
 def m4(R,t): M=np.eye(4); M[:3,:3]=R; M[:3,3]=t; return M
 def quat(R):
     K=np.array([[R[0,0]-R[1,1]-R[2,2],0,0,0],[R[0,1]+R[1,0],R[1,1]-R[0,0]-R[2,2],0,0],[R[0,2]+R[2,0],R[1,2]+R[2,1],R[2,2]-R[0,0]-R[1,1],0],[R[2,1]-R[1,2],R[0,2]-R[2,0],R[1,0]-R[0,1],R[0,0]+R[1,1]+R[2,2]]])/3; w,v=np.linalg.eigh(K,UPLO='L'); q=v[:,-1]; return q/np.linalg.norm(q)
+O_TIER=['hi']
 def build(who,tier,out):
+    O_TIER[0]=tier
     W=WHO[who]; bn=tier+'_'+W['body']; M=load(bn); cmp,_=comps(M); h0=list(W['heads'].values())[0]; HM=load(tier+'_'+h0); hc,_=comps(HM); B,J=skeleton(who,M,cmp,HM,hc); cmp=wrists(who,tier,M,cmp,J); names=list(B); ix={k:i for i,k in enumerate(names)}
     if who=='commodore':       # he fences with the cane, so it sits the other way up in his fist: knob behind, point ahead
         g,c=W['gaR'],W['gcR']; m=np.isin(cmp,(35,66)); a=u_(np.cross(g,[0,0,1.])); R=2*np.outer(a,a)-np.eye(3); q=(M['V'][m]-c)@R.T; al=q@g; q=q-np.outer(np.maximum(al-0,0)*.30,g); M['V'][m]=(q+c+g*-.02).astype('f4'); M['N'][m]=M['N'][m]@R.T
@@ -214,12 +236,14 @@ def build(who,tier,out):
         ibm=np.stack([np.linalg.inv(m4(B[n][2]@Ru[n],B[n][3] if len(B[n])>3 else B[n][1])).T for n in names]).astype('<f4'); G.j['skins'].append(dict(joints=list(range(len(names))),skeleton=0,inverseBindMatrices=G.acc(ibm.reshape(-1,16),5126,'MAT4')))
         G.j['nodes'].append(dict(name='Armature',children=[0])); G.j['scenes'][0]['nodes'].append(len(names)); 
     bones(G)
-    def mesh(nm,M,w,gi,G=G):
-        N,Tn=tang.tangents(M); M['N2'],M['T']=N,Tn; o=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,o,1); ww=ww/ww.sum(1,keepdims=True); F=M['F']; fg=gi[F[:,0]]
+    def mesh(nm,M,w,gi,G=G,T=None):       # T: a face's shapes, with gi telling its moving triangles from the rest of the head
+        N,Tn=tang.tangents(M); M['N2'],M['T']=N,Tn; o=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,o,1); ww=ww/ww.sum(1,keepdims=True); F=M['F']; fg=gi[F[:,0]] if T is None else np.where(gi,'live','face')
         for k in sorted(set(fg)):          # one node a group, so a hat or a horn can be left off
             f=F[fg==k]; us,inv=np.unique(f,return_inverse=True); f=inv.reshape(-1,3)[:,::-1]
             at=dict(POSITION=G.acc(M['V'][us].astype('<f4'),5126,'VEC3',34962,True),NORMAL=G.acc(N[us],5126,'VEC3',34962),TANGENT=G.acc(Tn[us],5126,'VEC4',34962),TEXCOORD_0=G.acc(M['U'][us].astype('<f4'),5126,'VEC2',34962),JOINTS_0=G.acc(o[us].astype('<u2'),5123,'VEC4',34962),WEIGHTS_0=G.acc(ww[us].astype('<f4'),5126,'VEC4',34962))
-            G.j['meshes'].append(dict(name=nm+'_'+k,primitives=[dict(attributes=at,indices=G.acc(f.astype('<u4').reshape(-1),5125,'SCALAR',34963))])); G.j['nodes'].append(dict(name=nm+'_'+k,mesh=len(G.j['meshes'])-1,skin=0)); G.j['scenes'][0]['nodes'].append(len(G.j['nodes'])-1)
+            G.j['meshes'].append(dict(name=nm+'_'+k,primitives=[dict(attributes=at,indices=G.acc(f.astype('<u4').reshape(-1),5125,'SCALAR',34963))]))
+            if k=='live': G.j['meshes'][-1]['primitives'][0]['targets']=[dict(POSITION=G.acc(T[x][0][us].astype('<f4'),5126,'VEC3',34962,True),NORMAL=G.acc(T[x][1][us].astype('<f4'),5126,'VEC3',34962)) for x in faces.SHAPES]; G.j['meshes'][-1].update(weights=[0.]*len(faces.SHAPES),extras=dict(targetNames=list(faces.SHAPES)))
+            G.j['nodes'].append(dict(name=nm+'_'+k,mesh=len(G.j['meshes'])-1,skin=0)); G.j['scenes'][0]['nodes'].append(len(G.j['nodes'])-1)
     w=weights(who,M['V'],cmp,B,J); assert (np.abs(w.sum(1)-1)<.02).all(),(w.sum(1).min(),w.sum(1).max()); mesh('body',M,w,A([GRP[who](i) for i in range(cmp.max()+1)],) if 0 else np.array([GRP[who](i) for i in range(cmp.max()+1)])[cmp]); tex(bn,M,out,who+'_body',1024)
     for k,h in W['heads'].items():
         H=load(tier+'_'+h); c,_=comps(H); w,g=headw(who,H,c,B,J); mesh(k,H,w,np.array([g[i] for i in range(c.max()+1)])[c]); tex(tier+'_'+h,H,out,who+'_'+k,512)
@@ -230,7 +254,10 @@ def build(who,tier,out):
             if i!=nk and V[q][:,1].min()<J['neck'][1]-.02: h=sst(-.02,.10,(V[q]-J['neck'])@J['ax']); w[q]=0; w[q,ix['Head']]=h; w[q,ix['spine_03']]=1-h
         t=sst(-.02,.05,(V[m]-J['head'])@J['ax']); b=sst(-.11,-.01,(V[m]-J['neck'])@J['ax']); w[m]=0; w[m,ix['Head']]=t; w[m,ix['neck_01']]=(1-t)*b; w[m,ix['spine_03']]=(1-t)*(1-b)
         cut=J['neck'][1]-.030; H['F']=H['F'][~((c[H['F'][:,0]]==nk)&(V[H['F']][...,1].max(1)<cut))]      # the bust it was carved on stays out of the shirt
-        P=GLB(); bones(P); mesh('head',H,w,np.full(len(V),'face'),P); P.save(f'{out}/{k}.glb'); tex(f'{tier}_p7_{k}',H,out,k+'_head',512,tier=='lo'); print(k,tier,'tris',len(H['F']))
+        n0=len(V); moves,push_,sw=faces.live(H,c,k); w=np.concatenate([w,np.zeros((len(H['V'])-n0,len(names)),'f4')]); w[n0:,ix['Head']]=1; P=GLB(); bones(P); mesh('head',H,w,moves,P,push_); P.save(f'{out}/{k}.glb'); tex(f'{tier}_p7_{k}',H,out,k+'_head',512,tier=='lo',sw); print(k,tier,'tris',len(H['F']))
+    for k in COATS[who]:
+        H=load(f'{tier}_p17_{k}'); names_=open(O+f'{tier}_p17_{k}_parts.txt').read().split(); pid=np.zeros(len(H['V']),int); pid[H['F'].ravel()]=np.repeat(np.load(O+f'{tier}_p17_{k}_pid.npy'),3); w=weights(who,H['V'],pid,B,J,names_); assert (np.abs(w.sum(1)-1)<.02).all(),(k,[names_[i] for i in set(pid[np.abs(w.sum(1)-1)>.02])])
+        P=GLB(); bones(P); mesh('coat',H,w,np.array(['trim' if n[0]=='x' else 'cut' for n in names_])[pid],P); P.save(f'{out}/{k}.glb'); tex(f'{tier}_p17_{k}',H,out,k+'_coat',512,tier=='lo'); print(k,tier,'tris',len(H['F']))
     for k in CLASSES if who=='captain' else ():
         P=GLB(); bones(P); n=0
         for part,src in(('blade','w'),('worn','b')):
@@ -240,9 +267,12 @@ def build(who,tier,out):
             mesh(part,H,w,np.full(len(H['V']),'gear'),P); tex(f'{tier}_p8{src}_{k}',H,out,f'{k}_{part}',256 if part=='blade' or tier=='lo' else 512,tier=='lo'); n+=len(H['F'])
         P.save(f'{out}/{k}.glb'); print(k,tier,'tris',n)
     G.save(f'{out}/{who}.glb'); json.dump({n:[list(map(float,T[n][0])),B[n][0]] for n in names},open(f'{out}/{who}.json','w')); print(who,tier,'verts',len(M['V']),'bones',len(names))
-def tex(src,M,out,nm,res,calm=False):
+def tex(src,M,out,nm,res,calm=False,mouth=None):
     if os.environ.get('NOTEX'): return
-    Image.open(O+src+'_col.png').convert('RGB').resize((res,res),Image.LANCZOS).save(f'{out}/{nm}_col.png'); tang.nao(M,src,min(res,512 if src.startswith('lo_') else 1024),calm).save(f'{out}/{nm}_nao.png')
+    c=Image.open(O+src+'_col.png').convert('RGB').resize((res,res),Image.LANCZOS); n=tang.nao(M,src,min(res,512 if src.startswith('lo_') else 1024),calm)
+    if mouth:
+        for uv,paint,shade in zip(mouth,(faces.TOOTH,faces.DARK),(235,170)): faces.dab(c,uv,paint); faces.dab(n,uv,(128,128,shade))
+    c.save(f'{out}/{nm}_col.png'); n.save(f'{out}/{nm}_nao.png')
 if __name__=='__main__':
     for t in sys.argv[1:]:
         out=os.path.join(os.environ.get('SALT_OUT','/tmp/salt'),t); os.makedirs(out,exist_ok=True)

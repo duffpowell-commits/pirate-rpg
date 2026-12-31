@@ -20,6 +20,12 @@ const MOVES := {
 const WALK_SPEED := 1.45               # ground each clip covers in a second at its own pace
 const RUN_SPEED := 3.7
 const ELBOW_ROOM := 1.55
+## What a carved face does with each mood: how much of each of its shapes (tools/salt/faces.py), all at once.
+const FEEL := {
+	"shout": {"jaw": 0.95, "down": 0.85, "grit": 0.4}, "hurt": {"blink": 0.85, "grit": 1.0, "worry": 0.75, "jaw": 0.22},
+	"laugh": {"smile": 1.0, "jaw": 0.6, "up": 0.45, "blink": 0.35}, "strain": {"down": 0.9, "grit": 0.75, "jaw": 0.12, "blink": 0.15},
+	"brace": {"down": 0.6, "grit": 0.5, "blink": 0.25}, "guard": {"down": 0.45, "blink": 0.1}, "glad": {"smile": 0.45}}
+const EARSHOT := 3.4
 const CUT_FROM := {"tails": "coat", "ribbon": "scarf"}      # same cloth, but a look can leave them off
 
 @export var look := "captain"
@@ -63,6 +69,16 @@ var _combo_t := 0.0
 var _mood := ""
 var _mood_t := 0.0
 var _flash := 0.0
+var watch: Node3D                      # out of a fight, whoever they are listening to
+var feel := ""                         # the mood on a carved face now (tests read this)
+var _live: MeshInstance3D              # the part of the head that moves
+var _shapes := {}
+var _showing := {}
+var _lid := 1.5                        # seconds to the next blink
+var _winks := 0
+var _said := ""
+var _talk_t := 0.0
+var _stand := "idle"                   # how they stood last frame
 var _parts: Array[MeshInstance3D] = []
 var _held: Node3D
 var _gear := ""                        # the class weapon whose whole outfit is on
@@ -88,6 +104,9 @@ func set_look(id: String) -> void:
 		body.queue_free()
 	_parts.clear()
 	_tracks.clear()
+	_live = null
+	_shapes.clear()
+	_showing.clear()
 	_held = null
 	body = _kit(str(spec.get("kit", "captain")))
 	add_child(body)
@@ -145,6 +164,9 @@ func _wear(kit: String, piece: MeshInstance3D, spec: Dictionary) -> void:
 	piece.set_meta("face", part if mine.has(part) else "")
 	piece.extra_cull_margin = 0.6
 	_parts.append(piece)
+	if group == "live":
+		_live = piece
+		for i in piece.mesh.get_blend_shape_count(): _shapes[str(piece.mesh.get_blend_shape_name(i))] = i
 
 
 func _show_face(want: String) -> void:
@@ -160,6 +182,48 @@ func mood(want: String, seconds: float) -> void:
 	_mood = want
 	_mood_t = seconds
 	_show_face(want)
+
+
+## Near enough to talk to: they look at you, and say the line when it's a new one. Walk off and they stop.
+func attend(other: Node3D, line: String) -> void:
+	watch = other if is_instance_valid(other) and global_position.distance_to(other.global_position) < EARSHOT else null
+	if watch == null:
+		_talk_t = 0.0
+		talking = false
+		return
+	if line == _said: return
+	_said = line
+	if line != "": _talk_t = clampf(line.length() * 0.055, 1.2, 5.5)
+
+
+## One carved head, every mood: the shapes ease from one to the next, it blinks by itself, and it talks.
+func _express(dt: float) -> void:
+	_talk_t = 0.0 if duelling else maxf(0.0, _talk_t - dt)
+	talking = _talk_t > 0.0
+	if _live == null: return
+	feel = ""
+	if _mood_t > 0.0 and FEEL.has(_mood): feel = _mood
+	elif action in ["fall", "stagger", "knock"]: feel = "hurt"
+	elif action.ends_with("_blow"): feel = "strain"
+	elif action in ["block", "clash", "roll"]: feel = "brace"
+	elif duelling: feel = "guard"
+	elif action in ["yes", "take"]: feel = "glad"
+	var want: Dictionary = (FEEL[feel] as Dictionary).duplicate() if feel != "" else {}
+	if talking:                        # syllables, and a brow that goes with them
+		var beat := absf(sin(_idle * 8.3) + 0.6 * sin(_idle * 13.7)) / 1.6
+		want["jaw"] = 0.08 + 0.42 * beat * beat
+		want["up"] = 0.35 * maxf(0.0, sin(_idle * 1.7))
+		want["smile"] = 0.22 * maxf(0.0, sin(_idle * 0.9 + 1.0))
+	_lid -= dt
+	if _lid < -0.16:
+		_winks += 1
+		_lid = 1.8 + 3.4 * fposmod(sin(_winks * 12.9898 + look.hash() % 97) * 43758.5, 1.0)
+	for id in _shapes:
+		var to: float = want.get(id, 0.0)
+		_showing[id] = lerpf(_showing.get(id, 0.0), to, minf(1.0, dt * (20.0 if id == "jaw" or feel in ["shout", "hurt"] else 9.0)))
+		var now: float = _showing[id]
+		if id == "blink" and _lid < 0.0: now = maxf(now, 1.0 - absf(_lid + 0.08) / 0.08)
+		_live.set_blend_shape_value(_shapes[id], now)
 
 
 func _bind() -> void:
@@ -345,6 +409,7 @@ func _process(dt: float) -> void:
 	if _clip != "" and _seek < 0.0:
 		_t += dt
 		if _t >= _for and not _hold: _end()
+	_express(dt)
 	_pose(dt)
 
 
@@ -407,6 +472,9 @@ func _pose(dt: float) -> void:
 	out.resize(n); alt.resize(n)
 	# Legs first: stand, walk or run by real ground speed.
 	var stand := "ready" if duelling else ("talk" if talking else "idle")
+	# The hands ease in and out of a talk. They end in different places, so a straight swap would jump.
+	if stand != _stand and "talk" in [stand, _stand] and _clip == "" and dt > 0.0: _blend(0.28)
+	_stand = stand
 	var hip := _sample(stand, fmod(_idle, (_tracks[stand][0] as Animation).length), out)
 	if speed > 0.0:
 		var go := smoothstep(0.1, 0.9, speed)
@@ -462,8 +530,9 @@ func _look_up() -> void:
 	var g := sk.get_bone_global_pose(head)
 	var now := (g.basis * sk.get_bone_global_rest(head).basis.inverse() * Vector3.BACK).normalized()
 	var want := Vector3(now.x, 0.0, now.z).normalized()
-	if duelling and is_instance_valid(foe):
-		var there := sk.global_transform.affine_inverse() * (foe.global_position + Vector3(0, 1.5, 0))
+	var eyes := foe if duelling else watch
+	if is_instance_valid(eyes):
+		var there := sk.global_transform.affine_inverse() * (eyes.global_position + Vector3(0, 1.5, 0))
 		want = (there - g.origin).normalized()
 	var axis := now.cross(want)
 	if axis.length() < 0.01: return

@@ -2,16 +2,17 @@ extends Node3D
 const Art = preload("res://scripts/pirate_assets.gd")
 const Look = preload("res://scripts/salt/look.gd")
 const Isle = preload("res://scripts/salt/isle.gd")
+const Beast = preload("res://scripts/salt/beast.gd")
 @export var style := "ship"
 @export var furnished := false
 @export var room_index := 0
+var beast: Node3D
 
 
 func _ready() -> void:
 	match style:
 		"ship","cutter","ketch","packet": vessel()
-		"wake": carved("ravel","beast")
-		"drake","lantern","coil": carved(style,"beast")
+		"wake","drake","lantern","coil": _beast()
 		"room": room()
 		"knucklemere","caulk","pennies": _shore()
 
@@ -19,6 +20,13 @@ func _ready() -> void:
 ## The finished hulls and beasts (docs/ART_SALT.md), one piece each. "cutter" is the navy's; yours is "ship".
 func vessel() -> void:
 	carved({"ship":"cutter","cutter":"navy"}.get(style,style),"hull")
+
+
+## What swims under the salt has bones, so it is a piece of its own.
+func _beast() -> void:
+	beast=Beast.new()
+	beast.kind="ravel" if style=="wake" else style
+	add_child(beast)
 
 
 func carved(id: String, kind: String, more := {"rim":0.22}) -> void:

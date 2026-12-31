@@ -287,10 +287,39 @@ func test_salt_carved_people_are_whole() -> void:
 	for named in faces_of:
 		var own: String = faces_of[named]
 		check(Duel.look_for(named) == own, "%s has their own face" % named)
-		check(looks[own]["borrow"].get(own, []) == ["head_face"], "%s wears the head carved for them" % named)
+		check(looks[own]["borrow"].get(own, []) == ["head_face", "head_live"], "%s wears the head carved for them" % named)
 	check(Duel.look_of("watcher") == Duel.look_for("Berrit Rook"), "Berrit is the same person in a duel and at the mark")
 	check(Duel.look_of("breaker") == Duel.look_for("Pell Stave"), "Pell is the same person in a duel and at the mark")
 	for stranger in ["Dolle", "Moss Cress", "navy"]: check(not Duel.look_for(stranger) in ["iven", "sada", "tern", "berrit", "pell"], "%s does not wear a named face" % stranger)
+
+
+## A harbour isn't one tailor: nine cuts, no more than three people to a cut, and your long blue coat is only yours.
+func test_salt_coats_have_different_cuts() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var looks: Dictionary = load("res://scripts/pirate_assets.gd").catalog()["looks"]
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		var cuts := {}
+		for id in looks:
+			var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+			who.look = id
+			root.add_child(who)
+			var worn := {}
+			for piece: MeshInstance3D in who.body.find_children("*", "MeshInstance3D", true, false):
+				if not piece.is_queued_for_deletion(): worn[str(piece.name)] = piece
+			var own := ""
+			for other in looks[id].get("borrow", {}):
+				if "coat_cut" in looks[id]["borrow"][other]: own = other
+			if own == "": own = "captain, long" if looks[id]["kit"] == "captain" and worn.has("body_tails") else str(looks[id]["kit"]) + (", short" if looks[id]["kit"] == "captain" else "")
+			else:
+				check(worn.has("coat_cut") and worn["coat_cut"].skin != null and worn["coat_cut"].skeleton == NodePath(".."), "%s %s's coat hangs on their bones" % [set_name, id])
+				check(own == "cloak" or not (worn.has("body_coat") or worn.has("body_tails")), "%s %s wears one coat, not two: %s" % [set_name, id, worn.keys()])
+			if not id in ["townsfolk", "rival"]: cuts[own] = cuts.get(own, []) + [id]
+			who.free()
+		check(cuts.size() >= 10, "%s has %d cuts: %s" % [set_name, cuts.size(), cuts])
+		for cut in cuts: check(cuts[cut].size() <= 3, "%s: %s share the %s" % [set_name, cuts[cut], cut])
+		check(cuts.get("captain, long", []) == ["captain"], "%s: the long blue coat is the player's: %s" % [set_name, cuts.get("captain, long")])
+	Look.force = ""
 
 
 ## Each class fights in its own outfit with its own weapon, and changing class changes all of it.
@@ -536,6 +565,136 @@ func test_salt_ships_are_carved() -> void:
 	Look.force = ""
 
 
+## The studio mark on the title is only the mark: the sky shows round it, and its edges are smooth at that size.
+func test_salt_title_mark_has_no_square() -> void:
+	var title: Control = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	root.add_child(title)
+	await process_frame
+	var mark: TextureRect = title.find_child("StudioMark", true, false)
+	var art: Image = mark.texture.get_image()
+	if art.is_compressed(): art.decompress()
+	var w := art.get_width() - 1
+	for at in [Vector2i(0, 0), Vector2i(w, 0), Vector2i(0, w), Vector2i(w, w)]: check(art.get_pixelv(at).a < 0.02, "the corner at %s is clear" % at)
+	check(art.get_pixel(w / 2, w / 2).a > 0.98, "and the fox is not")
+	check(mark.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and art.has_mipmaps(), "shrunk smoothly")
+	title.free()
+
+
+## Every carved head can shout, wince, laugh, blink and talk, in both sets, and is itself again afterwards.
+func test_salt_faces_change() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var looks: Dictionary = load("res://scripts/pirate_assets.gd").catalog()["looks"]
+	var heads := looks.keys().filter(func(id): return looks[id].get("face") == "head")
+	check(heads.size() == 15, "fifteen heads carved for one person each: %d" % heads.size())
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for id in heads:
+			var who: Node3D = (load("res://scenes/salt/figure.tscn") as PackedScene).instantiate()
+			who.look = id
+			root.add_child(who)
+			await process_frame
+			var skin: MeshInstance3D = who._live
+			check(skin != null and skin.visible and skin.skin != null, "%s %s has a face that moves" % [set_name, id])
+			if skin == null:
+				who.free()
+				continue
+			var shown := func() -> Dictionary:
+				var out := {}
+				for shape in who._shapes: out[shape] = skin.get_blend_shape_value(who._shapes[shape])
+				return out
+			check(who._shapes.size() == 7, "%s %s has its seven shapes: %s" % [set_name, id, who._shapes.keys()])
+			who._lid = 9.0
+			for i in 20: who._process(1.0 / 60.0)
+			check((shown.call() as Dictionary).values().all(func(v): return v < 0.001), "%s %s rests as it was carved" % [set_name, id])
+			for mood in [["shout", "jaw"], ["hurt", "blink"], ["laugh", "smile"]]:
+				who.mood(mood[0], 0.4)
+				for i in 18: who._process(1.0 / 60.0)
+				check(who.feel == mood[0] and shown.call()[mood[1]] > 0.6, "%s %s: %s shows (%.2f)" % [set_name, id, mood[0], shown.call()[mood[1]]])
+				who._lid = 9.0
+				for i in 60: who._process(1.0 / 60.0)
+				check(who.feel == "" and shown.call()[mood[1]] < 0.02, "%s %s: %s passes" % [set_name, id, mood[0]])
+			who._lid = 0.02
+			var shut := 0.0
+			for i in 20:
+				who._process(1.0 / 60.0)
+				shut = maxf(shut, shown.call()["blink"])
+			check(shut > 0.85 and shown.call()["blink"] < 0.05, "%s %s blinks (%.2f)" % [set_name, id, shut])
+			# Someone walks up and gets an answer. The same line isn't said twice.
+			var ear := Node3D.new()
+			root.add_child(ear)
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			var wide := 0.0
+			for i in 60:
+				who.attend(ear, "Mind the third plank.")
+				who._process(1.0 / 60.0)
+				wide = maxf(wide, shown.call()["jaw"])
+			check(who.talking and wide > 0.25, "%s %s talks (%.2f)" % [set_name, id, wide])
+			for i in 90:
+				who.attend(ear, "Mind the third plank.")
+				who._process(1.0 / 60.0)
+			check(not who.talking and shown.call()["jaw"] < 0.05, "%s %s stops when the line is over" % [set_name, id])
+			ear.global_position += Vector3(0, 0, 9.0)
+			who.attend(ear, "Come back.")
+			check(who.watch == null and who._talk_t == 0.0, "%s %s doesn't shout after you" % [set_name, id])
+			# Leaving halfway through a long line stops it there and then, mouth and hands.
+			var long := "Mind the third plank, and the fourth, and whatever you do keep off the fifth, it was never any good."
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			for i in 40:
+				who.attend(ear, long)
+				who._process(1.0 / 60.0)
+			check(who.talking and who._talk_t > 3.0, "%s %s is halfway through a long line (%.1f s left)" % [set_name, id, who._talk_t])
+			ear.global_position += Vector3(0, 0, 1.6)
+			who.attend(ear, long)
+			check(not who.talking and who.watch == null, "%s %s stops the moment you leave" % [set_name, id])
+			who._lid = 9.0
+			var after := 0.0
+			for i in 30:
+				who.attend(ear, long)
+				who._process(1.0 / 60.0)
+				if i > 14: after = maxf(after, shown.call()["jaw"])
+			check(not who.talking and after < 0.02, "%s %s has its mouth shut (%.3f)" % [set_name, id, after])
+			ear.free()
+			who.free()
+	Look.force = ""
+
+
+## Starting and stopping a talk moves the hands about 40 cm. They travel there; they don't jump in one frame.
+func test_salt_hands_ease_in_and_out_of_a_talk() -> void:
+	var Look = load("res://scripts/salt/look.gd")
+	var Figure = load("res://scripts/salt/figure.gd")
+	for set_name in ["hi", "lo"]:
+		Look.force = set_name
+		for id in ["iven", "hali"]:
+			var who: Node3D = Figure.new()
+			who.look = id
+			root.add_child(who)
+			var ear := Node3D.new()
+			root.add_child(ear)
+			ear.global_position = who.global_position + Vector3(0, 0, 2.0)
+			var hands := func() -> Array:
+				return ["hand_l", "hand_r"].map(func(b): return who.sk.get_bone_global_pose(who.sk.find_bone(b)).origin)
+			var long := "Mind the third plank, and the fourth, and whatever you do keep off the fifth, it was never any good."
+			for i in 20: who._process(1.0 / 60.0)
+			for leg in ["start", "stop"]:
+				if leg == "stop": ear.global_position += Vector3(0, 0, 1.6)
+				var from: Array = hands.call()
+				var last := from
+				var jump := 0.0
+				for i in 30:
+					who.attend(ear, long)
+					who._process(1.0 / 60.0)
+					var now: Array = hands.call()
+					for h in 2: jump = maxf(jump, (now[h] - last[h]).length())
+					last = now
+				var went: float = maxf((last[0] - from[0]).length(), (last[1] - from[1]).length())
+				check(who.talking == (leg == "start"), "%s %s: talk %s" % [set_name, id, leg])
+				check(went > 0.2, "%s %s: the hands do move at the %s (%.2f m)" % [set_name, id, leg, went])
+				check(jump < 0.09, "%s %s: no jump at the %s (%.2f m in a frame)" % [set_name, id, leg, jump])
+			ear.free()
+			who.free()
+	Look.force = ""
+
+
 ## The four beasts are carved too, and one that can't be hit can't be seen, only its pale wake.
 func test_salt_beasts_are_carved_and_dive() -> void:
 	var Look = load("res://scripts/salt/look.gd")
@@ -575,6 +734,116 @@ func test_salt_beasts_are_carved_and_dive() -> void:
 				play.logbook.enemy_wait = 3.5 if up else 1.0
 				await physics_frame
 	await leave_window(play)
+
+
+## They move their own bodies: swimming, rearing back before a blow, flinching at a hit, rolling over when beaten.
+## And only their bodies: the rules never hear about any of it.
+func test_salt_beasts_move_their_bodies() -> void:
+	var shape := func(beast: Node3D) -> Array:
+		var out := []
+		for i in beast.sk.get_bone_count(): out.append(beast.sk.get_bone_global_pose(i))
+		return out
+	var apart := func(a: Array, b: Array) -> float:
+		var most := 0.0
+		for i in a.size(): most = maxf(most, (a[i].origin as Vector3).distance_to(b[i].origin) + (a[i].basis.get_rotation_quaternion() as Quaternion).angle_to(b[i].basis.get_rotation_quaternion()))
+		return most
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	for foe in [["monster", ""], ["drake", "drake"], ["lantern", "lantern"], ["coil", "coil"]]:
+		var sea := Waters.new()
+		sea.open(0)
+		sea.port = -1
+		sea.boat = Vector2(-8, -60)
+		sea.bounty = 900
+		if foe[1] != "": sea.contract = foe[1]
+		sea.begin(foe[0])
+		sea.target = sea.boat + Vector2(9, -3)
+		sea.enemy_wait = 3.5
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var tick := func(times: int, wait: float) -> void:
+			for i in times:
+				play.logbook.enemy_wait = wait
+				play._physics_process(1.0 / 60.0)
+				play.target_model.beast._process(1.0 / 60.0)
+		await tick.call(90, 3.5)
+		var beast: Node3D = play.target_model.beast
+		check(beast.doing == "swim", "%s has settled after coming up" % foe[0])
+		var one: Array = shape.call(beast)
+		await tick.call(40, 3.5)
+		check(apart.call(one, shape.call(beast)) > 0.15, "%s swims: its body moved by %.2f" % [foe[0], apart.call(one, shape.call(beast))])
+		# Nobody drives it under a card, so it holds still with the water.
+		for i in 12: beast._process(1.0 / 60.0)
+		one = shape.call(beast)
+		for i in 30: beast._process(1.0 / 60.0)
+		check(apart.call(one, shape.call(beast)) < 0.001, "%s holds still when the sea does" % foe[0])
+		# The warning, as a player sees it. Three rear back in plain sight. The Ravel gives its warning from
+		# under the water, where it can't be hit or seen: its cue is the pale wake, then it comes up biting.
+		var head: int = beast.sk.find_bone("basket" if foe[1] == "lantern" else "head")
+		var before: float = beast.sk.get_bone_global_pose(head).origin.y
+		var under: bool = foe[0] == "monster"
+		var honest := true
+		var most := before
+		for i in 40:
+			play.logbook.volley_set = true
+			play.logbook.volley_live = true
+			play.logbook.enemy_wait = play.logbook.volley_warning() * (1.0 - i / 40.0) - 0.01
+			play._physics_process(1.0 / 60.0)
+			beast._process(1.0 / 60.0)
+			var wake: float = (play.open_sea._paint.get_shader_parameter("below") as Vector4).w
+			honest = honest and play.logbook.surfaced() == not under and play.target_model.visible == not under and wake == (1.0 if under else 0.0)
+			if under: honest = honest and beast.ready_to_strike == 0.0 and beast.doing != "rear"
+			most = maxf(most, beast.sk.get_bone_global_pose(head).origin.y)
+		check(honest, "%s warns %s the whole way" % [foe[0], "by its wake, out of sight and out of reach," if under else "in plain sight"])
+		if not under: check(beast.ready_to_strike > 0.9 and most > before + 0.25, "%s has reared back when its blow is due (%.2f, head up %.2f)" % [foe[0], beast.ready_to_strike, most - before])
+		play.logbook.volley_set = false
+		play.logbook.volley_live = false
+		await tick.call(1, 3.5)
+		check(play.target_model.visible and beast.doing == ("rise" if under else "snap"), "%s is in sight as the blow lands: %s" % [foe[0], beast.doing])
+		await tick.call(75, 3.5)
+		check(beast.ready_to_strike == 0.0 and beast.doing == "swim", "%s goes back to swimming after the blow" % foe[0])
+		var spot: Vector2 = play.logbook.target
+		play.logbook.battle_hp -= 1
+		play._physics_process(0.0)
+		check(beast.doing == "hurt", "%s flinches when a broadside goes home" % foe[0])
+		check(play.logbook.target == spot, "%s stays where the rules put it" % foe[0])
+		# Beaten: the fight is over at once, the body goes down by itself and is gone.
+		play.logbook.battle_hp = 0
+		play.logbook.battle = ""
+		play._physics_process(1.0 / 60.0)
+		check(play.target_model == null and is_instance_valid(play.beaten) and play.last_battle == "", "%s is out of the fight, still in the picture" % foe[0])
+		for i in 130:
+			if not is_instance_valid(play.beaten): break
+			beast._process(1.0 / 60.0)
+			play._sink_on()
+		check(not is_instance_valid(play.beaten) or play.beaten == null, "%s has gone under" % foe[0])
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Their motion is real clips, not sums: every bone of each monster has a track in all six moves, a swim
+## closes on itself, and the script that plays them never works out a pose of its own.
+func test_salt_beasts_play_real_clips() -> void:
+	var lib: AnimationLibrary = load("res://assets/salt/beast_clips.res")
+	for kind in ["ravel", "drake", "coil", "lantern"]:
+		for set_name in ["hi", "lo"]:
+			var body: Node3D = (load("res://assets/salt/%s/beast_%s.glb" % [set_name, kind]) as PackedScene).instantiate()
+			var sk: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+			for move in ["swim", "rise", "rear", "snap", "hurt", "sink"]:
+				var clip: Animation = lib.get_animation("%s_%s" % [kind, move])
+				var bones := {}
+				var gap := 0.0
+				for n in clip.get_track_count():
+					var path := clip.track_get_path(n)
+					if path.get_subname_count() > 0: bones[str(path.get_subname(0))] = true
+					check(body.get_node_or_null(NodePath(str(path).get_slice(":", 0))) != null, "%s %s_%s moves something that is there" % [set_name, kind, move])
+					if clip.track_get_type(n) == Animation.TYPE_ROTATION_3D:
+						gap = maxf(gap, (clip.track_get_key_value(n, 0) as Quaternion).angle_to(clip.track_get_key_value(n, clip.track_get_key_count(n) - 1)))
+				check(bones.size() == sk.get_bone_count(), "%s %s_%s has every bone (%d of %d)" % [set_name, kind, move, bones.size(), sk.get_bone_count()])
+				if move == "swim": check(clip.loop_mode == Animation.LOOP_LINEAR and gap < 0.01, "%s swims in a loop with no jump (%.3f)" % [kind, gap])
+			body.free()
+	var code := FileAccess.get_file_as_string("res://scripts/salt/beast.gd")
+	for word in ["sin(", "cos(", "set_bone_pose", "set_bone_global_pose", "create_tween"]: check(not word in code, "the monster script has no %s" % word)
 
 
 ## The open sea and the hulls agree on the waves, and none of it reaches the rules.
