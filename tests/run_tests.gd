@@ -763,6 +763,76 @@ func test_salt_the_ravel_never_says_wait_when_you_can_fire() -> void:
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
 
 
+## Beat one monster inside the next one's water and the next fight starts on the same tick. The beaten one still
+## goes under, its last blow never lands on you, and the new fight is exactly the one the rules began.
+func test_salt_one_monster_falls_as_the_next_one_comes() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var sea := Waters.new()
+	sea.open(0)
+	sea.port = -1
+	sea.stories[2] = 3
+	sea.bounty = 900
+	sea.contract = "lantern"
+	sea.begin("lantern")
+	var near := Waters.point(sea.data["monster"]["at"])
+	sea.boat = near + Vector2(-12, 0)
+	sea.yaw = 0.0
+	sea.target = sea.boat + Vector2(-9, 0)
+	sea.enemy_wait = 0.6
+	sea.volley_set = true
+	sea.volley_live = true
+	sea.aim_spot = sea.boat
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	play.set_physics_process(false)
+	play.guns.set_physics_process(false)
+	var tick := func() -> void:
+		play._physics_process(1.0 / 60.0)
+		play.guns._physics_process(1.0 / 60.0)
+	play.logbook.boat = near + Vector2(-12, 0)
+	play.logbook.target = play.logbook.boat + Vector2(-9, 0)
+	play.logbook.battle_hp = 1
+	play.logbook.guns_wait = 0.0
+	play.logbook.last_side = ""
+	play.logbook.enemy_wait = 0.6
+	play.logbook.volley_set = true
+	play.logbook.volley_live = true
+	play.logbook.aim_spot = play.logbook.boat
+	play._ride()
+	check(play.logbook.battle == "lantern" and play.last_battle == "lantern", "fighting the Beacon")
+	var beacon: Node3D = play.target_model
+	var plain := Waters.new()
+	plain.restore(play.logbook.snapshot())
+	for key in ["enemy_wait", "volley_set", "volley_live", "aim_spot", "last_side", "guns_wait", "boat", "target"]: plain.set(key, play.logbook.get(key))
+	var side: String = play.logbook.aim_side()
+	var health: int = play.logbook.hull
+	play._fire(side)
+	plain.fire(side)
+	check(play.logbook.battle == "" and play.logbook.volley_live, "beaten while its blow was on the way")
+	var old := {}
+	for one in play.guns.get_children(): old[one] = true
+	tick.call()
+	plain.steer(1.0 / 60.0, 0.0, 0.0)
+	check(play.logbook.battle == "monster" and play.last_battle == "monster" and play.target_model != beacon, "the Ravel's fight is on")
+	check(play.beaten == beacon and beacon.visible, "the Beacon is still there to go under")
+	check(not play.guns._rock.has(play.driver) or absf(play.guns._rock[play.driver][1]) < 0.7, "nothing but your own guns rocks you")
+	for i in 60:
+		tick.call()
+		plain.steer(1.0 / 60.0, 0.0, 0.0)
+		for one in play.guns.get_children():
+			if one is CPUParticles3D and not old.has(one):
+				old[one] = true
+				check(one.global_position.distance_to(play.driver.global_position) < 2.2 and one.color_initial_ramp.colors.size() == 2 or one.global_position.distance_to(beacon.global_position) < 3.0, "a burst at %s belongs to your guns or the Beacon" % one.global_position)
+	check(play.logbook.hull == health and play.logbook.snapshot() == plain.snapshot(), "the rules had it the same way")
+	for i in 200:
+		if play.beaten == null: break
+		beacon.beast._process(1.0 / 60.0)
+		tick.call()
+	check(play.beaten == null, "the Beacon has gone under")
+	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
 ## They move their own bodies: swimming, rearing back before a blow, flinching at a hit, rolling over when beaten.
 ## And only their bodies: the rules never hear about any of it.
 func test_salt_beasts_move_their_bodies() -> void:

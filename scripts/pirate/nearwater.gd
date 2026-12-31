@@ -46,6 +46,7 @@ var panel: Control
 var save_left := 1.0
 var guns: Node3D                       # smoke, shot and spray while ships fight
 var beast_turn:=0.0                    # 1 when a beast has its head round to you
+var beast_down:=false                  # your last shot beat what target_model shows
 var laid:=false                        # their next volley is already in the air
 var curtain:=0.0                       # seconds left to watch a sword fight that is already over
 var last_battle := ""
@@ -533,17 +534,23 @@ func _physics_process(dt:float) -> void:
 		var fight:String=logbook.battle
 		var was:=[logbook.boat,logbook.yaw,logbook.volley_live,logbook.aim_spot]
 		if logbook.capture.is_empty(): logbook.steer(dt,-axis.x,-axis.y)
-		var landed:bool=was[2] and not logbook.volley_live       # steering is the only thing that ever lands one
+		# Only steering ever lands a volley, and only in the fight it was fired in: a new fight just clears it.
+		var landed:bool=was[2] and not logbook.volley_live and fight!="" and logbook.battle==fight
 		if fight!="" and logbook.battle=="" and logbook.capture.is_empty() and logbook.battle_hp>0:
 			_lose_ship(was)
 			return
 		_ride()
-		if is_instance_valid(target_model): _their_guns(landed,was[3])
+		if is_instance_valid(target_model):
+			if logbook.battle==last_battle: _their_guns(landed,was[3])
+			else:                      # you stopped them first, so whatever they had in the air never comes down
+				guns.hush(target_model)
+				laid=false
 		_sync_coasts()
 		var active: String=logbook.capture if not logbook.capture.is_empty() else logbook.battle
 		if last_battle!=active:
 			if is_instance_valid(target_model):
-				if active=="" and logbook.battle_hp<=0 and target_model.get("beast")!=null: _let_sink(target_model)
+				# Beaten is beaten, even if the next fight has already started on the same tick.
+				if (beast_down or (active=="" and logbook.battle_hp<=0)) and target_model.get("beast")!=null: _let_sink(target_model)
 				else: target_model.queue_free()
 				target_model=null
 			if active!="":
@@ -553,6 +560,7 @@ func _physics_process(dt:float) -> void:
 				foe_plates_seen=logbook.battle_hp
 			else: open_sea.haunt(logbook.target,0.0)
 			last_battle=active
+			beast_down=false
 			_save()
 		if is_instance_valid(target_model):
 			# A beast that can't be hit is out of sight, all but its pale wake.
@@ -625,10 +633,6 @@ func _sink_on(dt: float) -> void:
 ## Their volley leaves in time to land when the rules say it lands. A beast has no guns; it only makes a splash.
 func _their_guns(landed: bool, spot: Vector2) -> void:
 	var beast: bool=target_model.get("beast")!=null
-	if logbook.battle=="":              # you stopped them first, so whatever they had in the air never comes down
-		guns.hush(target_model)
-		laid=false
-		return
 	if logbook.volley_incoming():
 		if not laid and not beast and logbook.enemy_wait<=0.46:
 			laid=true
@@ -726,6 +730,7 @@ func _fire(side:String) -> void:
 	var finish:=at(logbook.target)+Vector3(0,0.55,0)
 	var loaded: bool=logbook.guns_wait<=0
 	var hit: bool=logbook.fire(side)
+	if hit and logbook.battle_hp<=0: beast_down=true
 	if hit:
 		Art.cue(self,"broadside")
 		get_node("/root/Subs").cue("[Cannons fire]")
