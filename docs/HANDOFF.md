@@ -52,6 +52,10 @@ the beaten fall, then ashore they get up and walk back (on a deck they stay down
 down. Damage, timing, odds, words and saves are unchanged. Setting off is a step and the Ravel stops saying "wait" once it is up. Only new waits: 2 to 3 s to watch a boarding or the last duel end, half a
 second before a stopped ship's card, 2.4 s to watch a ship sink, yours or one you chose to sink. The first duel's ending holds nothing up.
 
+Dec 31: a lost boarding is told on the choice card, not half hidden behind it. The six ship rooms were graded on `8fd669a0`: all six are
+finished (carved, opened from SHIPYARD, walked, bought, kept in the save). `test_salt_every_ship_room_does_what_it_says` now holds
+each to its button's promise; only the bilge pump had a check before.
+
 After every app build, CI runs `tools/test_export_menu.sh` on the finished APK: it starts the app's own files on the same
 kind of engine and tries three fingers, five version taps and F1 on the title. None may open the testers' menu.
 

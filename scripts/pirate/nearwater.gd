@@ -435,7 +435,8 @@ func _update() -> void:
 		if not logbook.capture.is_empty():       # their ship is stopped; the card is up as soon as your last shot lands
 			dock.disabled=true
 			job_button.visible=false
-			task.text=words
+			if place.text.is_empty(): place.text="YOUR SHIP %d / %d" % [logbook.hull,logbook.max_hull]
+			task.text=words if panel==null else ""   # the card says it; behind the card it would be cut in half
 			aside.text=""
 			return
 		var job:=_job_point()
@@ -1094,6 +1095,11 @@ func _capture_card() -> void:
 	var vessel: Dictionary=logbook.opponent(logbook.capture)
 	var scene: Dictionary=logbook.data["boarding"]
 	var sheet:=_modal(str(vessel["name"]).to_upper()+" CAN’T MOVE",str(scene["prompt"]))
+	if logbook.line==Rules.LOST_BOARDING:
+		var told:=label(logbook.line,23,"#edc589")
+		sheet.add_child(told)
+		sheet.move_child(told,1)
+	task.text=""
 	for item in scene["choices"]:
 		var id: String=item["id"]
 		var offer:String="ROB · %d SILVER" % (logbook.rob_haul()+logbook.job_pay(logbook.capture)) if id=="rob" else str(item["label"])

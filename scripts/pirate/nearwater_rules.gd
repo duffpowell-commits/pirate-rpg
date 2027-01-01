@@ -9,6 +9,8 @@ const FIRST_REGION_END := 4
 const DOCK_DISTANCE := 4.0
 const WALK_REACH := 2.1
 const SEA_MESSAGE_LIMIT := 2.4
+## The choice card repeats this one, so a lost boarding is read there and not behind it.
+const LOST_BOARDING := "You lost the sword fight. Their ship still can’t move, so you can choose again."
 var data: Dictionary = Art.catalog().get("voyage",{}).get("nearwater",{})
 var harbours: Array[Vector2] = []
 var boat := Vector2(0,-1)
@@ -427,7 +429,7 @@ func end_boarding(won: bool) -> bool:
 	boarding=false
 	board_state.clear()
 	if not won:
-		notice("You lost the sword fight. Their ship still can’t move, so you can choose again.")
+		notice(LOST_BOARDING)
 		return false
 	return finish_capture("board")
 

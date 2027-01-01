@@ -24,6 +24,7 @@ bone, left out in the weather. No outlines, no ink, no lanterns as decoration.
 | Six ship rooms in one cut hull, and the thing you buy for each | below deck |
 | The Copper Packet on open water | the title |
 | A ring of dyed rope held by whale teeth | wherever you should stand |
+| Commodore Ness Slate on rust red (Duff's pick, Jan 1, 2027) | the phone's home screen: `assets/launcher/`, a front, a back and a one-colour version |
 | Boards, planks, both charts, the compass and the walking stick | every menu and button |
 | Painted sky and sea | every carved place |
 
