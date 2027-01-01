@@ -4833,3 +4833,52 @@ func test_salt_a_finger_finds_the_round_buttons() -> void:
 	check(shown_text(shore.panel).contains("only get one try"), "so does a deal")
 	await leave_window(shore)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## The last duel, finished the way a player finishes it: the last cut, a trick, and the blow that beats you.
+## Codex's review of fc6d1f5a (PR #21): the hearts on screen have to say who fell, in all three.
+func test_salt_the_last_duel_shows_who_fell() -> void:
+	for how in ["cut", "trick", "beaten"]:
+		var tale := LastWatch.new()
+		tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+		tale.pick("steel")
+		for action in ["set_receipt", "take_guard"]:
+			tale.foot = tale.marker()
+			tale.interact(action)
+		tale.rival_foot = tale.foot + Vector2(0, -1.1)
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		keep(WATCH_SAVE, tale.snapshot())
+		var play = await in_window("res://scenes/pirate/finale.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var fight: RefCounted = play.story.duel
+		fight.vigour = 1 if how == "beaten" else 4
+		fight.rival_vigour = 5 if how == "beaten" else 1
+		play._physics_process(1.0 / 60.0)
+		match how:
+			"cut":
+				fight._open_rival(3.0)
+				play._physics_process(1.0 / 60.0)
+				play.cut.pressed.emit()
+			"trick":
+				for seed in 400:               # a roll that works, found the honest way
+					fight.rng.seed = seed
+					var luck := RandomNumberGenerator.new()
+					luck.seed = seed
+					if luck.randi_range(1, 6) + luck.randi_range(1, 6) == 12: break
+				play._tricks()
+				var narrow := shown_button(play.panel, "Narrow cut")
+				check(narrow != null, "the trick that cuts is offered")
+				narrow.pressed.emit()
+			"beaten":
+				for tick in 900:
+					if play.curtain > 0.0: break
+					play._physics_process(1.0 / 60.0)
+		for i in 2: await process_frame
+		check(play.curtain > 0.0, how + ": it ends the duel")
+		var hearts: Control = play.score
+		check(hearts.is_visible_in_tree(), how + ": the hearts are up")
+		if how == "beaten": check(hearts.you == ["YOU", 0, 6] and hearts.them[1] == 5, "beaten: none left for you, theirs as they were: %s %s" % [hearts.you, hearts.them])
+		else: check(hearts.you[1] == 4 and hearts.them[1] == 0, "%s: none left for them, yours as they were: %s %s" % [how, hearts.you, hearts.them])
+		check(hearts.them[2] == int(fight.rival_profile()["vigour"]), how + ": out of as many as there were")
+		await leave_window(play)
+	for path in [VOYAGE_SAVE, WATCH_SAVE]: keep(path, {})
