@@ -82,3 +82,7 @@ combat, and talk and bartering ... They should all match theme, but have their o
   have no portrait yet, so they get a name only. Spoken lines at the top carry the speaker's face too.
 - **Bartering** (`scripts/pirate/deal.gd`): what you risk, the dice, what you could get, and a bar for the chance. Same table for the result.
 - **Art:** `tools/salt/rounds.py` paints every new piece with the boards' own brush.
+- **A stopped ship** (`_capture_card`): the same bottom sheet, with a picture over each way it can go. At HUGE text they stack without pictures.
+- **Stats explained** (`scripts/pirate/gifts.gd`): the two creator pages work out what each number, class and hometown does from the rules'
+  own data. `test_salt_the_stats_do_what_the_first_screens_say` checks all 210 combinations against the real dice. Change a trick, a class
+  skill or a port's guest and the page follows by itself.

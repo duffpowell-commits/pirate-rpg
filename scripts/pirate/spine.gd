@@ -16,6 +16,7 @@ const Round = preload("res://scripts/pirate/round.gd")
 const Score = preload("res://scripts/pirate/score.gd")
 const Talk = preload("res://scripts/pirate/talk.gd")
 const Deal = preload("res://scripts/pirate/deal.gd")
+const Gifts = preload("res://scripts/pirate/gifts.gd")
 const Duel = preload("res://scripts/salt/duel.gd")
 const Weather = preload("res://scripts/salt/weather.gd")
 const Planks = preload("res://scripts/salt/planks.gd")
@@ -321,7 +322,7 @@ func _creator_grid(into: Control, gap: int) -> GridContainer:
 
 ## Page one: where you come from and what you do.
 func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
-	screen.add_child(_wrap("WHO ARE YOU?",32))
+	screen.add_child(_wrap("WHO ARE YOU?",28))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",36)
 	screen.add_child(row)
@@ -330,9 +331,9 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.size_flags_stretch_ratio = 1.0
 		col.custom_minimum_size.x = 500
-		col.add_theme_constant_override("separation",10)
+		col.add_theme_constant_override("separation",7)
 		row.add_child(col)
-		col.add_child(_wrap("Where you grew up" if side == 0 else "What you do",23,"#edc589"))
+		col.add_child(_wrap("Where you grew up" if side == 0 else "What you do",22,"#edc589"))
 		var grid := _creator_grid(col,22)
 		var names: Array = voyage.data["origins"].map(func(o): return o["name"]) if side == 0 else voyage.data["classes"]
 		for i in names.size():
@@ -342,11 +343,7 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 				_creator())
 			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			grid.add_child(pick)
-		var start: Array = voyage.data["origins"][origin]["stats"]
-		var gifts := PackedStringArray()
-		for i in start.size():
-			if int(start[i]) > 0: gifts.append("+%d %s" % [int(start[i]),voyage.data["stats"][i]])
-		if side == 0: col.add_child(_wrap("%s You start with %s." % [voyage.data["origins"][origin]["opening"],", ".join(gifts)],20))
+		if side == 0: col.add_child(_wrap("%s\n%s" % [voyage.data["origins"][origin]["opening"],Gifts.home_line(origin)],19))
 		else:
 			# Seven classes leave the eighth place free for what the picked one is like.
 			var about := _wrap(str(voyage.data["class_help"][role]),18)
@@ -354,6 +351,7 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 			about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(about)
+			col.add_child(_wrap(Gifts.class_line(role),19,"#edc589"))
 	ways.add_child(Big.button("BACK TO TITLE",_leave))
 	ways.add_child(Big.main(Big.button("NEXT",func(): spending = true; _creator())))
 
@@ -361,19 +359,22 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 ## Page two: three points to spend, with what each one is for.
 func _creator_points(screen: VBoxContainer, ways: HBoxContainer) -> void:
 	var left := Rules.ALLOCATION - _allocated()
-	screen.add_child(_wrap("WHAT ARE YOU GOOD AT?",34))
-	screen.add_child(_wrap("You have %d point%s left to spend. Higher numbers make your dice rolls easier." % [left,"" if left == 1 else "s"],21,"#edc589"))
-	var grid := _creator_grid(screen,48)
+	screen.add_child(_wrap("WHAT ARE YOU GOOD AT?",30))
+	screen.add_child(_wrap("Risky moves are a roll of two dice, plus the number that fits. Each point makes those rolls easier: a hard one goes from %d%% to %d%%, then %d%%." % [Gifts.worth(10,0),Gifts.worth(10,1),Gifts.worth(10,2)],19))
+	screen.add_child(_wrap("You have %d point%s left to spend." % [left,"" if left == 1 else "s"],22,"#edc589"))
+	var grid := _creator_grid(screen,40)
+	var best := Gifts.best(role)
 	for i in Rules.ORIGIN_STATS:
 		var stat := HBoxContainer.new()
 		stat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stat.add_theme_constant_override("separation",22)
+		stat.add_theme_constant_override("separation",20)
 		var words := VBoxContainer.new()
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.add_theme_constant_override("separation",0)
-		words.add_child(_wrap("%s  %d" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i]],27))
-		words.add_child(_wrap(str(voyage.data["stat_help"][i]),18,"#d9c9a6"))
+		words.add_child(Talk.line("%s  %d  ·  %s" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i],voyage.data["stat_help"][i]],21))
+		if best.has(i): words.add_child(Talk.line("◊  Good for a %s" % str(voyage.data["classes"][role]).to_lower(),17,"#edc589"))
+		words.add_child(Talk.line(Gifts.uses_line(role,origin,i),17,"#d9c9a6"))
 		stat.add_child(words)
 		var minus := Big.button("−",func(): allocation[i] -= 1; _creator())
 		minus.disabled = allocation[i] <= 0
@@ -381,8 +382,11 @@ func _creator_points(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		var plus := Big.button("+",func(): allocation[i] += 1; _creator())
 		plus.disabled = left <= 0
 		stat.add_child(plus)
-		for b in [minus,plus]: b.custom_minimum_size = Vector2(100,100)
+		for b in [minus,plus]:
+			b.custom_minimum_size = Vector2(84,84)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		grid.add_child(stat)
+	screen.add_child(_wrap("Class skills are one-time chances on the islands that only your class gets. Deals are bargains for silver.",17,"#d9c9a6"))
 	ways.add_child(Big.button("GO BACK",func(): spending = false; _creator(),"Change where you’re from or your class"))
 	var launch := Big.main(Big.button("START MY VOYAGE",_launch))
 	Big.explain(launch,"These stay the same for the whole game" if left == 0 else "Spend all 3 points first")

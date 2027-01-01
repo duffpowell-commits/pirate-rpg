@@ -1426,7 +1426,9 @@ func test_salt_an_ending_clears_the_fight_off_the_screen() -> void:
 		check(not play.canvas._shout.visible, ending + ": nothing is shouted over it")
 		var pads: Array = [play.board_guard, play.board_dash, play.board_swing, play.board_trick] if ending == "boarding" else [play.port_fire, play.starboard_fire, play.dock]
 		for pad: Button in pads: check(put_away(pad), "%s: %s is off and says nothing" % [ending, pad.text])
-		if ending == "boarding": check(play.place.text.contains("THEIR CAPTAIN 0"), "and their captain reads 0")
+		if ending == "boarding":
+			check(play.place.text.contains("THEIR CAPTAIN 0"), "and their captain reads 0")
+			check(play.score.is_visible_in_tree() and play.score.them[1] == 0 and play.score.them[2] > 0 and play.score.you[1] > 0, "so do the hearts: %s %s" % [play.score.you, play.score.them])
 		else:
 			check(orders.contains("Press FIRE"), "you were lined up when it hit: " + orders)
 			check(play.place.text == "YOUR SHIP 0 / %d" % play.logbook.max_hull, "your ship reads 0: " + play.place.text)
@@ -1614,6 +1616,13 @@ func test_salt_the_last_duels_ending_clears_the_screen() -> void:
 		check(play.curtain > 0.0, "the ending plays")
 		for pad: Button in [play.guard, play.dodge, play.cut, play.tricks]: check(put_away(pad), "%s is off and says nothing" % pad.text)
 		check(play.status.text.ends_with(" 0"), "whoever fell reads 0: " + play.status.text)
+		# What a player sees is the hearts: none left for whoever fell, and the other side as it was.
+		var hearts: Control = play.score
+		check(hearts.is_visible_in_tree() and not play.status.is_visible_in_tree(), "the hearts are what's on screen")
+		check((hearts.them[1] if won else hearts.you[1]) == 0 and (hearts.you[1] if won else hearts.them[1]) > 0, "the hearts say who fell: %s %s" % [hearts.you, hearts.them])
+		check(hearts.you[2] == 6 and hearts.them[2] == int(play.story.duel.rival_profile()["vigour"]), "out of as many as there were: %s %s" % [hearts.you, hearts.them])
+		for tick in 20: play._physics_process(1.0 / 60.0)
+		check(play.curtain > 0.0 and (hearts.them[1] if won else hearts.you[1]) == 0, "and they stay that way while it plays")
 		check(JSON.stringify(play.story.snapshot()) == before, "only the screen changed")
 		await leave_window(play)
 	for path in [VOYAGE_SAVE, WATCH_SAVE]: keep(path, {})
@@ -4665,4 +4674,162 @@ func test_salt_talk_and_bargains_have_their_own_sheets() -> void:
 		paid += 1
 		await leave_window(play)
 	check(paid == 3, "three purses")
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Duff, Jan 1: explain the stats and bonuses. Every promise on the first screens is checked against the real dice:
+## give each number one more point, see which rolls in the whole game get easier, and compare with what it says.
+func test_salt_the_stats_do_what_the_first_screens_say() -> void:
+	var Gifts = load("res://scripts/pirate/gifts.gd")
+	var book: Dictionary = Waters.new().data
+	var voyage: Dictionary = Sword.new().data
+	var told := 0
+	for role in 7:
+		for origin in 5:
+			for stat in 6:
+				var plain := [1, 1, 1, 1, 1, 1]
+				var more := plain.duplicate()
+				more[stat] += 1
+				var moved := {"skills": 0, "tricks": 0, "ways": [], "deals": 0}
+				# The sword tricks and the way past the clerk.
+				var odds := []
+				for sheet in [plain, more]:
+					var game := Sword.new()
+					game.create(origin, role, [1, 1, 1, 0, 0, 0], 3)
+					game.stats.assign(sheet)
+					var row := {}
+					for way in ["talk", "sneak", "climb"]: row[way] = game.trial_preview(way, false)["pairs"]
+					game.step = "challenge"
+					game.act("challenge")
+					for i in 4: row["trick%d" % i] = game.trick_preview(i)["pairs"]
+					odds.append(row)
+				for key: String in odds[0]:
+					if odds[1][key] <= odds[0][key]: continue
+					if key.begins_with("trick"): moved["tricks"] += 1
+					else: moved["ways"].append(key)
+				# Every island: its class skill and its deal.
+				for port in range(1, 12):
+					var sea: RefCounted = finished_sea()
+					sea.class_choice = role
+					sea.origin_choice = origin
+					sea.port = port
+					sea.foot = Vector2.ZERO
+					var one: Dictionary = sea.shore_facts(plain)
+					if not one.is_empty() and sea.shore_facts(more)["pairs"] > one["pairs"]: moved["deals"] += 1
+					var skill: Dictionary = sea.signature_here()
+					if skill.is_empty(): continue
+					sea.foot = Waters.point(skill["at"])
+					if sea.signature_facts(more)["pairs"] > sea.signature_facts(plain)["pairs"]: moved["skills"] += 1
+				var said: Array = Gifts.uses(role, origin, stat)
+				var line := ", ".join(said)
+				var where := "%s from %s, %s: %s" % [voyage["classes"][role], voyage["origins"][origin]["name"], voyage["stats"][stat], line]
+				var words: Array = Gifts.WORDS
+				check(said.size() == int(moved["skills"] > 0) + int(moved["tricks"] > 0) + moved["ways"].size() + int(moved["deals"] > 0), "%s, and really %s" % [where, moved])
+				if moved["skills"] > 0: check(line.contains("all your class skills" if moved["skills"] == 5 else words[moved["skills"]] + " class skills"), where + ": class skills %d" % moved["skills"])
+				if moved["tricks"] > 0: check(line.contains(words[moved["tricks"]] + " of your four sword tricks"), where + ": tricks %d" % moved["tricks"])
+				for way in moved["ways"]: check(line.contains({"talk": "talking", "sneak": "sneaking", "climb": "climbing"}[way]), where + ": " + way)
+				if moved["deals"] > 0: check(line.contains("deals on " + words[moved["deals"]]), where + ": deals %d" % moved["deals"])
+				if said.is_empty(): check(Gifts.uses_line(role, origin, stat).begins_with("Nothing uses this"), where + ": it says so")
+				told += 1
+	check(told == 210, "every class, hometown and number: %d" % told)
+	# Hometowns: the points you start with, and who makes a deal easier or harder.
+	for origin in 5:
+		var line: String = Gifts.home_line(origin)
+		for i in 6:
+			var n := int(voyage["origins"][origin]["stats"][i])
+			check(line.contains("+%d %s" % [n, voyage["stats"][i]]) == (n > 0), "%s: %s" % [line, voyage["stats"][i]])
+		for port in range(1, 12):
+			var deltas := []
+			for who in [origin, (origin + 1) % 5]:
+				var sea: RefCounted = finished_sea()
+				sea.origin_choice = who
+				sea.port = port
+				sea.foot = Vector2.ZERO
+				deltas.append(int(sea.shore_facts([0, 0, 0, 0, 0, 0]).get("origin_effect", 0)))
+			check(line.contains(str(book["ports"][port]["name"])) == (deltas[0] != 0), "%s: %s moves the odds by %d" % [line, book["ports"][port]["name"], deltas[0]])
+			if deltas[0] != 0: check(line.contains("easier" if deltas[0] < 0 else "harder"), line)
+	check(Gifts.worth(10, 0) == 17 and Gifts.worth(10, 1) == 28 and Gifts.worth(10, 2) == 42, "the example on the page is right")
+	# And the page shows all of it.
+	root.set_meta("pirate_fresh_creator", true)
+	var play = await in_window("res://scenes/pirate/spine.tscn", Vector2i(1560, 720))
+	check(shown_text(play).contains(Gifts.home_line(0)) and shown_text(play).contains(Gifts.class_line(0)), "page one explains the picked hometown and class")
+	shown_button(play, "NEXT").pressed.emit()
+	for i in 2: await process_frame
+	for stat in 6: check(shown_text(play).contains(Gifts.uses_line(0, 0, stat)), "page two explains " + str(voyage["stats"][stat]))
+	await leave_window(play)
+	keep(VOYAGE_SAVE, {})
+
+
+## Stopping a ship gives three pictures to choose from, and each does what it says to your purse and your name.
+func test_salt_a_stopped_ship_has_its_own_sheet() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var settings: Node = root.get_node("Settings")
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+			var sea := Waters.new()
+			sea.open(0, 0, 400)
+			sea.capture = "courier"
+			keep(SEA_SAVE, sea.snapshot())
+			var set_up := await stage("res://scenes/pirate/nearwater.tscn", canvas)
+			var where := "%s text, %s" % [settings.TEXT_NAMES[size], canvas]
+			var box: Rect2 = set_up[1].panel.get_global_rect()
+			check(set_up[1].panel.name == "Prize" and Rect2(Vector2.ZERO, canvas).encloses(box) and absf(box.end.y - canvas.y) < 20.0, where + ": its own sheet along the bottom: %s" % box)
+			for prefix in ["SINK", "ROB ·", "BOARD ·"]:
+				var b := shown_button(set_up[1].panel, prefix)
+				check(b != null and box.encloses(b.get_global_rect()), "%s: %s is all there" % [where, prefix])
+				if b == null or size > 2: continue
+				var pic: Control = b.get_node("Picture")
+				var why: Control = b.get_node("Why")
+				check(pic.texture != null and pic.size.y > 90.0 and pic.get_global_rect().end.y < why.get_global_rect().position.y and b.get_global_rect().encloses(why.get_global_rect()), "%s: %s has its picture over its words" % [where, prefix])
+			await strike(set_up[0])
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+	for choice in [["sink", -2], ["rob", 0], ["board", 1]]:
+		var sea := Waters.new()
+		sea.open(0, 0, 400)
+		sea.capture = "courier"
+		sea.finish_capture(choice[0])
+		check(sea.reputation == choice[1], "%s moves your name by %d" % [choice[0], sea.reputation])
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## A real finger on a real fight: the middle and the edge of each round button work, the corners of its square don't.
+func test_salt_a_finger_finds_the_round_buttons() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+		var play = await in_window("res://scenes/pirate/spine.tscn", canvas)
+		play.set_physics_process(false)
+		var pressed := []
+		for b: Button in [play.action, play.parry_button, play.dodge_button, play.trick_button]:
+			for old in b.pressed.get_connections(): b.pressed.disconnect(old["callable"])
+			b.pressed.connect(func(): pressed.append(b.text))
+			b.disabled = false
+		for b: Button in [play.action, play.parry_button, play.dodge_button, play.trick_button]:
+			var box := b.get_global_rect()
+			var mid := box.get_center()
+			for way in [Vector2.ZERO, Vector2(0.46, 0), Vector2(0, -0.46), Vector2(-0.32, 0.32)]:
+				pressed.clear()
+				await finger(mid + way * box.size.x)
+				check(pressed == [b.text], "%s at %s, %s: %s" % [b.text, way, canvas, pressed])
+			for corner in [box.position + Vector2(4, 4), box.end - Vector2(4, 4), Vector2(box.end.x - 4, box.position.y + 4), Vector2(box.position.x + 4, box.end.y - 4)]:
+				pressed.clear()
+				await finger(corner)
+				check(pressed.is_empty(), "%s: its corner pressed %s, %s" % [b.text, pressed, canvas])
+		await leave_window(play)
+	# A class skill is gone once tried, so the sheet has to say so before you roll.
+	var sea: RefCounted = finished_sea()
+	sea.port = 1
+	sea.foot = Waters.point(sea.signature_here()["at"])
+	keep(SEA_SAVE, sea.snapshot())
+	var shore = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	shore.set_physics_process(false)
+	shore.logbook.crew_news.clear()
+	shore._show_signature()
+	check(shown_text(shore.panel).contains("only get one try"), "the class skill warns it is one try")
+	shore._close()
+	shore.logbook.foot = Vector2.ZERO
+	shore.logbook.port = 5
+	shore._show_shore_check()
+	check(shown_text(shore.panel).contains("only get one try"), "so does a deal")
+	await leave_window(shore)
 	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})

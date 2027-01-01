@@ -372,6 +372,8 @@ func _let_down(won:bool) -> void:
 	curtain=watch
 	overlay.shout("")
 	status.text="YOUR HEALTH %d   ·   %s 0" % [story.duel.vigour,str(story.duel.rival_profile()["name"]).to_upper()] if won else "YOUR HEALTH 0"
+	# The hearts say how it ended too. The rules have already wiped the loser's side clean, so keep how many they had.
+	score.show_as(false,["YOU",story.duel.vigour if won else 0,score.you[2]],[score.them[0],0 if won else score.them[1],score.them[2]])
 	caption.text=story.duel.exchange
 	beats.text=""
 	Big.rest([guard,dodge,cut,tricks])

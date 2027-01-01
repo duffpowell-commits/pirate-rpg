@@ -45,7 +45,22 @@ def yards(d,at,s):
     for y,w in((-.30,.56),(.22,.64)): d.polygon(at([(-w,y+.07),(0,y-.07),(w,y+.07),(w,y+.15),(0,y+.06),(-w,y+.15)]),fill=255)
 def masts(d,at,s):
     for y in(-.32,.20): (x,y_),=at([(0,y)]); d.ellipse([x-s*.07,y_-s*.07,x+s*.07,y_+s*.07],fill=255)
-ICONS=dict(sword=[(sword,STEEL),(hilt,BRS)],shield=[(shield,OAK),(boss,BRS)],boot=[(gust,BONE),(boot,('7a4a30','3c2420')),(cuff,BONE)],spark=[(spark,('ecc878','9a6a2c'))],cannon=[(carriage,OAK),(barrel,('5d6470','2a2e38')),(hoops,BRS)])
+def other(fn):
+    return lambda d,at,s: fn(d,lambda p: at([(-x,y) for x,y in p]),s)
+def sack(d,at,s):
+    t=np.linspace(0,np.pi*2,60); d.polygon(at([(.60*np.cos(a)*(1+.10*np.sin(a)),.22+.56*np.sin(a)) for a in t]),fill=255); d.polygon(at([(-.20,-.22),(-.36,-.66),(-.12,-.56),(.04,-.72),(.18,-.55),(.38,-.64),(.20,-.22)]),fill=255)
+def tie(d,at,s): d.polygon(at([(-.25,-.34),(.25,-.34),(.27,-.22),(-.27,-.22)]),fill=255)
+def token(d,at,s): (x,y),=at([(0,.26)]); d.ellipse([x-s*.27,y-s*.27,x+s*.27,y+s*.27],fill=255)
+def spill(d,at,s):
+    for px,py in((-.66,.72),(.70,.70),(.50,.84)): (x,y),=at([(px,py)]); d.ellipse([x-s*.16,y-s*.13,x+s*.16,y+s*.13],fill=255)
+def wreck(d,at,s): d.polygon(at(turn([(-.74,-.10),(-.56,.34),(.50,.34),(.74,-.18),(.52,-.10),(-.50,-.02)],-34,(0,.1))),fill=255)
+def mast(d,at,s): d.polygon(at(turn([(-.045,-.86),(.045,-.86),(.045,0),(-.045,0)],-34,(0,.1))),fill=255)
+def rag(d,at,s): d.polygon(at(turn([(.06,-.78),(.50,-.66),(.44,-.40),(.56,-.20),(.06,-.16)],-34,(0,.1))),fill=255)
+def waves(d,at,s):
+    x=np.linspace(-.92,.92,90); d.polygon(at([(a,.30+.085*np.sin(a*10.5)) for a in x]+[(.70,.80),(-.70,.80)]),fill=255)
+def crest(d,at,s):
+    x=np.linspace(-.90,.90,90); d.polygon(at([(a,.30+.085*np.sin(a*10.5)) for a in x]+[(a,.38+.085*np.sin(a*10.5)) for a in x[::-1]]),fill=255)
+ICONS=dict(crossed=[(other(sword),STEEL),(other(hilt),BRS),(sword,STEEL),(hilt,BRS)],sack=[(spill,BRS),(sack,('a98557','5f4630')),(tie,RUST),(token,('e0bd62','8a6428'))],sinking=[(mast,OAK),(rag,RUST),(wreck,OAK),(waves,('4d7690','27425c')),(crest,BONE)],sword=[(sword,STEEL),(hilt,BRS)],shield=[(shield,OAK),(boss,BRS)],boot=[(gust,BONE),(boot,('7a4a30','3c2420')),(cuff,BONE)],spark=[(spark,('ecc878','9a6a2c'))],cannon=[(carriage,OAK),(barrel,('5d6470','2a2e38')),(hoops,BRS)])
 def face(n,tone,press=0,dead=False,seed=5):
     """a turned disc of oak in a hoop of rib, lashed at the quarters like the stick"""
     def f(x,y,r,a):

@@ -23,6 +23,7 @@ const Gunnery=preload("res://scripts/salt/gunnery.gd")
 const OpenSea = preload("res://scripts/salt/open_sea.gd")
 const Isle = preload("res://scripts/salt/isle.gd")
 const Look=preload("res://scripts/salt/look.gd")
+const PRIZE := {"sink":preload("res://assets/salt/ui/ui_icon_sinking.png"),"rob":preload("res://assets/salt/ui/ui_icon_sack.png"),"board":preload("res://assets/salt/ui/ui_icon_crossed.png")}
 const SAVE := "user://pirate_nearwater_v1.json"
 var logbook = Rules.new()
 var camera: Camera3D
@@ -1191,18 +1192,29 @@ func _job_details(id: String) -> void:
 func _capture_card() -> void:
 	var vessel: Dictionary=logbook.opponent(logbook.capture)
 	var scene: Dictionary=logbook.data["boarding"]
-	var sheet:=_modal(str(vessel["name"]).to_upper()+" CAN’T MOVE",str(scene["prompt"]))
+	var sheet:=_conversation("",str(vessel["name"]).to_upper()+" CAN’T MOVE",str(scene["prompt"]))
+	panel.name="Prize"
 	if logbook.line==Rules.LOST_BOARDING:
-		var told:=label(logbook.line,23,"#edc589")
+		var told:=Talk.line(logbook.line,23,"#edc589")
 		sheet.add_child(told)
 		sheet.move_child(told,1)
 	task.text=""
+	# Three ways it can go, side by side with a picture each. Very big text needs the whole width, so there they stack.
+	var wide:bool=UI.font_size(100)<=120
+	var ways:=GridContainer.new()
+	ways.columns=3 if wide else 1
+	ways.add_theme_constant_override("h_separation",26)
+	ways.add_theme_constant_override("v_separation",24)
+	sheet.add_child(ways)
 	for item in scene["choices"]:
 		var id: String=item["id"]
 		var offer:String="ROB · %d SILVER" % (logbook.rob_haul()+logbook.job_pay(logbook.capture)) if id=="rob" else str(item["label"])
 		if id=="board": offer="BOARD · %d SILVER" % (4+logbook.job_pay(logbook.capture))
 		if id=="sink" and logbook.job_pay(logbook.capture)>0: offer="SINK · %d SILVER" % logbook.job_pay(logbook.capture)
-		sheet.add_child(Big.button(offer,_decide.bind(id,str(vessel.get("art","nearwater_enemy"))),str(item["why"])))
+		var way:=Big.button(offer,_decide.bind(id,str(vessel.get("art","nearwater_enemy"))),str(item["why"]))
+		way.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if wide: Big.picture(way,PRIZE[id],128)
+		ways.add_child(way)
 
 
 func _decide(id: String, hulk: String) -> void:
@@ -1525,6 +1537,7 @@ func _show_signature() -> void:
 	if shown.is_empty(): return
 	var card:=_modal(str(shown["name"]),str(shown["line"]))
 	var prize:=[str(logbook.data["signature_effects"][shown["effect"]]),3 if shown["effect"]=="coin" else 0]
+	card.add_child(label("You only get one try at this, ever.",19,"#edc589"))
 	card.add_child(Deal.table(_coins(int(shown["cost"])),prize,shown,str(Art.catalog()["voyage"]["stats"][shown["stat"]])))
 	_deal_foot(func():
 		var result:Dictionary=logbook.roll_signature(captain_sheet)
