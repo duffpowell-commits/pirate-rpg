@@ -77,7 +77,7 @@ func run() -> void:
 				if j > 0 and not await click(title): quit(1); return
 				if not await click(str(d["steps"][j]).to_upper()): quit(1); return
 		elif beat == 2:
-			if text_start("Soss").is_empty(): bad("Soss's name is on the card that asks you to choose")
+			if text_start("SOSS").is_empty(): bad("Soss's name is on the card that asks you to choose")
 			await shot("m5_skelffin_choice")
 			if not await click(d["share"]): quit(1); return
 	await read_news()

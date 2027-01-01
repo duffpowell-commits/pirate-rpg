@@ -25,6 +25,9 @@ static func _why_size() -> int:
 
 ## Set or change the line under a button's words. "" takes it away.
 static func explain(b: Button, why: String) -> void:
+	if b.has_method("say"):
+		b.say(why)
+		return
 	var note := b.get_node_or_null("Why") as Label
 	if note == null:
 		if why.is_empty(): return

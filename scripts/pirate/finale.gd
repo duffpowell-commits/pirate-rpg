@@ -10,6 +10,8 @@ const SafeFrame=preload("res://scripts/pirate/safe_frame.gd")
 const Card=preload("res://scripts/pirate/card.gd")
 const Big=preload("res://scripts/pirate/big.gd")
 const Compass=preload("res://scripts/pirate/compass.gd")
+const Round=preload("res://scripts/pirate/round.gd")
+const Score=preload("res://scripts/pirate/score.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
 const SAVE:="user://pirate_finale_v1.json"
@@ -30,6 +32,7 @@ var tricks:Button
 var dodge:Button
 var status:Label
 var compass:Control
+var score:Control
 var caption:Label
 var beats:Label
 var panel:Control
@@ -176,6 +179,10 @@ func _draw() -> void:
 			status=_copy("",25,Color("#dfad71"))
 			caption=_copy("",22)
 			beats=_copy("",19)
+			score=Score.new()
+			score.visible=story.stage=="duel"
+			status.visible=not score.visible
+			header.add_child(score)
 			header.add_child(status)
 			header.add_child(caption)
 			header.add_child(beats)
@@ -191,11 +198,10 @@ func _draw() -> void:
 					Duel.recolour(cast,"rival")
 					Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 					bout=Duel.new(hero,cast)
-				guard=Big.button("PARRY",_parry,"Stops a quick cut")
-				dodge=Big.button("DODGE",_dodge,"Avoids a heavy blow")
-				cut=Big.main(Big.button("ATTACK",_strike))
-				Big.explain(cut,"Wait for an opening")
-				tricks=Big.button("TRICKS",_tricks,"Special class moves")
+				guard=Round.make("PARRY","shield",_parry,"quick cut",126)
+				dodge=Round.make("DODGE","boot",_dodge,"heavy blow",126)
+				cut=Round.make("ATTACK","sword",_strike,"wait for it",168)
+				tricks=Round.make("TRICKS","spark",_tricks,"4 left",126)
 				overlay.duel_pad(cut,guard,dodge,tricks)
 			else:
 				deck_action=Big.main(Big.button("",_objective))
@@ -246,13 +252,22 @@ func _status() -> void:
 	elif story.stage=="duel":
 		compass.rest()
 		status.text="YOUR HEALTH %d   ·   %s %d" % [story.duel.vigour,str(story.duel.rival_profile()["name"]).to_upper(),story.duel.rival_vigour]
+		score.show_as(false,["YOU",story.duel.vigour,maxi(6,story.duel.vigour)],[str(story.duel.rival_profile()["name"]).to_upper(),story.duel.rival_vigour,maxi(int(story.duel.rival_profile()["vigour"]),story.duel.rival_vigour)])
 		overlay.shout(story.duel.cue())
 		caption.text=story.duel.exchange if not story.duel.exchange.is_empty() else "Attacks bounce off until you %s." % story.duel.rival_profile()["teach"]
 		beats.text="Goal: Break the Commodore’s guard, then attack."
 		guard.disabled=not story.duel.sword_telegraph() or story.duel.answer_due()!="parry" or story.duel.parry_wait>0
 		dodge.disabled=story.duel.evade_wait>0
 		cut.disabled=story.duel.swing_wait>0
-		Big.explain(cut,"Now! They’re open" if story.duel.rival_open() else "Wait for an opening")
+		Big.explain(cut,"now!" if story.duel.rival_open() else "wait for it")
+		Big.explain(tricks,"%d left" % (4-story.duel.tricks_spent.size()))
+		tricks.disabled=story.duel.tricks_spent.size()>=4
+		cut.lit=story.duel.rival_open()
+		guard.lit=not guard.disabled
+		dodge.lit=story.duel.sword_telegraph() and story.duel.answer_due()=="dodge"
+		cut.wait(story.duel.swing_wait)
+		guard.wait(story.duel.parry_wait)
+		dodge.wait(story.duel.evade_wait)
 
 
 func _camera(alpha:float) -> void:

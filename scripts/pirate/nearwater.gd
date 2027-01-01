@@ -12,6 +12,11 @@ const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const Big = preload("res://scripts/pirate/big.gd")
 const Compass = preload("res://scripts/pirate/compass.gd")
+const Round = preload("res://scripts/pirate/round.gd")
+const Helm = preload("res://scripts/pirate/helm.gd")
+const Score = preload("res://scripts/pirate/score.gd")
+const Talk = preload("res://scripts/pirate/talk.gd")
+const Deal = preload("res://scripts/pirate/deal.gd")
 const Duel=preload("res://scripts/salt/duel.gd")
 const Weather=preload("res://scripts/salt/weather.gd")
 const Gunnery=preload("res://scripts/salt/gunnery.gd")
@@ -41,6 +46,10 @@ var dock: Button
 var action: Button
 var boat_button: Button
 var compass: Control
+var slate: Control                     # the words at the top
+var helm: Control                      # the same job as the compass, for a fight at sea
+var score: Control                     # both sides' health, in a fight
+var face: TextureRect                  # whoever is speaking in the words at the top
 var dim: ColorRect
 var panel: Control
 var save_left := 1.0
@@ -243,8 +252,20 @@ func _hud() -> void:
 	panel=null
 	dim=null
 	var header:=plate(Vector2(24,18),Vector2(866,148),0.91)
+	slate=header
+	var across:=HBoxContainer.new()
+	across.add_theme_constant_override("separation",16)
+	header.add_child(across)
+	var who:=_speaker()
+	face=Art.picture("portraits",Talk.picture_of(who,""),Vector2(104,104))
+	face.hide()
+	across.add_child(face)
 	var words:=VBoxContainer.new()
-	header.add_child(words)
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	across.add_child(words)
+	score=Score.new()
+	score.hide()
+	words.add_child(score)
 	place=label("",22,"#edc589")
 	task=label("",23)
 	aside=label("",20,"#edc589")
@@ -257,6 +278,7 @@ func _hud() -> void:
 	port_fire=null
 	starboard_fire=null
 	dock=null
+	helm=null
 	action=null
 	boat_button=null
 	compass=Compass.new()
@@ -266,18 +288,23 @@ func _hud() -> void:
 	stick=Stick.new()
 	canvas.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if logbook.boarding:
-		board_guard=Big.button("PARRY",_board_parry,"Stops a quick cut")
-		board_dash=Big.button("DODGE",_board_evade,"Avoids a heavy blow")
-		board_swing=Big.main(Big.button("ATTACK",_board_cut))
-		Big.explain(board_swing,"Wait for an opening")
-		board_trick=Big.button("TRICKS",_board_tricks,"Special class moves")
+		board_guard=Round.make("PARRY","shield",_board_parry,"quick cut",126)
+		board_dash=Round.make("DODGE","boot",_board_evade,"heavy blow",126)
+		board_swing=Round.make("ATTACK","sword",_board_cut,"wait for it",168)
+		board_trick=Round.make("TRICKS","spark",_board_tricks,"4 left",126)
 		canvas.duel_pad(board_swing,board_guard,board_dash,board_trick)
 	elif logbook.room>=0:
 		action=_gold("BUILD IT",_room_fit)
 		Big.explain(button("LEAVE THE ROOM",Vector2(900,460),Vector2(356,104),_room_leave),"Go back to your ship")
 	elif logbook.port<0:
-		port_fire=button("FIRE LEFT",Vector2(806,594),Vector2(210,104),func():_fire("port"))
-		starboard_fire=button("FIRE RIGHT",Vector2(1046,594),Vector2(210,104),func():_fire("starboard"))
+		# One gun each side of your ship, as they are on the water.
+		helm=Helm.new()
+		canvas.pin(helm,Helm.PLACE,Helm.SIZE)
+		port_fire=Round.make("FIRE LEFT","cannon",func():_fire("port"),"",140)
+		port_fire.mirrored=true
+		starboard_fire=Round.make("FIRE RIGHT","cannon",func():_fire("starboard"),"",140)
+		canvas.pin(port_fire,Vector2(786,536),Vector2(140,140))
+		canvas.pin(starboard_fire,Vector2(1116,536),Vector2(140,140))
 		canvas.on_touch([port_fire,starboard_fire])
 		dock=_gold("LAND",_dock)
 		job_button=button("SEA JOBS",Vector2(900,460),Vector2(356,104),_jobs)
@@ -343,6 +370,13 @@ func _in_the_way(which:int) -> Dictionary:
 	return {}
 
 
+## A place on the water as you see it from behind your ship: up is dead ahead, right is to starboard.
+func _bow_up(spot: Vector2) -> Vector2:
+	var gap:Vector2=spot-logbook.boat
+	var turn:=wrapf(atan2(gap.x,gap.y)-logbook.yaw,-PI,PI)
+	return Vector2(-sin(turn),-cos(turn))*gap.length()
+
+
 func _sea_destination() -> int:
 	var pick:=0
 	var best:=9999.0
@@ -354,10 +388,29 @@ func _sea_destination() -> int:
 	return pick
 
 
+## Who the words on this shore belong to.
+func _speaker() -> String:
+	if logbook.port<1: return ""
+	var d:Dictionary=logbook.port_data(logbook.port)
+	return str(d.get("speaker",d.get("guest","")))
+
+
+## Both sides' health instead of the line about where you are.
+func _tally(at_sea: bool, you: Array, them: Array) -> void:
+	place.hide()
+	score.show_as(at_sea,you,them)
+
+
 func _update() -> void:
+	if not (logbook.boarding or logbook.battle!="" or (curtain>0.0 and is_instance_valid(board_enemy))):
+		score.hide()
+		place.show()
+	if is_instance_valid(helm) and logbook.battle=="": helm.rest()
 	if curtain>0.0:                    # nothing left to do in this fight but watch it end
 		if board!=null and is_instance_valid(board_enemy):
 			place.text="YOUR HEALTH %d   ·   THEIR CAPTAIN 0" % board.vigour if board.step=="charter" else "YOUR HEALTH 0"
+			var won:=board.step=="charter"
+			_tally(false,["YOU",board.vigour if won else 0,maxi(6,score.you[2])],[score.them[0],0 if won else score.them[1],score.them[2]])
 			task.text=board.exchange
 			aside.text=""
 			canvas.shout("")
@@ -375,13 +428,23 @@ func _update() -> void:
 	if logbook.boarding:
 		compass.rest()
 		place.text="YOUR HEALTH %d   ·   THEIR CAPTAIN %d" % [board.vigour,board.rival_vigour]
+		var captain:String=board.rival_profile()["name"]
+		_tally(false,["YOU",board.vigour,maxi(7 if logbook.upgrades.has(0) else 6,board.vigour)],[captain.to_upper(),board.rival_vigour,maxi(int(board.rival_profile()["vigour"])+int(logbook.foe_captain()["guard"]),board.rival_vigour)])
 		canvas.shout(board.cue())
 		task.text=board.exchange if not board.exchange.is_empty() else "Attacks bounce off until you %s." % board.rival_profile()["teach"]
 		aside.text="Goal: Break their guard, then attack."
 		board_guard.disabled=not board.sword_telegraph() or board.answer_due()!="parry" or board.parry_wait>0
 		board_dash.disabled=board.evade_wait>0
 		board_swing.disabled=board.swing_wait>0
-		Big.explain(board_swing,"Now! They’re open" if board.rival_open() else "Wait for an opening")
+		board_trick.disabled=board.tricks_spent.size()>=4
+		Big.explain(board_swing,"now!" if board.rival_open() else "wait for it")
+		Big.explain(board_trick,"%d left" % (4-board.tricks_spent.size()))
+		board_swing.lit=board.rival_open()
+		board_guard.lit=not board_guard.disabled
+		board_dash.lit=board.sword_telegraph() and board.answer_due()=="dodge"
+		board_swing.wait(board.swing_wait)
+		board_guard.wait(board.parry_wait)
+		board_dash.wait(board.evade_wait)
 		return
 	if logbook.room>=0:
 		var r: Dictionary=logbook.data["rooms"][logbook.room]
@@ -401,16 +464,19 @@ func _update() -> void:
 		var goal:=_sea_goal()
 		if goal.is_empty(): compass.rest()
 		else:
-			# The view is from behind the ship, so straight up on the dial is dead ahead.
-			var gap:Vector2=goal["at"]-logbook.boat
-			var turn:=wrapf(atan2(gap.x,gap.y)-logbook.yaw,-PI,PI)
-			compass.aim(goal["what"],Vector2(-sin(turn),-cos(turn))*gap.length(),goal["reach"])
+			var way:=_bow_up(goal["at"])
+			if logbook.battle=="": compass.aim(goal["what"],way,goal["reach"])
+			else:
+				compass.rest()
+				helm.aim(goal["what"],way,float(logbook.data["sea_fight"]["gun_range"]),logbook.aim_side(),not logbook.surfaced(),_bow_up(logbook.aim_spot) if logbook.volley_incoming() else Vector2.INF)
 		var fighting:bool=logbook.battle!=""
 		var side:String=logbook.aim_side()
 		for pair in [[port_fire,"port"],[starboard_fire,"starboard"]]:
 			pair[0].visible=fighting
 			pair[0].disabled=side!=pair[1] or logbook.guns_wait>0 or not logbook.surfaced()
-			Big.explain(pair[0],"Reloading…" if logbook.guns_wait>0 else ("It’s underwater" if not logbook.surfaced() else ("Ready to fire!" if side==pair[1] else "Not lined up yet")))
+			Big.explain(pair[0],"loading" if logbook.guns_wait>0 else ("under water" if not logbook.surfaced() else ("fire!" if side==pair[1] else "not lined up")))
+			pair[0].lit=fighting and not pair[0].disabled
+			pair[0].wait(logbook.guns_wait)
 		var close_int:=_sea_destination()
 		var distance:float=logbook.boat.distance_to(logbook.harbours[close_int])
 		var barred:String=logbook.route_lock(close_int) if distance<=Rules.DOCK_DISTANCE else ""
@@ -424,6 +490,7 @@ func _update() -> void:
 			var foe: Dictionary=logbook.opponent()
 			canvas.shout("%s · TURN OR BRAKE" % ("IT’S DIVING" if logbook.seabeast() else "INCOMING") if logbook.volley_incoming() else "")
 			place.text="YOUR SHIP %d / %d   ·   %s %d / %d" % [logbook.hull,logbook.max_hull,str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())]
+			_tally(true,["YOUR SHIP",logbook.hull,logbook.max_hull],[str(foe["name"]).to_upper(),logbook.battle_hp,maxi(logbook.battle_hp,logbook.foe_plates())])
 			task.text=words if not words.is_empty() else str(foe["label"])
 			# Once it's up, no line may still tell you to wait for it. The one below says what to do.
 			if logbook.battle=="monster" and logbook.surfaced() and task.text.contains("Wait for it to come up"): task.text=""
@@ -467,6 +534,10 @@ func _update() -> void:
 	var next:=_shore_goal()
 	place.text="%s   ·   Ship health %d / %d   ·   Silver %d   ·   Bounty %d%s" % [port["name"],logbook.hull,logbook.max_hull,logbook.ship_purse(),logbook.bounty,"" if fame.is_empty() else "   ·   "+fame.capitalize()]
 	task.text=logbook.line if logbook.line_left>0 else str(port["entry"])
+	# While somebody is speaking, their face and name stand beside the words.
+	var speaking:bool=logbook.line_left>0 and logbook.line.contains("“") and port.get("lines",[]).has(logbook.line) and not _speaker().is_empty()
+	face.visible=speaking and Talk.has_face(_speaker())
+	if speaking: place.text=_speaker().to_upper()
 	aside.text="You’ve finished here."
 	var there:=false
 	if next.is_empty(): compass.rest()
@@ -809,16 +880,44 @@ func _modal(title:String, description:String) -> VBoxContainer:
 	return col
 
 
+## Someone to talk to, along the bottom, with the place still in sight behind them.
+func _conversation(who: String, heading: String, says: String) -> VBoxContainer:
+	_close()
+	stick.cancel()
+	dim=canvas.shade(Color(0.03,0.03,0.06,0.22))
+	slate.hide()                       # the same person is talking to you below
+	panel=Talk.new(who,"",_plate_look(0.98))
+	canvas.add_child(panel)
+	if not heading.is_empty(): panel.column.add_child(Talk.line(heading,27,"#edc589"))
+	panel.column.add_child(Talk.line(says,23))
+	return panel.column
+
+
+## ROLL and the way out, side by side under the table.
+func _deal_foot(roll: Callable, how: String, no: String) -> void:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",24)
+	panel.foot.add_child(row)
+	row.add_child(Big.button(no,_close,"You can come back later"))
+	row.add_child(Big.main(Big.button("ROLL THE DICE",roll,how)))
+	for b in row.get_children(): b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+
+
+func _coins(n: int) -> Array:
+	return ["%d silver" % n if n>0 else "Nothing",n]
+
+
 func _close() -> void:
 	if is_instance_valid(panel): panel.queue_free()
 	if is_instance_valid(dim): dim.queue_free()
 	panel=null
 	dim=null
+	if is_instance_valid(slate): slate.show()
 
 
 func _choice() -> void:
 	var d:Dictionary=logbook.port_data(logbook.port)
-	var sheet:=_modal(str(d.get("speaker",d["guest"])),str(d["lines"][2]))
+	var sheet:=_conversation(_speaker(),"",str(d["lines"][2]))
 	for decision in ["share","keep"]:
 		var v := str(d[decision])
 		var tag := "  ·  LOVED +1" if decision=="share" else "  ·  FEARED +1 / 2 silver"
@@ -932,11 +1031,9 @@ func _crew_word() -> bool:
 		panel.foot.add_child(Big.button("CARRY ON",_close))
 		return true
 	var title:String={"argue":"%s IS UNHAPPY","seasoned":"%s JOINS YOUR CREW","conflict":"%s IS LEAVING","turned":"%s HAS TURNED ON YOU"}.get(str(word["kind"]),"%s") % who.to_upper()
-	var sheet:=_modal(title,str(word["line"]))
-	panel.want.y=0
-	sheet.add_child(Art.picture("portraits",who,Vector2(80,80)))
+	var sheet:=_conversation(who,title,str(word["line"]))
 	if word["kind"]=="argue":
-		sheet.add_child(label(str(logbook.data["drift"]["warn"]) % who,21,"#edc589"))
+		sheet.add_child(Talk.line(str(logbook.data["drift"]["warn"]) % who,20,"#edc589"))
 		if logbook.can_hear_out(who):
 			sheet.add_child(Big.button("TALK IT OUT",func():
 				logbook.support_mate(who,"crew")
@@ -1213,7 +1310,7 @@ func _board_cut() -> void:
 func _board_tricks() -> void:
 	if _held(): return
 	if board.step!="fight": return
-	var sheet:=_wide("TRICKS","You can try each one once in this fight. If it fails, you lose 1 health, but never your last.")
+	var sheet:=_wide("TRICKS","One try each. If it fails you lose 1 health, but never your last.")
 	for i in 4:
 		var facts: Dictionary=board.trick_preview(i)
 		if facts.is_empty(): continue
@@ -1381,23 +1478,19 @@ func _show_shore_check() -> void:
 	var facts:Dictionary=logbook.shore_facts(captain_sheet)
 	if facts.is_empty(): return
 	var d:Dictionary=logbook.port_data(logbook.port)
-	var sheet:=_modal("MAKE A DEAL","Try to win 3 silver from the clerk here. You only get one try. %s It won’t affect the story." % Big.miss(facts["cost"],"silver"))
+	var sheet:=_modal("MAKE A DEAL","Try to win some silver from the clerk here. You only get one try, and it won’t affect the story.")
 	var names:Array=Art.catalog()["voyage"]["stats"]
-	sheet.add_child(label(Big.chance(facts),36,"#edc589"))
-	sheet.add_child(label(Big.sums(facts,str(names[facts["stat"]])),21))
+	sheet.add_child(Deal.table(_coins(int(facts["cost"])),_coins(3),facts,str(names[facts["stat"]])))
 	if int(facts["standing_effect"])!=0: sheet.add_child(label("This is %s because people here %s you." % ["easier" if int(facts["standing_effect"])<0 else "harder","love" if logbook.standing()=="loved" else "fear"],20))
 	if not str(facts["faction"]).is_empty(): sheet.add_child(label(str(facts["faction"]),20))
-	sheet.add_child(Big.main(Big.button("ROLL THE DICE",func():
+	_deal_foot(func():
 		var result:Dictionary=logbook.roll_shore(captain_sheet)
-		if not result.is_empty(): _save(); _shore_result(result),Big.chance(facts))))
-	panel.foot.add_child(Big.button("NO THANKS",_close,"You can come back later"))
+		if not result.is_empty(): _save(); _shore_result(result),Big.chance(facts),"NO THANKS")
 
 
 func _shore_result(result:Dictionary) -> void:
-	var dice:Array=result["dice"]
-	var text:="You rolled %d and %d. Your total is %d, and you needed %d." % [dice[0],dice[1],result["total"],result["target"]]
-	var panel_at:=_modal("IT WORKED!" if result["passed"] else "IT DIDN’T WORK",text)
-	panel_at.add_child(label("You get 3 silver, and your bounty goes up by 10." if result["passed"] else "You pay %d silver." % result["cost"],21))
+	var panel_at:=_modal("IT WORKED!" if result["passed"] else "IT DIDN’T WORK","You get 3 silver, and your bounty goes up by 10." if result["passed"] else ("You pay %d silver." % result["cost"] if int(result["cost"])>0 else "No deal, but it didn’t cost you anything."))
+	panel_at.add_child(Deal.outcome(_coins(int(result["cost"])),_coins(3),result))
 	panel.foot.add_child(Big.button("CARRY ON",_close))
 
 
@@ -1431,16 +1524,13 @@ func _show_signature() -> void:
 	var shown:Dictionary=logbook.signature_facts(captain_sheet)
 	if shown.is_empty(): return
 	var card:=_modal(str(shown["name"]),str(shown["line"]))
-	card.add_child(label(Big.chance(shown),36,"#dfad71"))
-	card.add_child(label(Big.sums(shown,str(Art.catalog()["voyage"]["stats"][shown["stat"]])),21))
-	card.add_child(label("If it works: %s %s You only get one try." % [logbook.data["signature_effects"][shown["effect"]],Big.miss(shown["cost"],"silver")],21))
-	card.add_child(Big.main(Big.button("ROLL THE DICE",func():
+	var prize:=[str(logbook.data["signature_effects"][shown["effect"]]),3 if shown["effect"]=="coin" else 0]
+	card.add_child(Deal.table(_coins(int(shown["cost"])),prize,shown,str(Art.catalog()["voyage"]["stats"][shown["stat"]])))
+	_deal_foot(func():
 		var result:Dictionary=logbook.roll_signature(captain_sheet)
 		if not result.is_empty():
 			_save()
 			var title:="IT WORKED!" if result["passed"] else "IT DIDN’T WORK"
-			var faces:Array=result["dice"]
-			var print_card:=_modal(title,"You rolled %d and %d. Your total is %d, and you needed %d." % [faces[0],faces[1],result["total"],result["target"]])
-			print_card.add_child(label(str(logbook.data["signature_effects"][shown["effect"]]) if result["passed"] else "You pay %d silver." % result["cost"],22))
-			print_card.add_child(Big.button("CARRY ON",func():_close(); _scene())),Big.chance(shown))))
-	panel.foot.add_child(Big.button("NOT YET",_close,"You can come back later"))
+			var print_card:=_modal(title,str(logbook.data["signature_effects"][shown["effect"]]) if result["passed"] else ("You pay %d silver." % result["cost"] if int(result["cost"])>0 else "It didn’t cost you anything."))
+			print_card.add_child(Deal.outcome(_coins(int(result["cost"])),prize,result))
+			panel.foot.add_child(Big.button("CARRY ON",func():_close(); _scene())),Big.chance(shown),"NOT YET")

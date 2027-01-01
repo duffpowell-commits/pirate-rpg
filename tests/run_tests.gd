@@ -3029,7 +3029,7 @@ func test_salt_controls_reach_the_edges_of_a_wide_phone() -> void:
 	fighting.begin("fleet")
 	fighting.boat = fighting.target + Vector2(12, 0)
 	# scene, sea save, the buttons that belong under the right thumb
-	var views := [["spine", {}, ["ATTACK", "TRICKS", "MENU"]], ["nearwater", at_sea.snapshot(), ["LAND", "MENU"]],
+	var views := [["spine", {}, ["ATTACK", "MENU"]], ["nearwater", at_sea.snapshot(), ["LAND", "MENU"]],
 		["nearwater", moored.snapshot(), ["LEAVE PORT", "MENU", "FACE THE NAVY"]], ["finale", {}, ["PAUSE", "PUT DOWN THE RECEIPT"]]]
 	# Every size of text: a longer button may not cover its neighbour or leave the screen.
 	var settings: Node = root.get_node("Settings")
@@ -4501,3 +4501,168 @@ func test_the_app_has_its_own_icon() -> void:
 				if art[layer].get_pixel(x, y).a > 0.5: solid += 1
 		var part := solid / 5184.0
 		check(part > 0.10 and part < 0.90, "%s draws something: %.0f%% of what shows is solid" % [layer, part * 100.0])
+
+
+# ---- Duff, Jan 1: sword fights, ship fights and talking each get controls of their own, in one look ----
+
+## The round button that is lit is the one the rules are asking for, in every duel, and never two at once.
+func test_salt_the_lit_button_is_the_right_one() -> void:
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "fleet"
+	deck.boarding = true
+	deck.board_state = {"state": duel_with("hunter", 0).snapshot(), "hero": [0, 0], "foe": [0, -1.0], "dash": [0, 0]}
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt", "take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	var seen := {}
+	for view in [["spine", VOYAGE_SAVE, duel_with("watcher", 0).snapshot()], ["spine", VOYAGE_SAVE, duel_with("breaker", 0).snapshot()],
+		["nearwater", SEA_SAVE, deck.snapshot()], ["finale", WATCH_SAVE, tale.snapshot()]]:
+		keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+		keep(view[1], view[2])
+		var play = await in_window("res://scenes/pirate/%s.tscn" % view[0], Vector2i(1560, 720))
+		play.set_physics_process(false)
+		var fight: RefCounted = play.story.duel if view[0] == "finale" else (play.board if view[0] == "nearwater" else play.voyage)
+		for tick in 900:
+			fight.vigour = 6
+			if tick % 300 == 200: fight._open_rival(0.6)
+			play._physics_process(1.0 / 60.0)
+			var on := shown_buttons(play).filter(func(b): return b.get("lit") == true and not b.disabled).map(func(b): return b.text)
+			var asked: String = fight.cue()
+			var right := "ATTACK" if asked.begins_with("OPEN") else asked.trim_suffix(" NOW")
+			check(on.size() <= 1, "%s: one at a time: %s" % [view[0], on])
+			if on.is_empty(): continue
+			check(on[0] == right, "%s: %s is lit and the rules want %s" % [view[0], on[0], right])
+			seen[view[0] + on[0]] = true
+		await leave_window(play)
+	for want in ["spineATTACK", "spinePARRY", "spineDODGE", "nearwaterATTACK", "nearwaterPARRY", "nearwaterDODGE", "finalePARRY", "finaleDODGE", "finaleATTACK"]:
+		check(seen.has(want), want + " lit up at least once")
+	for path in [VOYAGE_SAVE, SEA_SAVE, WATCH_SAVE]: keep(path, {})
+
+
+## A round button is round to a thumb too, and its words stay on the disc at every text size.
+func test_salt_round_buttons_are_round() -> void:
+	var settings: Node = root.get_node("Settings")
+	var Round = load("res://scripts/pirate/round.gd")
+	var face := ThemeDB.fallback_font
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for what in [["ATTACK", "wait for it", 168], ["TRICKS", "4 left", 126], ["DODGE", "heavy blow", 126], ["FIRE RIGHT", "not lined up", 140], ["FIRE LEFT", "under water", 140]]:
+			var b: Button = Round.make(what[0], "sword", func(): pass, what[1], what[2])
+			root.add_child(b)
+			b.size = b.custom_minimum_size
+			await process_frame
+			var where := "%s, %s text" % [what[0], settings.TEXT_NAMES[size]]
+			check(b.size == Vector2.ONE * what[2], where + ": it keeps its size: %s" % b.size)
+			check(b.size.x >= 84.0, where + ": big enough for a thumb")
+			check(b._has_point(b.size * 0.5) and not b._has_point(Vector2(3, 3)) and not b._has_point(b.size - Vector2(3, 3)), where + ": the corners are not the button")
+			var r: float = b.across * 0.5
+			for line in [[face.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.spelled).x, 0.655 * b.across], [face.get_string_size(what[1], HORIZONTAL_ALIGNMENT_LEFT, -1, b._when.get_theme_font_size("font_size")).x, 0.80 * b.across]]:
+				var room := 2.0 * sqrt(maxf(0.0, r * r - (line[1] - r) * (line[1] - r)))
+				check(line[0] <= room, "%s: %.0f wide on a disc %.0f across there" % [where, line[0], room])
+			check(b.spelled >= 15, where + ": readable: %d" % b.spelled)
+			b.queue_free()
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+
+
+## The dial of a ship fight shows the enemy where the picture does, and its bright wedge is where a gun really bears.
+func test_salt_the_helm_tells_the_truth() -> void:
+	var sea := Waters.new()
+	sea.open(0, 0, 200)
+	sea.begin("fleet")
+	sea.boat = sea.target + Vector2(12, 0)
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	keep(SEA_SAVE, sea.snapshot())
+	var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+	play.set_physics_process(false)
+	check(play.helm.visible and not play.compass.visible, "the helm is up in place of the compass")
+	var lit := {"port": 0, "starboard": 0, "": 0}
+	for far in [6.0, 14.0, 21.0, 26.0]:
+		for turn in 24:
+			play.logbook.boat = play.logbook.target + Vector2(far, 0)
+			play.logbook.yaw = turn * TAU / 24.0 + 0.05
+			play._update()
+			var helm: Control = play.helm
+			var side: String = play.logbook.aim_side()
+			lit[side] += 1
+			var off: float = absf(absf(wrapf(helm.heading, -PI, PI)) - PI * 0.5)
+			var in_wedge: bool = off < helm.WEDGE and helm.metres <= helm.reach
+			check(in_wedge == (side != ""), "%.0f m, turn %d: the wedge says %s, the guns say '%s'" % [far, turn, in_wedge, side])
+			if side != "": check((side == "starboard") == (sin(helm.heading) > 0.0), "%.0f m, turn %d: on the right side" % [far, turn])
+			check(play.port_fire.lit == (side == "port") and play.starboard_fire.lit == (side == "starboard"), "%.0f m, turn %d: only the gun that bears is lit" % [far, turn])
+	check(lit["port"] > 5 and lit["starboard"] > 5 and lit[""] > 5, "both sides and neither were tried: %s" % lit)
+	check(play.port_fire.get_global_rect().end.x < play.helm.get_global_rect().get_center().x and play.starboard_fire.get_global_rect().position.x > play.helm.get_global_rect().get_center().x, "each gun is on its own side of the ship")
+	play.logbook.yaw = 0.7
+	play._camera(1.0)
+	play._update()
+	needle_agrees(play, play.camera, Vector3(play.logbook.boat.x, 0, play.logbook.boat.y), play.logbook.target, "the helm")
+	await leave_window(play)
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
+
+
+## Somebody talking has a face, a name and your answers, along the bottom. A bargain shows exactly what it costs and pays.
+func test_salt_talk_and_bargains_have_their_own_sheets() -> void:
+	keep(VOYAGE_SAVE, duel_with("watcher", 0).snapshot())
+	var Deal = load("res://scripts/pirate/deal.gd")
+	var settings: Node = root.get_node("Settings")
+	for size in settings.TEXT_NAMES.size():
+		settings.values["text_size"] = size
+		for canvas in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+			for port in range(1, 12):
+				var sea: RefCounted = finished_sea()
+				sea.port = port
+				sea.stories[port] = 2
+				sea.foot = sea.marker()
+				sea.silver = 9
+				keep(SEA_SAVE, sea.snapshot())
+				var set_up := await stage("res://scenes/pirate/nearwater.tscn", canvas)
+				var play = set_up[1]
+				play.logbook.crew_news.clear()
+				play._choice()
+				for i in 4: await process_frame
+				var d: Dictionary = sea.port_data(port)
+				var where := "%s, %s text, %s" % [d["name"], settings.TEXT_NAMES[size], canvas]
+				var box: Rect2 = play.panel.get_global_rect()
+				check(Rect2(Vector2.ZERO, canvas).encloses(box) and absf(box.end.y - canvas.y) < 20.0, where + ": along the bottom, whole: %s" % box)
+				check(shown_text(play.panel).contains(str(d["lines"][2])), where + ": what they say is there")
+				var who: String = play._speaker()
+				if not who.is_empty(): check(shown_text(play.panel).contains(who.to_upper()), where + ": and who says it")
+				# Dolle, Linch and Soss have no portrait yet, so they get their name alone.
+				check(play.panel.face.visible == (port not in [6, 8, 11]) and (not play.panel.face.visible or play.panel.face.texture != null), where + ": with their face, if it has been painted")
+				check(shown_button(play.panel, str(d["share"])) != null and shown_button(play.panel, str(d["keep"])) != null, where + ": and both answers")
+				check(not play.slate.visible, where + ": the words at the top step aside")
+				play._close()
+				check(play.slate.visible, where + ": and come back")
+				await strike(set_up[0])
+	settings.values["text_size"] = settings.DEFAULTS["text_size"]
+	# The table names the same price the rules charge, and its dice are the ones that were rolled.
+	var paid := 0
+	for purse in [0, 1, 9]:
+		var sea: RefCounted = finished_sea()
+		sea.port = 5
+		sea.foot = Vector2.ZERO
+		sea.silver = purse
+		keep(SEA_SAVE, sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn", Vector2i(1560, 720))
+		play.set_physics_process(false)
+		play.logbook.crew_news.clear()
+		var facts: Dictionary = play.logbook.shore_facts(play.captain_sheet)
+		play._show_shore_check()
+		for i in 2: await process_frame
+		var said := shown_text(play.panel)
+		check(said.contains("YOU RISK\n" + ("%d silver" % facts["cost"] if int(facts["cost"]) > 0 else "Nothing")), "with %d silver it risks %d: %s" % [purse, facts["cost"], said])
+		check(said.contains("YOU COULD GET\n3 silver"), "and could pay 3")
+		var had: int = play.logbook.ship_purse()
+		shown_button(play.panel, "ROLL THE DICE").pressed.emit()
+		for i in 2: await process_frame
+		var result: Dictionary = play.logbook.shore_rolls["5"]
+		check(play.logbook.ship_purse() - had == (3 if result["passed"] else -int(result["cost"])), "the purse moved by what the table said")
+		var pictures: Array = play.panel.find_children("*", "TextureRect", true, false).map(func(t): return t.texture)
+		for n in result["dice"]: check(pictures.has(Deal.DICE[int(n) - 1]), "a die shows %d" % n)
+		paid += 1
+		await leave_window(play)
+	check(paid == 3, "three purses")
+	for path in [VOYAGE_SAVE, SEA_SAVE]: keep(path, {})
