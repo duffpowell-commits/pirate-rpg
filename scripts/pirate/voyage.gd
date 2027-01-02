@@ -27,6 +27,12 @@ var guard_up := 0.0
 var parry_wait := 0.0
 var stagger := 0.0
 var riposte := false
+# Local input only. Loading a checkpoint never replays a thumb press.
+var _gap := INF
+var _dodging_blow := false
+var counter := false
+var closing := 0.0
+var counter_bonus := 1
 var braced := 0.0
 var slip := 0.0
 var cuts_left := 0
@@ -147,6 +153,7 @@ func act(action: String) -> bool:
 			evade_wait = 0
 			guard_up = 0
 			parry_wait = 0
+			_clear_counter()
 			riposte = false
 			braced = 0
 			slip = 0
@@ -198,6 +205,9 @@ func rival_open() -> bool:
 
 ## The one thing worth doing right now, for every duel screen.
 func cue() -> String:
+	if counter and rival_open():
+		if closing > 0.0 or swing_wait > 0.0: return ""
+		return "OPEN · COUNTER"
 	if rival_open(): return "OPEN · ATTACK NOW"
 	if sword_telegraph(): return "%s NOW" % answer_due().to_upper()
 	return ""
@@ -208,7 +218,16 @@ func rival_pace() -> float:
 	return float(rival_profile()["pace"])*(float(data["duel"]["stumble"]) if rival_open() else 1.0)
 
 
+func _clear_counter() -> void:
+	_gap = INF
+	_dodging_blow = false
+	counter = false
+	closing = 0.0
+
+
 func _open_rival(seconds: float) -> void:
+	counter = false
+	closing = 0.0
 	stagger = maxf(stagger,seconds)
 	cuts_left = int(data["duel"]["cuts_per_opening"])
 
@@ -227,6 +246,11 @@ func parry() -> bool:
 func dodge() -> float:
 	if step != "fight" or evade_wait > 0:
 		return 0.0
+	# Measure the real threat before the roll moves us away. A trick can
+	# grant slip too, so slip alone is never evidence of a dodge press.
+	_dodging_blow = sword_telegraph() and answer_due() == "dodge" and _gap < float(rival_profile()["reach"])
+	counter = false
+	closing = 0.0
 	evade = 0.32
 	evade_wait = 0.83
 	# A dodge made on the warning covers that blow, however early the thumb was.
@@ -238,6 +262,7 @@ func dodge() -> float:
 func fight_tick(dt: float, distance: float) -> void:
 	if step != "fight":
 		return
+	_gap = distance
 	var elapsed := clampf(dt,0,0.1)
 	swing_wait = maxf(0,swing_wait-elapsed)
 	evade_wait = maxf(0,evade_wait-elapsed)
@@ -246,6 +271,7 @@ func fight_tick(dt: float, distance: float) -> void:
 		stagger = maxf(0,stagger-elapsed)
 		if stagger <= 0:
 			cuts_left = 0
+			_clear_counter()
 			riposte = false
 	else:
 		danger_clock -= elapsed
@@ -269,7 +295,8 @@ func _blow_lands(in_reach: bool) -> void:
 	elif slipped and wanted == "dodge":
 		_open_rival(float(rival_profile()["opening"]))
 		riposte = true
-		exchange = "They missed and their guard is broken. Attack twice."
+		counter = _dodging_blow and slip > 0.0
+		exchange = "Dodged! Attack twice." if counter else "They missed and their guard is broken. Attack twice."
 	elif slipped:
 		exchange = "They missed you, but their guard is still up."
 	else:
@@ -278,6 +305,7 @@ func _blow_lands(in_reach: bool) -> void:
 		if vigour == 0:
 			step = "challenge"
 			rival_vigour = 0
+	_dodging_blow = false
 	guard_up = 0
 	slip = 0
 
@@ -293,18 +321,21 @@ func swing(distance: float) -> bool:
 	if step != "fight" or swing_wait > 0:
 		return false
 	var profile := role_profile()
+	var bonus := counter_bonus if counter and riposte and rival_open() else 0
+	counter = false
+	closing = 0.0
 	swing_wait = float(profile["cooldown"])
 	if distance < float(profile["reach"]):
 		if not rival_open():
 			exchange = "Blocked. First, %s." % str(rival_profile().get("teach","break their guard"))
 			return false
-		var damage := int(profile["damage"]) + (1 if riposte else 0)
+		var damage := int(profile["damage"]) + (1 if riposte else 0) + bonus
 		riposte = false
 		cuts_left -= 1
 		if cuts_left == 0:
 			stagger = minf(stagger,float(data["duel"]["reset"]))
 		_hurt_rival(damage)
-		exchange = "Good hit! They lose %d health." % damage
+		exchange = ("Counter! They lose %d health." if bonus > 0 else "Good hit! They lose %d health.") % damage
 		return true
 	exchange = "Too far away. Step closer."
 	return false
@@ -330,6 +361,7 @@ func use_trick(index: int) -> Dictionary:
 	var details := trick_preview(index)
 	if details.is_empty():
 		return {}
+	_clear_counter()
 	tricks_spent.append(index)
 	var result := sample_check(details,rng)
 	result["cost"] = 0
@@ -381,6 +413,7 @@ func restore(raw: Variant) -> bool:
 	var saved_roll: Variant = raw.get("roll", {})
 	if not saved_roll is Dictionary:
 		return false
+	_clear_counter()
 	step = phase
 	origins_choice = origin
 	class_choice = role

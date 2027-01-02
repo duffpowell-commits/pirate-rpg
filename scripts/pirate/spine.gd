@@ -94,7 +94,11 @@ static func clear_save() -> void:
 	f.free()
 
 
+@onready var follow := preload("res://scripts/pirate/return_cut.gd").new()
+
+
 func _ready() -> void:
+	add_child(follow)
 	var start_fresh := bool(get_tree().root.get_meta("pirate_fresh_creator",false))
 	if get_tree().root.has_meta("pirate_fresh_creator"):
 		get_tree().root.remove_meta("pirate_fresh_creator")
@@ -196,6 +200,7 @@ func _recast() -> void:
 		paint = "rival"
 		Duel.wear(actor,Duel.look_of(voyage.enemy))
 		bout = Duel.new(hero,actor)
+		bout.tick(voyage)
 	else:
 		Duel.wear(actor,Duel.look_for(_line(AT_THE_MARK[voyage.step]) if AT_THE_MARK.has(voyage.step) else "navy"))
 	Duel.recolour(actor,paint)
@@ -445,8 +450,8 @@ func _hud() -> void:
 	words.add_child(body)
 	clue = _wrap("",20,"#edc589")
 	words.add_child(clue)
-	overlay.pin(Big.button("MAP",_chart),Vector2(924,18),Vector2(146,84))
-	overlay.pin(Big.button("MENU",_menu),Vector2(1100,18),Vector2(156,84))
+	overlay.pin(Big.navigation(Big.button("MAP",_chart)),Vector2(924,18),Vector2(151,84))
+	overlay.pin(Big.navigation(Big.button("MENU",_menu)),Vector2(1105,18),Vector2(151,84))
 	compass = Compass.new()
 	overlay.pin(compass,Compass.PLACE,Compass.SIZE)
 	stick = Stick.new()
@@ -486,9 +491,10 @@ func _sync_hud() -> void:
 		purse.text = "YOUR HEALTH %d / 6   ·   %s %d / %d" % [voyage.vigour,str(spectre["name"]).to_upper(),voyage.rival_vigour,spectre["vigour"]]
 		score.show_as(false,["YOU",voyage.vigour,maxi(6,voyage.vigour)],[str(spectre["name"]).to_upper(),voyage.rival_vigour,spectre["vigour"]])
 		body.text = voyage.exchange if not voyage.exchange.is_empty() else "Attacks bounce off until you %s." % spectre["teach"]
-		clue.text = "Goal: Break their guard, then attack."
-		action.disabled = voyage.swing_wait > 0.0
-		Big.explain(action,"now!" if voyage.rival_open() else "wait for it")
+		var gap := hero.position.distance_to(actor.position)
+		clue.text = follow.instruction(voyage,gap)
+		action.disabled = voyage.swing_wait > 0.0 or voyage.closing > 0
+		Big.explain(action,follow.hint(voyage,gap))
 		Big.explain(trick_button,"%d left" % (4-voyage.tricks_spent.size()))
 		action.lit = voyage.rival_open()
 		parry_button.lit = voyage.sword_telegraph() and voyage.answer_due() == "parry"
@@ -498,7 +504,7 @@ func _sync_hud() -> void:
 		dodge_button.wait(voyage.evade_wait)
 		parry_button.disabled = voyage.parry_wait > 0.0
 		dodge_button.disabled = voyage.evade_wait > 0.0
-		trick_button.disabled = voyage.tricks_spent.size() >= 4
+		trick_button.disabled = voyage.tricks_spent.size() >= 4 or voyage.closing > 0
 		return
 	purse.text = "%s   ·   %s   ·   Bounty %d   ·   Coin %d" % [_line("place_"+scene_kind),_rank(),voyage.bounty,voyage.coin]
 	if scene_kind == "deck" and not _thin_proof():
@@ -526,7 +532,12 @@ func _physics_process(delta: float) -> void:
 		evade_motion = 0.0
 	var drift := Vector3(movement.x,0,movement.y)
 	var speed := 4.1 if voyage.step != "fight" else 4.1 * float(voyage.role_profile()["pace"])
-	if evade_motion > 0.0:
+	if voyage.closing > 0:
+		var line := actor.position - hero.position
+		hero.position = _limit(hero.position + line.normalized()*follow.stride(voyage,delta,line.length()))
+		if follow.arrived(voyage,hero.position.distance_to(actor.position)): _swing()
+		drift = Vector3.ZERO
+	elif evade_motion > 0.0:
 		evade_motion = maxf(0.0,evade_motion-delta)
 		drift = evasion_move
 		speed = 6.6
@@ -544,7 +555,7 @@ func _physics_process(delta: float) -> void:
 			actor.rotation.y = atan2(to_hero.x,to_hero.z)
 		var previous_vigour: int = voyage.vigour
 		var old_step: String = voyage.step
-		voyage.fight_tick(delta,dist)
+		voyage.fight_tick(delta,hero.position.distance_to(actor.position))
 		if bout != null: bout.tick(voyage)
 		if voyage.step != old_step:
 			_recast()
@@ -648,7 +659,9 @@ func _tricks() -> void:
 			var before: String = voyage.step
 			var said: Dictionary = voyage.use_trick(index)
 			_close_panel()
-			if bout != null and not said.is_empty(): bout.trick(index,said["passed"])
+			if bout != null and not said.is_empty():
+				bout.trick(index,said["passed"])
+				if voyage.step == "fight": bout.tick(voyage)
 			_save()
 			if voyage.step != before:
 				_recast()
@@ -657,14 +670,17 @@ func _tricks() -> void:
 
 
 func _swing() -> void:
-	if _held(): return
+	if _held() or voyage.step != "fight": return
 	if voyage.swing_wait > 0.0:
 		return
 	var before: String = voyage.step
 	var toward := actor.position - hero.position
+	if voyage.counter: evade_motion = 0.0
+	if follow.begin(voyage,toward.length()): return
 	hero.rotation.y = atan2(toward.x,toward.z)
 	Duel.cut(hero,self)
 	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
+	if bout != null and voyage.step == "fight": bout.tick(voyage)
 	Art.cue(self,"cut")
 	if hit:
 		_save()

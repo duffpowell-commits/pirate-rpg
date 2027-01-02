@@ -23,7 +23,7 @@ const MOVES := {
 	"duck": ["land", 0.06, 0.90, 0.62, 0.0], "leap": ["leap", 0.0, 0.40, 0.30, 0.0], "land": ["land", 0.0, 0.80, 0.50, 0.0],
 	"bind": ["kneel", 0.0, 1.0, 0.80, 0.0], "sip": ["sip", 0.05, 1.25, 0.90, 0.0], "call": ["yes", 0.23, 1.60, 0.90, 0.0],
 	"roll": ["roll", 0.08, 1.05, 0.52, 0.0], "hurt": ["hurt", 0.0, 0.33, 0.34, 0.0], "hurt_head": ["hurt_head", 0.0, 0.43, 0.40, 0.0],
-	"reel": ["knock", 0.0, 0.13, 0.20, 0.0], "jolt": ["knock", 0.02, 0.20, 0.24, 0.0], "fumble": ["stagger", 0.08, 0.80, 0.70, 0.0], "clash": ["block", 0.62, 1.20, 0.42, 0.0],
+	"reel": ["hurt", 0.0, 0.33, 0.32, 0.0], "jolt": ["knock", 0.0, 0.28, 0.39, 0.0], "fumble": ["stagger", 0.08, 0.80, 0.70, 0.0], "clash": ["block", 0.62, 1.20, 0.42, 0.0],
 	"fall": ["fall", 0.25, 1.75, 1.05, 0.0], "rise": ["rise", 0.0, 1.53, 1.25, 0.0], "kneel": ["kneel", 0.0, 0.95, 0.75, 0.0],
 	"salute": ["salute", 0.0, 0.60, 1.10, 0.0], "take": ["take", 0.0, 2.0, 1.6, 0.0], "yes": ["yes", 0.0, 2.5, 2.2, 0.0]}
 ## A rival's blow, driven by the fight's own clock: clip, start, arm right back, steel arrives, end.
@@ -47,6 +47,7 @@ const EARSHOT := 3.4
 const CUT_FROM := {"tails": "coat", "ribbon": "scarf"}      # same cloth, but a look can leave them off
 
 @export var look := "captain"
+var _stop := 0.0
 var blade: Node3D                      # the old pieces moved a box here; the clips do it now
 var duelling := false                  # sword up, chest on `foe`
 var foe: Node3D
@@ -85,6 +86,8 @@ var _heading := 0.0
 var _twist := 0.0
 var _combo := 0
 var _combo_t := 0.0
+var _move_id := 0
+var _contacts := {}                    # one committed outcome per numbered blade motion
 var _next: Array = []                  # the rest of a move made of several
 var _due: Array = []                   # [seconds, what then]: a hit is felt when the blade arrives, not when the thumb lands
 var _style := {}                       # this class's own cuts and tricks (assets/pirate.json "fight_moves")
@@ -351,9 +354,16 @@ func act(move: String) -> void:
 		move = cuts[_combo % cuts.size()]
 		_combo = (_combo + 1) % cuts.size()
 		_combo_t = 1.1
+		if not _contacts.is_empty():
+			_next.append(move)
+			return
+	_start(move,false)
+
+
+func _start(move: String, continuing: bool) -> void:
 	if not MOVES.has(move): return
 	var m: Array = MOVES[move]
-	_begin(move, m[0], m[1], m[2], m[3], {"rise": 0.22, "scoop": 0.17}.get(move, 0.11 if move in FAR_REACH else 0.07))
+	_begin(move, m[0], m[1], m[2], m[3], {"rise": 0.22, "scoop": 0.17}.get(move, 0.11 if move in FAR_REACH else 0.07),continuing)
 	_touch = _touch_of(move)
 	if CUTS.has(move): mood("shout", 0.45)
 	if move in ["hurt", "hurt_head", "reel", "jolt"]:
@@ -364,6 +374,9 @@ func act(move: String) -> void:
 ## One move after another, as one: a feint and then the thrust.
 func play(moves: Array) -> void:
 	if moves.is_empty(): return
+	if not _contacts.is_empty():
+		_next.append_array(moves)
+		return
 	act(str(moves[0]))
 	_next = moves.slice(1)
 
@@ -392,6 +405,19 @@ func lands_in() -> float:
 	return last
 
 
+## A trick can include a jab and a slash. Bind damage to the last contact
+## in this sequence before later taps append their own moves.
+func on_contact(what: Callable) -> void:
+	for i in range(_next.size()-1,-1,-1):
+		if _touch_of(_next[i]) > 0.0:
+			_contacts[_move_id+i+1] = what
+			return
+	if _clip != "" and _touch > _t:
+		_contacts[_move_id] = what
+	else:
+		what.call(false)
+
+
 func soon(wait: float, what: Callable) -> void:
 	if wait <= 0.0: what.call()
 	else: _due.append([wait, what])
@@ -411,7 +437,9 @@ func carry_on(other: Node3D) -> void:
 
 ## A new fight: nothing left over from the last one.
 func fresh() -> void:
+	_stop = 0.0
 	_due.clear()
+	_contacts.clear()
 	_next = []
 	_combo = 0
 	if action != "": _end()
@@ -419,7 +447,7 @@ func fresh() -> void:
 
 ## The blade met another one: back the way it came.
 func rebound() -> void:
-	if not CUTS.has(action): return
+	if not CUTS.has(action) or not _contacts.is_empty(): return
 	var at := _clip_time()
 	_begin("rebound", _clip, at, maxf(_from, at - 0.17), 0.20, 0.03)
 
@@ -442,7 +470,9 @@ func wind_up(heavy: bool, left: float, whole: float) -> void:
 ## The blow has landed (or been stopped): let the arm finish.
 func follow_through() -> void:
 	if _seek < 0.0: return
-	_from = _seek
+	# A physics tick can jump across the last slice of the wind-up.
+	# Begin recovery at the authored contact frame, never short of it.
+	_from = BLOWS[_blow][3]
 	_t = 0.0
 	_for = 0.42 if action == "heavy_blow" else 0.30
 	_seek = -1.0
@@ -464,7 +494,21 @@ func stagger(seconds: float, already := false) -> void:
 	mood("hurt", seconds)
 
 
-func _begin(move: String, clip: String, from: float, to: float, seconds: float, fade: float) -> void:
+## Hold contact in clip time only. A new action or warning always wins.
+func absorb(seconds: float, striking: bool) -> void:
+	if striking and _touch > 0.0 and not is_equal_approx(_t,_touch): return
+	_stop = seconds
+
+
+func _begin(move: String, clip: String, from: float, to: float, seconds: float, fade: float, continuing := false) -> void:
+	if not continuing and not _contacts.is_empty():
+		# A roll, guard or incoming hit takes priority. Settle committed
+		# damage feedback now, without freezing or seeking the new move.
+		var pending := _contacts.values()
+		_contacts.clear()
+		for contact in pending: contact.call(false)
+	_move_id += 1
+	_stop = 0.0
 	action = move
 	_clip = clip
 	_from = from
@@ -511,12 +555,18 @@ func _process(dt: float) -> void:
 		_due[i][0] -= dt
 		if _due[i][0] <= 0.0: (_due.pop_at(i)[1] as Callable).call()
 	if _clip != "" and _seek < 0.0:
-		_t += dt
+		_t += maxf(0.0,dt-_stop)
+		_stop = maxf(0.0,_stop-dt)
+		if _t >= _touch and _contacts.has(_move_id):
+			_t = _touch
+			var contact: Callable = _contacts[_move_id]
+			_contacts.erase(_move_id)
+			contact.call(true)
 		if _t >= _for and not _hold:
 			if _next.is_empty(): _end()
 			else:
 				var rest := _next
-				act(str(rest.pop_front()))
+				_start(str(rest.pop_front()),true)
 				_next = rest
 	_express(dt)
 	_pose(dt)

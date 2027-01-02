@@ -4,9 +4,9 @@ extends Control
 
 const UI = preload("res://scripts/ui.gd")
 const Board = preload("res://scripts/salt/board.gd")
-const PLACE := Vector2(1030,128)      # on the 1280x720 sheet
-const SIZE := Vector2(226,230)
-const DIAL := 58.0
+const PLACE := Vector2(924,132)      # on the 1280x720 sheet
+const SIZE := Vector2(332,142)
+const DIAL := 53.0
 var heading := 0.0          # clockwise from straight up, in radians
 var metres := 0.0
 var goal := ""
@@ -20,8 +20,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_to_group("compass")
 	visible = false
-	_far = _words(20,"#ffd98a",DIAL*2+18,28)
-	_name = _words(17,"#fff0ce",DIAL*2+42,SIZE.y-DIAL*2-54)
+	_far = _words(22,"#ffd98a",24,34)
+	_name = _words(19,"#fff0ce",59,66)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name.max_lines_visible = 2
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -34,8 +34,8 @@ func _words(points: int, tone: String, top: float, tall: float) -> Label:
 	l.add_theme_font_size_override("font_size",mini(UI.font_size(points),roundi(points*1.12)))
 	l.add_theme_color_override("font_color",Color.WHITE if UI.contrast() else Color(tone))
 	add_child(l)
-	l.position = Vector2(8,top)
-	l.size = Vector2(SIZE.x-16,tall)
+	l.position = Vector2(132,top)
+	l.size = Vector2(SIZE.x-150,tall)
 	return l
 
 
@@ -68,7 +68,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,size),Color.BLACK)
 		draw_rect(Rect2(Vector2.ZERO,size),Color.WHITE,false,3.0)
 	else: draw_style_box(Board.cut("board",Vector2.ZERO,0.94),Rect2(Vector2.ZERO,size))
-	var mid := Vector2(size.x*0.5,DIAL+16)
+	var mid := Vector2(DIAL+18,size.y*0.5)
 	draw_circle(mid,DIAL,Color("#251a1d"),true,-1,true)
 	draw_circle(mid,DIAL-5,Color("#c9a06b"),true,-1,true)
 	draw_circle(mid,DIAL-13,Color("#ead2a4"),true,-1,true)

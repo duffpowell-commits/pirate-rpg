@@ -68,7 +68,11 @@ static func enter_from(sea:RefCounted) -> bool:
 	return success
 
 
+@onready var follow := preload("res://scripts/pirate/return_cut.gd").new()
+
+
 func _ready() -> void:
+	add_child(follow)
 	var d:=File.new()
 	d.path=SAVE
 	var raw:=d.read()
@@ -186,7 +190,7 @@ func _draw() -> void:
 			header.add_child(status)
 			header.add_child(caption)
 			header.add_child(beats)
-			_button("PAUSE",Vector2(1072,18),Vector2(184,84),_help)
+			Big.navigation(_button("PAUSE",Vector2(1072,18),Vector2(184,84),_help))
 			compass=Compass.new()
 			overlay.pin(compass,Compass.PLACE,Compass.SIZE)
 			thumb=Stick.new()
@@ -198,6 +202,7 @@ func _draw() -> void:
 					Duel.recolour(cast,"rival")
 					Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 					bout=Duel.new(hero,cast)
+					bout.tick(story.duel)
 				guard=Round.make("PARRY","shield",_parry,"quick cut",126)
 				dodge=Round.make("DODGE","boot",_dodge,"heavy blow",126)
 				cut=Round.make("ATTACK","sword",_strike,"wait for it",168)
@@ -255,13 +260,14 @@ func _status() -> void:
 		score.show_as(false,["YOU",story.duel.vigour,maxi(6,story.duel.vigour)],[str(story.duel.rival_profile()["name"]).to_upper(),story.duel.rival_vigour,maxi(int(story.duel.rival_profile()["vigour"]),story.duel.rival_vigour)])
 		overlay.shout(story.duel.cue())
 		caption.text=story.duel.exchange if not story.duel.exchange.is_empty() else "Attacks bounce off until you %s." % story.duel.rival_profile()["teach"]
-		beats.text="Goal: Break the Commodore’s guard, then attack."
+		var gap := hero.position.distance_to(cast.position)
+		beats.text=follow.instruction(story.duel,gap)
 		guard.disabled=not story.duel.sword_telegraph() or story.duel.answer_due()!="parry" or story.duel.parry_wait>0
 		dodge.disabled=story.duel.evade_wait>0
-		cut.disabled=story.duel.swing_wait>0
-		Big.explain(cut,"now!" if story.duel.rival_open() else "wait for it")
+		cut.disabled=story.duel.swing_wait>0 or story.duel.closing>0
+		Big.explain(cut,follow.hint(story.duel,gap))
 		Big.explain(tricks,"%d left" % (4-story.duel.tricks_spent.size()))
-		tricks.disabled=story.duel.tricks_spent.size()>=4
+		tricks.disabled=story.duel.tricks_spent.size()>=4 or story.duel.closing>0
 		cut.lit=story.duel.rival_open()
 		guard.lit=not guard.disabled
 		dodge.lit=story.duel.sword_telegraph() and story.duel.answer_due()=="dodge"
@@ -287,7 +293,16 @@ func _physics_process(dt:float) -> void:
 		return
 	var movement:Vector2=thumb.axis
 	if movement.is_zero_approx(): movement=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	if story.stage=="duel" and story.duel.evade>0: movement=escape_vector
+	if story.stage=="duel" and story.duel.closing>0:
+		var line:=story.rival_foot-story.foot
+		story.foot+=line.normalized()*follow.stride(story.duel,dt,line.length())
+		movement=Vector2.ZERO
+		# Both feet are inside the rectangular pier, so this segment is too.
+		hero.position=_at(story.foot)
+		if follow.arrived(story.duel,story.foot.distance_to(story.rival_foot)):
+			_strike()
+			if story.stage!="duel": return
+	elif story.stage=="duel" and story.duel.evade>0: movement=escape_vector
 	story.walk(dt,movement)
 	hero.position=_at(story.foot)
 	if movement.length()>0.04: hero.rotation.y=lerp_angle(hero.rotation.y,atan2(movement.x,movement.y),minf(dt*12,1.0))
@@ -350,12 +365,15 @@ func _dodge() -> void:
 
 func _strike() -> void:
 	if _held(): return
+	if story.stage!="duel": return
 	if story.duel.swing_wait>0: return
 	var facing:=story.rival_foot-story.foot
+	if follow.begin(story.duel,facing.length()): return
 	hero.rotation.y=atan2(facing.x,facing.y)
 	Duel.cut(hero,self)
 	Art.cue(self,"cut")
 	story.strike(facing.length())
+	if bout != null and story.duel.step == "fight": bout.tick(story.duel)
 	_save()
 	if story.stage!="duel": _let_down(true)
 
@@ -398,7 +416,9 @@ func _tricks() -> void:
 				for card:Control in [dim,panel]: card.queue_free()
 				panel=null
 			else: _draw()
-			if bout!=null and not said.is_empty(): bout.trick(i,said["passed"])
+			if bout != null and not said.is_empty():
+				bout.trick(i,said["passed"])
+				if story.duel.step == "fight": bout.tick(story.duel)
 			if over: _let_down(true),Big.trick(facts)))
 	sheet.foot.add_child(Big.button("BACK TO THE FIGHT",_draw))
 

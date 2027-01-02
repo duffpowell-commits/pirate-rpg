@@ -11,6 +11,32 @@ const WHY := 17
 const GOLD := Color(1.32,1.14,0.62)
 
 
+# The project's built-in face, with a little more weight on short headings.
+static var _heading: FontVariation
+
+
+static func heading() -> Font:
+	if _heading == null:
+		_heading = FontVariation.new()
+		_heading.base_font = ThemeDB.fallback_font
+		_heading.variation_embolden = 0.45
+		_heading.spacing_glyph = 1
+	return _heading
+
+
+## Match the compass and ledger on the playing surface. Keep the stained
+## wood and gold of the original main action and pressed states.
+static func navigation(b: Button) -> Button:
+	b.set_meta("navigation",true)
+	b.add_theme_font_override("font",heading())
+	if not UI.contrast():
+		b.add_theme_color_override("font_color",Color("fff0ce"))
+		b.add_theme_color_override("font_hover_color",Color("ffdc93"))
+		b.add_theme_color_override("font_disabled_color",Color("d9d1c2"))
+	_dress(b)
+	return b
+
+
 static func button(words: String, on_press: Callable, why: String = "") -> Button:
 	var b := UI.button(words,on_press,TALL)
 	b.add_theme_font_size_override("font_size",UI.font_size(WORDS))
@@ -93,6 +119,13 @@ static func _dress(b: Button) -> void:
 		b.custom_minimum_size.x = note.get_minimum_size().x+28.0
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var side := _face(state,b.has_meta("main"),under)
+		if b.has_meta("navigation") and not UI.contrast():
+			side = Board.cut("board",Vector2(20,10))
+			side.content_margin_bottom += under
+			if state == "disabled": side.tint = Color(0.66,0.69,0.74,0.96)
+			elif state == "pressed": side.tint = Color(0.7,0.75,0.82)
+			elif b.has_meta("main"): side.tint = GOLD
+			elif state == "hover": side.tint = Color(1.18,1.15,1.08)
 		side.content_margin_top += float(b.get_meta("above",0.0))
 		b.add_theme_stylebox_override(state,side)
 

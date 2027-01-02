@@ -25,7 +25,7 @@ func show_as(at_sea: bool, left: Array, right: Array) -> void:
 
 
 func _draw() -> void:
-	var face := get_theme_default_font()
+	var face := preload("res://scripts/pirate/big.gd").heading()
 	var points := UI.font_size(19)
 	for i in 2:
 		var side: Array = [you,them][i]

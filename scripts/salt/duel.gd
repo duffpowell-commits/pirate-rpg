@@ -19,6 +19,7 @@ var _open := false
 var _evading := false
 var _swing := 0.0
 var _side := -1.0
+var _kick := Vector3.ZERO
 
 
 ## Is this one of the carved people, or an older stand-in someone swapped in?
@@ -98,7 +99,7 @@ func eye() -> Vector3:
 		if absf(along + CLEAR * _side) > CLEAR * 1.35: _side = -_side
 		swing = along + CLEAR * _side
 	var back := 3.7 + apart * 0.5
-	return mid + Vector3(-sin(swing) * back, 2.25 + apart * 0.26, cos(swing) * back)
+	return mid + _kick + Vector3(-sin(swing) * back, 2.25 + apart * 0.26, cos(swing) * back)
 
 
 func look() -> Vector3:
@@ -118,6 +119,28 @@ func _clash(hard := 1.0) -> void:
 	Puff.burst(hero.get_parent(), a.lerp(b, 0.5) + Vector3(0, 1.28, 0), Vector3.UP + (a - b).normalized() * 0.4, "chips", hard)
 
 
+## One event at the same contact as the recoil. The fighters keep their
+## rule positions. Feel shares the existing vibration, quality and TUNE settings.
+func _impact(target: Node3D, power: float, connected := true) -> void:
+	if not is_instance_valid(hero) or not is_instance_valid(foe): return
+	var source := hero if target == foe else foe
+	var feel := target.get_node("/root/Feel")
+	var away := (target.global_position-source.global_position).normalized()
+	var where := target.global_position + Vector3.UP*1.2 - away*0.35
+	var space := target.get_parent() as Node3D
+	feel.impact(where,power,space if space != null else target)
+	# Interrupted hits keep their sound and particles. Never hide the next
+	# warning or transplant a hold onto a different action.
+	if not connected or target._seek >= 0.0: return
+	var pause: float = 0.06*feel.stop_scale*power
+	target.absorb(pause,false)
+	source.absorb(pause,true)
+	_kick = away * (0.12*power*feel.shake_scale)
+	# Replace a warning instead of queuing a stale sound past the bout.
+	if target.action not in ["fall","kneel"]:
+		target.get_node("/root/Subs").warn("[Heavy hit]" if power >= 0.5 else "[Blade hits]")
+
+
 func trick(index: int, works: bool) -> void:
 	if not is_instance_valid(hero) or not moves(hero): return
 	hero.trick(index, works)
@@ -132,6 +155,7 @@ func tick(v: RefCounted) -> void:
 		foe.scale = Vector3.ONE * (0.92 if v.rival_open() else (1.05 if v.sword_telegraph() else 1.0))
 		return
 	if _mine < 0: _mine = v.vigour
+	_kick *= 0.75
 	if _theirs < 0:
 		_theirs = v.rival_vigour
 		_blows = v.strike_n
@@ -139,32 +163,46 @@ func tick(v: RefCounted) -> void:
 	var warned: bool = v.sword_telegraph()
 	var lands: float = hero.lands_in()  # a cut or a trick still on its way
 	# His side: the arm goes back as the warning shows and arrives as the blow lands.
-	if v.strike_n != _blows:
+	var struck: bool = v.strike_n != _blows
+	if struck:
 		_blows = v.strike_n
 		foe.follow_through()
 		if v.vigour < _mine: foe.mood("laugh", 0.9)
 		elif hero.action == "block":
 			hero.act("clash")
 			_clash()
-	if open and not _open: foe.soon(lands, func(): if is_instance_valid(foe): foe.stagger(maxf(v.stagger, 0.5)))
+	if open and not _open:
+		# Let a missed blow carry through the target. Never overwrite a
+		# quicker player's fresh hit with a delayed stagger.
+		var delay: float = foe._for * 0.35 if struck and foe.action in ["quick_blow","heavy_blow"] else lands
+		foe.soon(delay, func():
+			if is_instance_valid(foe) and v.rival_open() and foe.action not in ["reel","jolt"]:
+				foe.stagger(maxf(v.stagger, 0.5)))
 	elif _open and not open: foe.release("stagger")
 	elif open and foe.action == "" and not foe.waiting(): foe.stagger(maxf(v.stagger, 0.3), true)
 	elif warned and not open:
 		foe.wind_up(v.answer_due() == "dodge", maxf(v.danger_clock, 0.0), float(v.rival_profile()["telegraph"]))
 	if v.rival_vigour < _theirs and v.rival_vigour > 0:
-		var hurt := "jolt" if _theirs - v.rival_vigour > 1 or v.rival_vigour % 2 == 0 else "reel"
-		foe.soon(lands, func(): if is_instance_valid(foe): foe.act(hurt))
+		var heavy: bool = _theirs - v.rival_vigour > 1
+		hero.on_contact(func(connected: bool):
+			if not is_instance_valid(foe): return
+			if connected and foe._seek < 0.0: foe.act("jolt" if heavy else "reel")
+			_impact(foe,0.85 if heavy else 0.45,connected))
 	elif v.swing_wait > _swing + 0.001 and not open and hero.position.distance_to(foe.position) < float(v.role_profile()["reach"]):
 		# Their guard is up: they turn it aside and your blade comes back. Never over a wind-up you need to see.
 		if not warned: foe.soon(maxf(0.0, lands - 0.07), func(): if is_instance_valid(foe) and foe.action == "": foe.act("ward"))
-		hero.soon(lands, func():
+		hero.on_contact(func(connected: bool):
+			if not connected: return
 			hero.rebound()
 			_clash())
 	# Your side.
-	if v.evade > 0.0 and not _evading: hero.act("roll")
+	if v.closing > 0.0: hero.release("roll")
+	elif v.evade > 0.0 and not _evading: hero.act("roll")
 	elif v.guard_up > 0.0 and hero.action != "clash": hero.hold("block")
 	elif hero.action == "block": hero.release("block")
-	if v.vigour < _mine: hero.act("jolt" if _mine - v.vigour > 1 else "reel")
+	if v.vigour < _mine and v.vigour > 0:
+		hero.act("jolt" if foe.action == "heavy_blow" else "reel")
+		_impact(hero,0.85 if foe.action == "heavy_blow" else 0.45)
 	_evading = v.evade > 0.0
 	_swing = v.swing_wait
 	_open = open
@@ -182,10 +220,13 @@ func close(won: bool, then := "rise") -> float:
 	var lands: float = hero.lands_in() if won else 0.0
 	var alive := func(who: Node3D, what: String): if is_instance_valid(who): who.act(what)
 	down._due.clear()
-	down.soon(lands, func():
+	var finish_hit := func(connected: bool):
+		if not is_instance_valid(down): return
 		alive.call(down, "kneel" if then == "kneel" else "fall")
 		down.mood("hurt", 1.6)
-		if won: _clash(1.4))
+		_impact(down,1.0,connected)
+	if won: hero.on_contact(finish_hit)
+	else: finish_hit.call(true)
 	if then == "rise": down.soon(lands + 1.75, func(): alive.call(down, "rise"))
 	up.soon(lands + (0.55 if won else 0.65), func(): alive.call(up, "salute"))
 	if not won: up.mood("laugh", 1.4)
