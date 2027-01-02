@@ -12,6 +12,11 @@ const SafeFrame = preload("res://scripts/pirate/safe_frame.gd")
 const Card = preload("res://scripts/pirate/card.gd")
 const Big = preload("res://scripts/pirate/big.gd")
 const Compass = preload("res://scripts/pirate/compass.gd")
+const Round = preload("res://scripts/pirate/round.gd")
+const Score = preload("res://scripts/pirate/score.gd")
+const Talk = preload("res://scripts/pirate/talk.gd")
+const Deal = preload("res://scripts/pirate/deal.gd")
+const Gifts = preload("res://scripts/pirate/gifts.gd")
 const Duel = preload("res://scripts/salt/duel.gd")
 const Weather = preload("res://scripts/salt/weather.gd")
 const Planks = preload("res://scripts/salt/planks.gd")
@@ -47,6 +52,8 @@ var clock: Label
 var scroll_menu: Control
 var modal_shade: ColorRect
 var compass: Control
+var score: Control                     # both sides' health, in a fight
+var face: TextureRect                  # whoever is speaking in the words at the top
 var world_limit := Vector2.ONE
 var mark_position := Vector3.ZERO
 var mark: Node3D
@@ -315,7 +322,7 @@ func _creator_grid(into: Control, gap: int) -> GridContainer:
 
 ## Page one: where you come from and what you do.
 func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
-	screen.add_child(_wrap("WHO ARE YOU?",32))
+	screen.add_child(_wrap("WHO ARE YOU?",28))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",36)
 	screen.add_child(row)
@@ -324,9 +331,9 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.size_flags_stretch_ratio = 1.0
 		col.custom_minimum_size.x = 500
-		col.add_theme_constant_override("separation",10)
+		col.add_theme_constant_override("separation",7)
 		row.add_child(col)
-		col.add_child(_wrap("Where you grew up" if side == 0 else "What you do",23,"#edc589"))
+		col.add_child(_wrap("Where you grew up" if side == 0 else "What you do",22,"#edc589"))
 		var grid := _creator_grid(col,22)
 		var names: Array = voyage.data["origins"].map(func(o): return o["name"]) if side == 0 else voyage.data["classes"]
 		for i in names.size():
@@ -336,11 +343,7 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 				_creator())
 			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			grid.add_child(pick)
-		var start: Array = voyage.data["origins"][origin]["stats"]
-		var gifts := PackedStringArray()
-		for i in start.size():
-			if int(start[i]) > 0: gifts.append("+%d %s" % [int(start[i]),voyage.data["stats"][i]])
-		if side == 0: col.add_child(_wrap("%s You start with %s." % [voyage.data["origins"][origin]["opening"],", ".join(gifts)],20))
+		if side == 0: col.add_child(_wrap("%s\n%s" % [voyage.data["origins"][origin]["opening"],Gifts.home_line(origin)],19))
 		else:
 			# Seven classes leave the eighth place free for what the picked one is like.
 			var about := _wrap(str(voyage.data["class_help"][role]),18)
@@ -348,6 +351,7 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 			about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(about)
+			col.add_child(_wrap(Gifts.class_line(role),19,"#edc589"))
 	ways.add_child(Big.button("BACK TO TITLE",_leave))
 	ways.add_child(Big.main(Big.button("NEXT",func(): spending = true; _creator())))
 
@@ -355,19 +359,22 @@ func _creator_past(screen: VBoxContainer, ways: HBoxContainer) -> void:
 ## Page two: three points to spend, with what each one is for.
 func _creator_points(screen: VBoxContainer, ways: HBoxContainer) -> void:
 	var left := Rules.ALLOCATION - _allocated()
-	screen.add_child(_wrap("WHAT ARE YOU GOOD AT?",34))
-	screen.add_child(_wrap("You have %d point%s left to spend. Higher numbers make your dice rolls easier." % [left,"" if left == 1 else "s"],21,"#edc589"))
-	var grid := _creator_grid(screen,48)
+	screen.add_child(_wrap("WHAT ARE YOU GOOD AT?",30))
+	screen.add_child(_wrap("Risky moves are a roll of two dice, plus the number that fits. Each point makes those rolls easier: a hard one goes from %d%% to %d%%, then %d%%." % [Gifts.worth(10,0),Gifts.worth(10,1),Gifts.worth(10,2)],19))
+	screen.add_child(_wrap("You have %d point%s left to spend." % [left,"" if left == 1 else "s"],22,"#edc589"))
+	var grid := _creator_grid(screen,40)
+	var best := Gifts.best(role)
 	for i in Rules.ORIGIN_STATS:
 		var stat := HBoxContainer.new()
 		stat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stat.add_theme_constant_override("separation",22)
+		stat.add_theme_constant_override("separation",20)
 		var words := VBoxContainer.new()
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.add_theme_constant_override("separation",0)
-		words.add_child(_wrap("%s  %d" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i]],27))
-		words.add_child(_wrap(str(voyage.data["stat_help"][i]),18,"#d9c9a6"))
+		words.add_child(Talk.line("%s  %d  ·  %s" % [voyage.data["stats"][i],int(voyage.data["origins"][origin]["stats"][i])+allocation[i],voyage.data["stat_help"][i]],21))
+		if best.has(i): words.add_child(Talk.line("◊  Good for a %s" % str(voyage.data["classes"][role]).to_lower(),17,"#edc589"))
+		words.add_child(Talk.line(Gifts.uses_line(role,origin,i),17,"#d9c9a6"))
 		stat.add_child(words)
 		var minus := Big.button("−",func(): allocation[i] -= 1; _creator())
 		minus.disabled = allocation[i] <= 0
@@ -375,8 +382,11 @@ func _creator_points(screen: VBoxContainer, ways: HBoxContainer) -> void:
 		var plus := Big.button("+",func(): allocation[i] += 1; _creator())
 		plus.disabled = left <= 0
 		stat.add_child(plus)
-		for b in [minus,plus]: b.custom_minimum_size = Vector2(100,100)
+		for b in [minus,plus]:
+			b.custom_minimum_size = Vector2(84,84)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		grid.add_child(stat)
+	screen.add_child(_wrap("Class skills are one-time chances on the islands that only your class gets. Deals are bargains for silver.",17,"#d9c9a6"))
 	ways.add_child(Big.button("GO BACK",func(): spending = false; _creator(),"Change where you’re from or your class"))
 	var launch := Big.main(Big.button("START MY VOYAGE",_launch))
 	Big.explain(launch,"These stay the same for the whole game" if left == 0 else "Spend all 3 points first")
@@ -415,9 +425,21 @@ func _hud() -> void:
 		_ending_panel()
 		return
 	var pane := _glass("Ledger",Vector2(24,18),Vector2(866,148))
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation",16)
+	pane.add_child(across)
+	var who := _line(str(AT_THE_MARK.get(voyage.step,"")))
+	face = Art.picture("portraits",Talk.picture_of(who,""),Vector2(104,104))
+	face.visible = _line(voyage.step).contains("“") and Talk.has_face(who)
+	across.add_child(face)
 	var words := VBoxContainer.new()
-	pane.add_child(words)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.add_child(words)
+	score = Score.new()
+	score.visible = voyage.step == "fight"
+	words.add_child(score)
 	purse = _wrap("",22,"#edc589")
+	purse.visible = not score.visible
 	words.add_child(purse)
 	body = _wrap(_line(voyage.step),23)
 	words.add_child(body)
@@ -430,11 +452,10 @@ func _hud() -> void:
 	stick = Stick.new()
 	overlay.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if voyage.step == "fight":
-		action = Big.main(Big.button("ATTACK",_swing))
-		Big.explain(action,"Wait for an opening")
-		parry_button = Big.button("PARRY",_parry,"Stops a quick cut")
-		dodge_button = Big.button("DODGE",_dodge,"Avoids a heavy blow")
-		trick_button = Big.button("TRICKS",_tricks,"Special class moves")
+		action = Round.make("ATTACK","sword",_swing,"wait for it",168)
+		parry_button = Round.make("PARRY","shield",_parry,"quick cut",126)
+		dodge_button = Round.make("DODGE","boot",_dodge,"heavy blow",126)
+		trick_button = Round.make("TRICKS","spark",_tricks,"4 left",126)
 		overlay.duel_pad(action,parry_button,dodge_button,trick_button)
 	else:
 		if scene_kind == "deck" and not _thin_proof():
@@ -463,10 +484,18 @@ func _sync_hud() -> void:
 		compass.rest()
 		overlay.shout(voyage.cue())
 		purse.text = "YOUR HEALTH %d / 6   ·   %s %d / %d" % [voyage.vigour,str(spectre["name"]).to_upper(),voyage.rival_vigour,spectre["vigour"]]
+		score.show_as(false,["YOU",voyage.vigour,maxi(6,voyage.vigour)],[str(spectre["name"]).to_upper(),voyage.rival_vigour,spectre["vigour"]])
 		body.text = voyage.exchange if not voyage.exchange.is_empty() else "Attacks bounce off until you %s." % spectre["teach"]
 		clue.text = "Goal: Break their guard, then attack."
 		action.disabled = voyage.swing_wait > 0.0
-		Big.explain(action,"Now! They’re open" if voyage.rival_open() else "Wait for an opening")
+		Big.explain(action,"now!" if voyage.rival_open() else "wait for it")
+		Big.explain(trick_button,"%d left" % (4-voyage.tricks_spent.size()))
+		action.lit = voyage.rival_open()
+		parry_button.lit = voyage.sword_telegraph() and voyage.answer_due() == "parry"
+		dodge_button.lit = voyage.sword_telegraph() and voyage.answer_due() == "dodge"
+		action.wait(voyage.swing_wait)
+		parry_button.wait(voyage.parry_wait)
+		dodge_button.wait(voyage.evade_wait)
 		parry_button.disabled = voyage.parry_wait > 0.0
 		dodge_button.disabled = voyage.evade_wait > 0.0
 		trick_button.disabled = voyage.tricks_spent.size() >= 4
@@ -610,7 +639,7 @@ func _tricks() -> void:
 		return
 	var panel := _dialog("Tricks",Vector2(880,570))
 	panel.add_child(_wrap("TRICKS",33,"#edc589"))
-	panel.add_child(_wrap("You can try each one once in this fight. If it fails, you lose 1 health, but never your last.",21))
+	panel.add_child(_wrap("One try each. If it fails you lose 1 health, but never your last.",21))
 	for index in 4:
 		var facts: Dictionary = voyage.trick_preview(index)
 		if facts.is_empty():
@@ -656,6 +685,20 @@ func _dialog(name: String, size: Vector2) -> VBoxContainer:
 	return pane.column
 
 
+## Someone to talk to, along the bottom, with the place still in sight behind them.
+func _conversation(who: String, heading: String, says: String) -> VBoxContainer:
+	_close_panel()
+	if stick != null: stick.cancel()
+	modal_shade = overlay.shade(Color(0.05,0.04,0.075,0.22))
+	_ledger(false)
+	var pane := Talk.new(who,"",_glass_look(0.99))
+	overlay.add_child(pane)
+	scroll_menu = pane
+	if not heading.is_empty(): pane.column.add_child(Talk.line(heading,27,"#edc589"))
+	pane.column.add_child(Talk.line(says,23))
+	return pane.column
+
+
 func _close_panel() -> void:
 	if is_instance_valid(scroll_menu):
 		scroll_menu.queue_free()
@@ -663,15 +706,25 @@ func _close_panel() -> void:
 		modal_shade.queue_free()
 	scroll_menu=null
 	modal_shade=null
+	_ledger(true)
+
+
+## The words at the top step aside while the same person is talking to you below.
+func _ledger(shown: bool) -> void:
+	var pane := overlay.get_node_or_null("Ledger")
+	if pane != null: pane.visible = shown
 
 
 func _dice() -> void:
 	if showing_dice or voyage.step != "check" or hero.position.distance_to(mark_position) >= 2.65:
 		return
-	var options := _dialog("Approach",Vector2(860,490))
-	options.add_child(_wrap("HOW WILL YOU GET TO THE CLERK?",32,"#edc589"))
-	options.add_child(_wrap("%s: %s" % [voyage.data["guest"]["name"],voyage.data["guest"]["line"]],21))
 	var guest_name: String = voyage.data["guest"]["name"]
+	var talk := _conversation(guest_name,"HOW WILL YOU GET TO THE CLERK?",str(voyage.data["guest"]["line"]))
+	var options := GridContainer.new()
+	options.columns = 2 if UI.font_size(100) <= 100 else 1
+	options.add_theme_constant_override("h_separation",24)
+	options.add_theme_constant_override("v_separation",24)
+	talk.add_child(options)
 	var help: Dictionary = voyage.data["guest"]["bonuses"]
 	options.add_child(Big.button(("◊  %s is helping" if voyage.guest else "–  Ask %s to help") % guest_name,func():
 		voyage.pick_check(voyage.check_kind,not voyage.guest)
@@ -682,18 +735,20 @@ func _dice() -> void:
 		options.add_child(Big.button(str(info["label"]),func():
 			voyage.pick_check(method,voyage.guest)
 			_save()
-			_show_dice(),"%s  ·  %s  ·  costs %d coin if it fails" % [voyage.data["check_profiles"][method]["why"],Big.chance(info),info["cost"]]))
+			_show_dice(),"%s  ·  costs %d coin if it fails" % [Big.chance(info),info["cost"]]))
+	for b in options.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_menu.foot.add_child(Big.button("NOT YET",_close_panel))
 
 
 func _show_dice() -> void:
 	var shown: Dictionary = voyage.preview()
-	var panel := _dialog("Dice",Vector2(760,396))
+	var panel := _dialog("Dice",Vector2(900,396))
 	panel.add_child(_wrap(str(shown["label"]).to_upper(),33))
 	panel.add_child(_wrap(str(shown["prompt"]),23))
-	panel.add_child(_wrap(Big.chance(shown),38,"#edc589"))
-	panel.add_child(_wrap(Big.sums(shown,str(voyage.data["stats"][shown["stat"]])),21))
-	panel.add_child(_wrap("If it fails you pay %d coin, and the story goes on. You only get one try." % shown["cost"],21))
+	var risk := ["%d coin" % shown["cost"],int(shown["cost"])]
+	var win := ["In to see the clerk, for free",0]
+	panel.add_child(Deal.table(risk,win,shown,str(voyage.data["stats"][shown["stat"]])))
+	panel.add_child(_wrap("The story goes on either way. You only get one try.",19,"#edc589"))
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation",24)
 	scroll_menu.foot.add_child(controls)
@@ -705,20 +760,24 @@ func _show_dice() -> void:
 		var result: Dictionary = voyage.roll()
 		_save()
 		_close_panel()
-		var resolved := _dialog("DiceResult",Vector2(700,370))
-		var face := _wrap("?     ?",61,"#edc589")
-		resolved.add_child(face)
-		var note := _wrap("Rolling…",23)
+		var resolved := _dialog("DiceResult",Vector2(900,370))
+		var note := _wrap("ROLLING…",33,"#edc589")
 		resolved.add_child(note)
-		await get_tree().create_timer(0.38).timeout
-		if not is_instance_valid(face):
-			showing_dice = false
-			return
-		face.text = "%d   ·   %d" % [result["dice"][0],result["dice"][1]]
+		var rolling := Deal.table(risk,win,shown,str(voyage.data["stats"][shown["stat"]]))
+		resolved.add_child(rolling)
+		for i in 6:
+			for die in rolling.dice: die.texture = Deal.DICE[randi() % 6]
+			await get_tree().create_timer(0.065).timeout
+			if not is_instance_valid(rolling):
+				showing_dice = false
+				return
+		rolling.queue_free()
+		resolved.add_child(Deal.outcome(["%d coin" % result["cost"] if int(result["cost"]) > 0 else "Nothing",int(result["cost"])],win,result))
 		var result_line := "pass" if result["passed"] else "fail"
 		if voyage.check_kind != "talk":
 			result_line = voyage.check_kind + "_" + result_line
-		note.text = "Your total is %d. You needed %d. %s\n%s" % [result["total"],result["target"],"It worked!" if result["passed"] else "It failed, and you pay %d coin." % result["cost"],_line(result_line)]
+		note.text = "IT WORKED!" if result["passed"] else "IT DIDN’T WORK"
+		resolved.add_child(_wrap(_line(result_line),23))
 		scroll_menu.foot.add_child(Big.button("CARRY ON",func(): showing_dice=false; _close_panel(); _hud()))))
 	Big.explain(commit,Big.chance(shown))
 	controls.add_child(commit)

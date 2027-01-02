@@ -70,3 +70,19 @@ plainer and there should be a compass pointing to quest objectives". Rules, odds
   "Guard" used to mean both health and blocking. Now health is health and guard is only blocking.
 - **Joined with the art pass (#16):** its painted planks, boards and 30-unit gaps are kept; `big.gd` paints the gold button.
 - **Checks:** the drawn region test sails and walks by the compass alone (`PIRATE COMPASS PASS`).
+
+### Three sets of controls, one look (Claude, Jan 1, 2027)
+Duff: "combat buttons should probably have its own round surface UI ... more intuitive for the player between combat, sailing
+combat, and talk and bartering ... They should all match theme, but have their own intuitive UI". Rules, odds, words and saves untouched.
+- **Sword fights** (`scripts/pirate/round.gd`, laid out by `SafeFrame.duel_pad`): round buttons in an arc, ATTACK in the corner. The one the
+  rules want is lit gold (`test_salt_the_lit_button_is_the_right_one`); the rim fills as a move comes back. Hearts at the top (`score.gd`).
+- **Ship fights** (`scripts/pirate/helm.gd`): your ship from above, the enemy where they are, a wedge each side where the guns bear, and a round
+  gun either side. It is in the `compass` group and replaces the compass while the fight is on. Planks at the top instead of hearts.
+- **Talking** (`scripts/pirate/talk.gd`, opened by `_conversation`): along the bottom, face and name left, answers right. Dolle, Linch and Soss
+  have no portrait yet, so they get a name only. Spoken lines at the top carry the speaker's face too.
+- **Bartering** (`scripts/pirate/deal.gd`): what you risk, the dice, what you could get, and a bar for the chance. Same table for the result.
+- **Art:** `tools/salt/rounds.py` paints every new piece with the boards' own brush.
+- **A stopped ship** (`_capture_card`): the same bottom sheet, with a picture over each way it can go. At HUGE text they stack without pictures.
+- **Stats explained** (`scripts/pirate/gifts.gd`): the two creator pages work out what each number, class and hometown does from the rules'
+  own data. `test_salt_the_stats_do_what_the_first_screens_say` checks all 210 combinations against the real dice. Change a trick, a class
+  skill or a port's guest and the page follows by itself.

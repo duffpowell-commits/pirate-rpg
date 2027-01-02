@@ -1637,11 +1637,11 @@
           },
           {
             "id": "rob",
-            "label": "ROB · 2 SILVER", "why": "Take the easy money and go."
+            "label": "ROB · 2 SILVER", "why": "Take the easy money"
           },
           {
             "id": "board",
-            "label": "BOARD · FIGHT FOR 4 SILVER", "why": "Beat their captain in a sword fight. People respect it."
+            "label": "BOARD · FIGHT FOR 4 SILVER", "why": "Sword fight. People like you more"
           }
         ],
         "prompt": "Their ship can’t run. Their captain still has a sword out. What do you want to do?"
@@ -2627,6 +2627,6 @@
       "cuts_per_opening": 2,
       "reset": 0.2,
       "stumble": 3.0
-    }, "stat_help": ["Strength: climb, tricks", "Quick hands: sneak, tricks", "Thinking: tricks, odd jobs", "Talking people round", "Staying cool in a fight", "Knowing the sea: tricks"], "class_help": ["A quick, all-round sword fighter.", "Slow and hits hard. Reloads the ship’s guns faster.", "Fast on their feet, with a long reach.", "Uses sea magic. Can calm a storm.", "Quick knife, short reach. Can heal in a fight.", "Tricks people. Good with words and feints.", "The longest reach and a heavy hit, but slow."]
+    }, "stat_help": ["Raw strength", "Quick, quiet hands", "Clear thinking", "Winning people over", "Keeping your cool", "Knowing the sea"], "class_help": ["A quick, all-round sword fighter.", "Slow and hits hard. Reloads the ship’s guns faster.", "Fast on their feet, with a long reach.", "Uses sea magic. Can calm a storm.", "Quick knife, short reach. Can heal in a fight.", "Tricks people. Good with words and feints.", "The longest reach and a heavy hit, but slow."]
   }
 }

@@ -25,6 +25,9 @@ static func _why_size() -> int:
 
 ## Set or change the line under a button's words. "" takes it away.
 static func explain(b: Button, why: String) -> void:
+	if b.has_method("say"):
+		b.say(why)
+		return
 	var note := b.get_node_or_null("Why") as Label
 	if note == null:
 		if why.is_empty(): return
@@ -46,6 +49,27 @@ static func rest(pads: Array) -> void:
 	for b: Button in pads:
 		b.disabled = true
 		explain(b,"")
+		if b.has_method("wait"):
+			b.lit = false
+			b.wait(0.0)
+
+
+## Stand a picture on top of a button's words, for a choice worth stopping to look at.
+static func picture(b: Button, what: Texture2D, tall: float) -> Button:
+	var icon := TextureRect.new()
+	icon.texture = what
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.name = "Picture"
+	b.add_child(icon)
+	icon.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	icon.offset_top = 14
+	icon.offset_bottom = 14+tall
+	b.set_meta("above",tall+6.0)
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y,tall+TALL+6.0)
+	_dress(b)
+	return b
 
 
 ## The one button that moves the story on. It turns gold when it can be pressed.
@@ -64,11 +88,13 @@ static func _dress(b: Button) -> void:
 		# The two lines sit together in the middle, however tall the button is.
 		note.offset_left = 0
 		note.offset_right = 0
-		note.offset_top = UI.font_size(WORDS)*0.68-under*0.5
+		note.offset_top = UI.font_size(WORDS)*0.68-under*0.5+float(b.get_meta("above",0.0))*0.5
 		note.offset_bottom = note.offset_top+tall
 		b.custom_minimum_size.x = note.get_minimum_size().x+28.0
 	for state in ["normal","hover","pressed","focus","disabled"]:
-		b.add_theme_stylebox_override(state,_face(state,b.has_meta("main"),under))
+		var side := _face(state,b.has_meta("main"),under)
+		side.content_margin_top += float(b.get_meta("above",0.0))
+		b.add_theme_stylebox_override(state,side)
 
 
 ## The locked look's plank, or plain black and white in high contrast, with room for the second line.

@@ -772,11 +772,20 @@ func faction_reaction() -> Dictionary:
 	return {}
 
 
+## What sort of deal a port offers goes by the person you meet there. The first screens ask this too.
+static func deal_kind(book:Dictionary, which:int) -> String:
+	return str(book["mates"].get(str(book["ports"][which].get("guest","")),{}).get("skill","talk"))
+
+
+static func deal_stat(kind:String) -> int:
+	return int({"climb":1,"talk":3,"sneak":1,"fight":0}.get(kind,3))
+
+
 func shore_facts(stats:Array) -> Dictionary:
 	var reaction:=faction_reaction()
 	if (port<4 and reaction.is_empty()) or room>=0 or not in_reach(Vector2.ZERO) or stats.size()<6 or shore_rolls.has(str(port)): return {}
-	var kind:=str(mate_profile(str(port_data(port).get("guest",""))).get("skill","talk"))
-	var stat:=int({"climb":1,"talk":3,"sneak":1,"fight":0}.get(kind,3))
+	var kind:=deal_kind(data,port)
+	var stat:=deal_stat(kind)
 	var delta:=int(reaction.get("delta",0))
 	var name:=standing()
 	var known:=int(data["standing"][name]["parley"].get(kind,0)) if not name.is_empty() else 0

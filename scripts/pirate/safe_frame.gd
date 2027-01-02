@@ -52,10 +52,11 @@ static func insets() -> Vector4:
 
 
 ## Place `node` where it sits on the 1280x720 sheet, held to its own side and its own top or bottom.
-func pin(node: Control, at: Vector2, extent: Vector2) -> void:
+## `down` holds it to the bottom however high it sits, for a button that belongs with others down there.
+func pin(node: Control, at: Vector2, extent: Vector2, down := false) -> void:
 	if node.get_parent() == null: add_child(node)
 	var right := at.x >= SHEET.x*0.5
-	var low := at.y >= SHEET.y*0.635
+	var low := down or at.y >= SHEET.y*0.635
 	node.anchor_left = 1.0 if right else 0.0
 	node.anchor_right = node.anchor_left
 	node.anchor_top = 1.0 if low else 0.0
@@ -146,10 +147,11 @@ func _keep_clear() -> void:
 		subs.hush = get_children().any(func(n): return n is PanelContainer and not _held.has(n) and n.is_visible_in_tree() and not n.is_queued_for_deletion())
 
 
-## The four sword buttons, in the same place in every duel: two rows of two under the right thumb.
+## The four sword buttons, in the same place in every duel: ATTACK in the corner where the right thumb
+## rests, the two answers beside it on the thumb's own curve, and tricks out of the way above.
 func duel_pad(attack: Button, parry: Button, dodge: Button, tricks: Button) -> void:
-	for pair in [[parry,Vector2(806,460)],[tricks,Vector2(1046,460)],[dodge,Vector2(806,594)],[attack,Vector2(1046,594)]]:
-		pin(pair[0],pair[1],Vector2(210,104))
+	for pair in [[attack,Vector2(1088,530)],[dodge,Vector2(932,572)],[parry,Vector2(932,416)],[tricks,Vector2(1109,374)]]:
+		pin(pair[0],pair[1],Vector2.ONE*pair[0].across,true)
 	on_touch([attack,parry,dodge])
 
 
