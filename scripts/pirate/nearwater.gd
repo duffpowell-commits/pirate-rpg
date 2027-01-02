@@ -98,7 +98,11 @@ static func wipe_new_voyage() -> void:
 	d.free()
 
 
+@onready var follow := preload("res://scripts/pirate/return_cut.gd").new()
+
+
 func _ready() -> void:
+	add_child(follow)
 	var shelf:=StateFile.new()
 	shelf.path=SAVE
 	var raw:=shelf.read()
@@ -252,7 +256,8 @@ func _hud() -> void:
 		c.queue_free()
 	panel=null
 	dim=null
-	var header:=plate(Vector2(24,18),Vector2(866,148),0.91)
+	var at_sea:bool=logbook.port<0 and logbook.room<0 and not logbook.boarding
+	var header:=plate(Vector2(24,18),Vector2(724,120) if at_sea else Vector2(866,148),0.94)
 	slate=header
 	var across:=HBoxContainer.new()
 	across.add_theme_constant_override("separation",16)
@@ -271,8 +276,22 @@ func _hud() -> void:
 	task=label("",23)
 	aside=label("",20,"#edc589")
 	words.add_child(place)
-	words.add_child(task)
-	words.add_child(aside)
+	if at_sea:
+		# Keep the destination above the steering hint. Let unusually long
+		# jobs, storms and large text grow the board to fit.
+		words.add_theme_constant_override("separation",1)
+		for line in [place,task,aside]: line.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		place.add_theme_font_size_override("font_size",UI.font_size(20))
+		task.add_theme_font_size_override("font_size",UI.font_size(19))
+		aside.add_theme_font_size_override("font_size",UI.font_size(24))
+		aside.add_theme_font_override("font",Big.heading())
+		aside.add_theme_color_override("font_color",Color.WHITE if UI.contrast() else Color("ffda94"))
+		place.add_theme_color_override("font_color",UI.ink())
+		words.add_child(aside)
+		words.add_child(task)
+	else:
+		words.add_child(task)
+		words.add_child(aside)
 	shore_parley=null
 	signature_button=null
 	job_button=null
@@ -284,8 +303,8 @@ func _hud() -> void:
 	boat_button=null
 	compass=Compass.new()
 	canvas.pin(compass,Compass.PLACE,Compass.SIZE)
-	if not logbook.boarding and logbook.room<0: button("MAP",Vector2(924,18),Vector2(146,84),_world_chart)
-	button("MENU",Vector2(1100,18),Vector2(156,84),_menu)
+	if not logbook.boarding and logbook.room<0: Big.navigation(button("MAP",Vector2(924,18),Vector2(151,84),_world_chart))
+	Big.navigation(button("MENU",Vector2(1105,18),Vector2(151,84),_menu))
 	stick=Stick.new()
 	canvas.pin(stick,Stick.PLACE,Stick.EXTENT)
 	if logbook.boarding:
@@ -307,8 +326,8 @@ func _hud() -> void:
 		canvas.pin(port_fire,Vector2(786,536),Vector2(140,140))
 		canvas.pin(starboard_fire,Vector2(1116,536),Vector2(140,140))
 		canvas.on_touch([port_fire,starboard_fire])
-		dock=_gold("LAND",_dock)
-		job_button=button("SEA JOBS",Vector2(900,460),Vector2(356,104),_jobs)
+		dock=Big.navigation(Big.main(button("LAND",Vector2(924,602),Vector2(332,96),_dock)))
+		job_button=Big.navigation(button("SEA JOBS",Vector2(924,476),Vector2(332,96),_jobs))
 	else:
 		action=_gold("LOOK AROUND",_land)
 		boat_button=button("LEAVE PORT",Vector2(900,460),Vector2(356,104),_cast)
@@ -433,12 +452,13 @@ func _update() -> void:
 		_tally(false,["YOU",board.vigour,maxi(7 if logbook.upgrades.has(0) else 6,board.vigour)],[captain.to_upper(),board.rival_vigour,maxi(int(board.rival_profile()["vigour"])+int(logbook.foe_captain()["guard"]),board.rival_vigour)])
 		canvas.shout(board.cue())
 		task.text=board.exchange if not board.exchange.is_empty() else "Attacks bounce off until you %s." % board.rival_profile()["teach"]
-		aside.text="Goal: Break their guard, then attack."
+		var gap := driver.position.distance_to(board_enemy.position)
+		aside.text=follow.instruction(board,gap)
 		board_guard.disabled=not board.sword_telegraph() or board.answer_due()!="parry" or board.parry_wait>0
 		board_dash.disabled=board.evade_wait>0
-		board_swing.disabled=board.swing_wait>0
-		board_trick.disabled=board.tricks_spent.size()>=4
-		Big.explain(board_swing,"now!" if board.rival_open() else "wait for it")
+		board_swing.disabled=board.swing_wait>0 or board.closing>0
+		board_trick.disabled=board.tricks_spent.size()>=4 or board.closing>0
+		Big.explain(board_swing,follow.hint(board,gap))
 		Big.explain(board_trick,"%d left" % (4-board.tricks_spent.size()))
 		board_swing.lit=board.rival_open()
 		board_guard.lit=not board_guard.disabled
@@ -511,7 +531,7 @@ func _update() -> void:
 		var storm: Dictionary=logbook.storm()
 		var zone:int=int(logbook.port_data(_next_port()).get("region",0))
 		place.text="%s   ·   Ship health %d / %d   ·   Silver %d" % [str(logbook.data["sectors"][zone]),logbook.hull,logbook.max_hull,logbook.ship_purse()]
-		task.text=words if not words.is_empty() else (str(logbook.data["contracts"][logbook.curse if not logbook.curse.is_empty() else logbook.contract]["label"]) if not job.is_empty() else "Push up to sail. Push left or right to turn.")
+		task.text=words if not words.is_empty() else (str(logbook.data["contracts"][logbook.curse if not logbook.curse.is_empty() else logbook.contract]["label"]) if not job.is_empty() else "Push up to sail. Steer left or right.")
 		if not barred.is_empty(): aside.text=barred
 		elif logbook.calm_left>0.0: aside.text="The water is calm for %.1f more seconds." % logbook.calm_left
 		elif not storm.is_empty(): aside.text="Storm! "+str(storm["text"])
@@ -1273,7 +1293,14 @@ func _board_bounds(at_feet: Vector3) -> Vector3:
 
 func _board_tick(dt: float, axis: Vector2) -> void:
 	var axis3:=Vector3(axis.x,0,axis.y)
-	if board.evade>0: axis3=board_dodge
+	if board.closing>0:
+		var line:=board_enemy.position-driver.position
+		driver.position=_board_bounds(driver.position+line.normalized()*follow.stride(board,dt,line.length()))
+		if follow.arrived(board,driver.position.distance_to(board_enemy.position)):
+			_board_cut()
+			if board.step!="fight": return
+		axis3=Vector3.ZERO
+	elif board.evade>0: axis3=board_dodge
 	if axis3.length()>0.05:
 		driver.position=_board_bounds(driver.position+axis3*dt*(6.6 if board.evade>0 else 3.9*float(board.role_profile()["pace"])))
 		driver.rotation.y=lerp_angle(driver.rotation.y,atan2(axis3.x,axis3.z),minf(dt*13,1))
@@ -1308,9 +1335,10 @@ func _board_evade() -> void:
 
 
 func _board_cut() -> void:
-	if _held(): return
+	if _held() or board.step != "fight": return
 	if board.swing_wait>0.0: return
 	var direction:=board_enemy.position-driver.position
+	if follow.begin(board,direction.length()): return
 	driver.rotation.y=atan2(direction.x,direction.z)
 	Duel.cut(driver,self)
 	Art.cue(self,"cut")

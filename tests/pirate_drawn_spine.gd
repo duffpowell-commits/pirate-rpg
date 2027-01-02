@@ -3,6 +3,7 @@ extends SceneTree
 ## Use real visible buttons and a touch stick, not direct campaign reducers.
 var out_dir := ""
 var failed := false
+var counters := 0
 
 
 func _initialize() -> void:
@@ -70,7 +71,19 @@ func fight_by_cue(cut: String, over: Callable) -> bool:
 		var words := ""
 		for note in root.find_children("*","Label",true,false):
 			if note.is_visible_in_tree(): words += note.text + "\n"
-		if words.contains("OPEN · ATTACK NOW"):
+		if words.contains("OPEN · COUNTER") and words.contains("counter") and not buttons(cut).is_empty():
+			if not await click(cut): return false
+			for i in 45:
+				if over.call(): break
+				var landed := false
+				for line in root.find_children("*","Label",true,false):
+					if line.is_visible_in_tree() and line.text.begins_with("Counter!"): landed = true
+				if landed:
+					counters += 1
+					if counters == 1: await shot("sword_counter")
+					break
+				await tick(1)
+		elif words.contains("OPEN · ATTACK NOW"):
 			# A player waits for them to stumble into reach rather than cutting air.
 			if within_reach() and not buttons(cut).is_empty(): await click(cut)
 			else: await tick(1)

@@ -155,6 +155,10 @@ func run() -> void:
 		await press_axis(Vector2(0,1),20)
 	if not await click("LEAVE PORT"): quit(1); return
 	await shot("m3_sailing")
+	if compass()==null or buttons("MAP").is_empty() or buttons("MENU").is_empty() or not shows("LAND"):
+		bad("sea HUD needs map, menu, compass and landing control")
+		quit(1); return
+	print("PIRATE NEARWATER DRAWN PASS · navigation controls on departure")
 	for path in [
 		["Knucklemere","ASK AT THE MILL","READ THE WOODEN TALLY","GIVE TERN THE TALLY","Hang the names"],
 		["Caulk Key","MEET SADA AT THE SHIPYARD","PICK UP THE HULL BRACE","PAY FOR YOUR DOCK SPACE","Pay the dock crew"],

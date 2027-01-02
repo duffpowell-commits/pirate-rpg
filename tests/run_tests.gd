@@ -2814,7 +2814,10 @@ func test_salt_endings_reachable_at_every_text_size() -> void:
 						check(play.story.stage == "final_credits", "a finger on it opens the credits: " + where)
 				await finger(shown_button(play, "SAVE AND QUIT").get_global_rect().get_center())
 				for i in 5: await process_frame
-				await until(func(): return current_scene != null)
+				# _exit requests the title synchronously. If the finger was
+				# intercepted there is no load to wait for on any of 48 pages.
+				check(current_scene != null or root.get_node("Loader").busy(), "SAVE AND QUIT started the title load: " + where)
+				if root.get_node("Loader").busy(): await until(func(): return current_scene != null)
 				check(current_scene != null and current_scene.scene_file_path == "res://scenes/title.tscn", "a finger on SAVE AND QUIT leaves: " + where)
 				unload_current_scene()
 				taps += 1
@@ -3079,6 +3082,16 @@ func test_salt_controls_reach_the_edges_of_a_wide_phone() -> void:
 				for prefix in view[2]:
 					var b := shown_button(set_up[1], prefix)
 					check(b != null and safe.end.x - b.get_global_rect().end.x <= 40.0, "%s by the right edge: %s %s" % [prefix, where, b.get_global_rect() if b != null else "missing"])
+				if view[0] == "nearwater" and view[2].has("LAND"):
+					# Force a genuinely oversized control. Normal text can
+					# now fit both navigation labels even at HUGE.
+					var chart := shown_button(set_up[1],"MAP")
+					var menu := shown_button(set_up[1],"MENU")
+					menu.custom_minimum_size.x = 220
+					for i in 3: await process_frame
+					var left := chart.get_global_rect()
+					var right := menu.get_global_rect()
+					check(is_equal_approx(left.position.y,right.position.y) and left.end.x+30<=right.position.x, "wide MENU keeps MAP beside it with a full gap: "+where)
 				# A new screen throws the old buttons away. The frame has to let go of them too.
 				if view[0] == "finale": set_up[1]._draw()
 				else: set_up[1]._hud()
@@ -4882,3 +4895,165 @@ func test_salt_the_last_duel_shows_who_fell() -> void:
 		check(hearts.them[2] == int(fight.rival_profile()["vigour"]), how + ": out of as many as there were")
 		await leave_window(play)
 	for path in [VOYAGE_SAVE, WATCH_SAVE]: keep(path, {})
+
+
+# A successful heavy dodge is judged at the start of the roll. Its whole point
+# is to leave the enemy's reach before their blade arrives.
+func test_salt_counter_needs_a_real_dodge() -> void:
+	for role in 7:
+		var v = duel_with("breaker", role)
+		v.danger_clock = 0.21
+		v.fight_tick(0.01, 1.2)
+		v.dodge()
+		for i in 3: v.fight_tick(0.08, 3.1)
+		check(v.cue().contains("COUNTER"), "show the earned counter after dodging Pell")
+		var before: int = v.rival_vigour
+		var damage: int = v.role_profile()["damage"]
+		check(v.swing(1.2) and before - v.rival_vigour == damage + 2, "class %d gets just one extra point over a riposte" % role)
+		check(is_equal_approx(v.swing_wait, float(v.role_profile()["cooldown"])) and not v.swing(1.2), "no repeat through recovery")
+		for i in 7: v.fight_tick(0.1, 1.2)
+		check(v.swing(1.2) and before - v.rival_vigour == damage * 2 + 2, "second cut is ordinary")
+	for case in ["idle","far","quick","trick","early","expired","parry"]:
+		var v = duel_with("watcher" if case in ["quick","parry"] else "breaker", 0)
+		var gap := 8.0 if case in ["idle","far"] else 1.2
+		v.danger_clock = 0.9 if case == "early" else 0.18
+		v.fight_tick(0.01, gap)
+		match case:
+			"trick": v.slip = 1.0
+			"parry": v.parry()
+			"idle": pass
+			_: v.dodge()
+		for i in (21 if case == "expired" else (10 if case == "early" else 2)): v.fight_tick(0.1, gap)
+		check(not v.cue().contains("COUNTER"), case + " earns no bonus")
+		var hp: int = v.rival_vigour
+		v.swing(1.2)
+		check(hp - v.rival_vigour <= 2, case + " cannot cash a hidden bonus")
+
+
+func test_salt_counter_reach_and_recovery() -> void:
+	var follow := preload("res://scripts/pirate/return_cut.gd").new()
+	root.add_child(follow)
+	check(follow.is_in_group("tunable") and follow.TUNE.has("bonus_damage") and follow.TUNE.has("step_speed") and follow.TUNE.has("step_metres"),"the phone can tune the counter")
+	for gap in [1.2,2.25,8.0]:
+		var v = duel_with("breaker", 0)
+		v.danger_clock = 0.12
+		v.fight_tick(0.02,1.2)
+		v.dodge()
+		v.swing_wait = 0.25
+		v.fight_tick(0.1,gap)
+		check(v.counter and v.cue().is_empty() and not follow.begin(v,gap),"no order to attack before recovery is over")
+		v.fight_tick(0.1,gap)
+		v.fight_tick(0.1,gap)
+		follow.bonus_damage = 2
+		follow.step_metres = 0.6
+		follow.step_speed = 6.0
+		var hp: int = v.rival_vigour
+		var closing: bool = follow.begin(v,gap)
+		if gap == 1.2:
+			check(not closing and v.swing(gap) and hp-v.rival_vigour==4,"tuned bonus without sliding inside reach")
+		elif gap == 2.25:
+			check(closing and is_equal_approx(follow.stride(v,0.05,gap),0.3),"use the tune speed")
+			var loaded := Sword.new()
+			check(loaded.restore(v.snapshot()) and loaded.closing==0 and not loaded.counter and loaded.riposte,"a reload keeps the opening without replaying the press")
+			follow.stride(v,0.05,gap)
+			check(follow.arrived(v,gap) and not follow.begin(v,gap) and not v.swing(gap),"a blocked approach ends in one miss")
+		else:
+			check(not closing and not v.swing(gap) and v.rival_vigour==hp and not v.counter,"an earned counter cannot chase an unreachable rival")
+	follow.free()
+
+
+func test_salt_counter_touch() -> void:
+	var deck := Waters.new()
+	deck.open(0)
+	deck.capture = "fleet"
+	deck.boarding = true
+	deck.board_state = {"state":duel_with("hunter", 0).snapshot(),"hero":[0,0],"foe":[0,-1.1],"dash":[0,0]}
+	var tale := LastWatch.new()
+	tale.begin(finished_sea(), duel_with("watcher", 0).snapshot())
+	tale.pick("steel")
+	for action in ["set_receipt","take_guard"]:
+		tale.foot = tale.marker()
+		tale.interact(action)
+	tale.foot = Vector2.ZERO
+	tale.rival_foot = Vector2(0,-1.1)
+	var quay: Dictionary = duel_with("breaker",0).snapshot()
+	quay["world_position"] = [0,0]
+	quay["opponent_position"] = [0,-1.1]
+	for canvas in [Vector2i(1280,720),Vector2i(1560,720)]:
+		for view in [["spine",VOYAGE_SAVE,quay],["nearwater",SEA_SAVE,deck.snapshot()],["finale",WATCH_SAVE,tale.snapshot()]]:
+			keep(VOYAGE_SAVE,quay)
+			keep(view[1],view[2])
+			var play = await in_window("res://scenes/pirate/%s.tscn" % view[0],canvas)
+			play.set_physics_process(false)
+			var fight: RefCounted = play.story.duel if view[0]=="finale" else (play.board if view[0]=="nearwater" else play.voyage)
+			var hero: Node3D = play.driver if view[0]=="nearwater" else play.hero
+			var foe: Node3D = play.cast if view[0]=="finale" else (play.board_enemy if view[0]=="nearwater" else play.actor)
+			var where := "%s %s" % [view[0],canvas]
+			fight.strike_n = 2 if view[0]=="finale" else 0
+			fight.danger_clock = 0.42
+			play._physics_process(0.016)
+			check(fight.answer_due()=="dodge" and hero.position.distance_to(foe.position)<float(fight.rival_profile()["reach"]), where+" real threat")
+			await finger(shown_button(play,"DODGE").get_global_rect().get_center())
+			for i in 25: play._physics_process(1.0/60)
+			var attack := shown_button(play,"ATTACK")
+			check(attack.lit and attack.get_node("Why").text.to_lower().contains("counter"),where+" button tells you about the return")
+			var start := hero.position
+			var hp: int = fight.rival_vigour
+			await finger(attack.get_global_rect().get_center())
+			await finger(attack.get_global_rect().get_center())
+			check(hero.position == start,where+" no teleport on tap")
+			for i in 24:
+				var old := hero.position
+				play._physics_process(1.0/60)
+				check(old.distance_to(hero.position)<0.21,where+" bounded step")
+				if fight.rival_vigour < hp:
+					check(hero.position.distance_to(foe.position)<float(fight.role_profile()["reach"]),where+" real weapon reach")
+					break
+			check(hp - fight.rival_vigour == int(fight.role_profile()["damage"])+2 and fight.cuts_left==1,where+" one boosted cut")
+			await leave_window(play)
+	for path in [VOYAGE_SAVE,SEA_SAVE,WATCH_SAVE]: keep(path,{})
+
+
+func test_salt_blade_contact_has_weight() -> void:
+	var v = duel_with("breaker", 0)
+	var pair := _swordsmen(1.2, "weapon_duelist")
+	var stage = load("res://scripts/salt/duel.gd").new(pair[0],pair[1])
+	var feel := root.get_node("Feel")
+	var hits: int = feel.sounds
+	v._open_rival(1.7)
+	stage.tick(v)
+	pair[0].act("cut")
+	v.swing(1.2)
+	var due: float = pair[0].lands_in()
+	var first := -1.0
+	var recoil := 0
+	for i in 48:
+		v.fight_tick(1.0/60,1.2)
+		stage.tick(v)
+		for who in pair: who._process(1.0/60)
+		if feel.sounds>hits and first<0: first=(i+1)/60.0
+		if pair[1].action in ["reel","jolt"]: recoil+=1
+	check(absf(first-due)<0.025 and feel.sounds==hits+1,"one impact on blade contact, no early sound")
+	check(recoil>=17 and pair[1].action=="stagger","the body absorbs the blow and recovers into the opening")
+	for who in pair: who.free()
+
+
+func test_salt_sea_hud_is_compact() -> void:
+	var sea := Waters.new()
+	sea.open(0)
+	sea.boat = Vector2.ZERO
+	keep(VOYAGE_SAVE,duel_with("watcher",0).snapshot())
+	for canvas in [Vector2i(1280,720),Vector2i(1560,720)]:
+		keep(SEA_SAVE,sea.snapshot())
+		var play = await in_window("res://scenes/pirate/nearwater.tscn",canvas)
+		play.set_physics_process(false)
+		var chart := shown_button(play,"MAP")
+		var menu := shown_button(play,"MENU")
+		check(play.slate.size.x<=760 and play.slate.size.y<145,"sea banner leaves more water visible: %s" % play.slate.size)
+		check(play.aside.get_theme_font_size("font_size")>play.task.get_theme_font_size("font_size"),"destination leads steering help")
+		check(chart.size==menu.size and chart.size.y>=84,"balanced thumb targets")
+		check(play.compass.visible and not play.compass.get_global_rect().intersects(menu.get_global_rect()),"compass has room")
+		await finger(chart.get_global_rect().get_center())
+		check(play.panel!=null,"MAP opens on its painted centre")
+		await leave_window(play)
+	for path in [VOYAGE_SAVE,SEA_SAVE]: keep(path,{})

@@ -86,3 +86,13 @@ combat, and talk and bartering ... They should all match theme, but have their o
 - **Stats explained** (`scripts/pirate/gifts.gd`): the two creator pages work out what each number, class and hometown does from the rules'
   own data. `test_salt_the_stats_do_what_the_first_screens_say` checks all 210 combinations against the real dice. Change a trick, a class
   skill or a port's guest and the page follows by itself.
+
+### B82 private counter and HUD checkpoint (Codex, Jan 2, 2027)
+
+Base `c1049cedb447f6fb162b13264eea75f2188086f6`. Keep the reviewer lane separate. This is a local candidate.
+
+- Quay, boarding and the Commodore use the same return cut. Roll on DODGE NOW while in the rival's reach. After the heavy blow misses, the ATTACK disc says “counter”. One tap closes a short gap and uses the normal weapon, reach, cooldown and first opening slot. The default is one point above the existing riposte. DEV MENU → TUNE → RETURN CUT adjusts bonus damage, distance and speed. Standing clear, a trick and a parry do not earn this boost.
+- Input for the extra step is transient. Loading a fight keeps B82's opening, riposte, cooldowns and health without replaying an input. No save format, campaign, ship balance, geometry or clip assets changed.
+- Clip contact drives the impact, short hold, hit caption and recovery. The sea and duel controls use the existing painted boards, rope ring and round states, with the built-in face weighted for short headings. At sea the goal sits above steering help. The compass sits under MAP and MENU.
+- Added headless rules and touch tests, plus checks in the drawn class and region runs. Updated six stale text matches in the mutation harness to exercise the same checks against B82.
+- Rendered acceptance still required. Compare the same save on B82 and this tree with Compatibility, both art tiers, at 1280×720 and 1560×720. Check high contrast, large text, notches, passive and active LAND, gun bearings, all three duel routes and a miss, block, counter and last blow in motion. Run the full unmodified `tools/autoplay.sh` before any push. No release, phone result or independent sign-off is implied.

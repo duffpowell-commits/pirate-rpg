@@ -23,7 +23,7 @@ const MOVES := {
 	"duck": ["land", 0.06, 0.90, 0.62, 0.0], "leap": ["leap", 0.0, 0.40, 0.30, 0.0], "land": ["land", 0.0, 0.80, 0.50, 0.0],
 	"bind": ["kneel", 0.0, 1.0, 0.80, 0.0], "sip": ["sip", 0.05, 1.25, 0.90, 0.0], "call": ["yes", 0.23, 1.60, 0.90, 0.0],
 	"roll": ["roll", 0.08, 1.05, 0.52, 0.0], "hurt": ["hurt", 0.0, 0.33, 0.34, 0.0], "hurt_head": ["hurt_head", 0.0, 0.43, 0.40, 0.0],
-	"reel": ["knock", 0.0, 0.13, 0.20, 0.0], "jolt": ["knock", 0.02, 0.20, 0.24, 0.0], "fumble": ["stagger", 0.08, 0.80, 0.70, 0.0], "clash": ["block", 0.62, 1.20, 0.42, 0.0],
+	"reel": ["hurt", 0.0, 0.33, 0.32, 0.0], "jolt": ["knock", 0.0, 0.28, 0.39, 0.0], "fumble": ["stagger", 0.08, 0.80, 0.70, 0.0], "clash": ["block", 0.62, 1.20, 0.42, 0.0],
 	"fall": ["fall", 0.25, 1.75, 1.05, 0.0], "rise": ["rise", 0.0, 1.53, 1.25, 0.0], "kneel": ["kneel", 0.0, 0.95, 0.75, 0.0],
 	"salute": ["salute", 0.0, 0.60, 1.10, 0.0], "take": ["take", 0.0, 2.0, 1.6, 0.0], "yes": ["yes", 0.0, 2.5, 2.2, 0.0]}
 ## A rival's blow, driven by the fight's own clock: clip, start, arm right back, steel arrives, end.
@@ -47,6 +47,7 @@ const EARSHOT := 3.4
 const CUT_FROM := {"tails": "coat", "ribbon": "scarf"}      # same cloth, but a look can leave them off
 
 @export var look := "captain"
+var _stop := 0.0
 var blade: Node3D                      # the old pieces moved a box here; the clips do it now
 var duelling := false                  # sword up, chest on `foe`
 var foe: Node3D
@@ -411,6 +412,7 @@ func carry_on(other: Node3D) -> void:
 
 ## A new fight: nothing left over from the last one.
 func fresh() -> void:
+	_stop = 0.0
 	_due.clear()
 	_next = []
 	_combo = 0
@@ -442,7 +444,9 @@ func wind_up(heavy: bool, left: float, whole: float) -> void:
 ## The blow has landed (or been stopped): let the arm finish.
 func follow_through() -> void:
 	if _seek < 0.0: return
-	_from = _seek
+	# A physics tick can jump across the last slice of the wind-up.
+	# Begin recovery at the authored contact frame, never short of it.
+	_from = BLOWS[_blow][3]
 	_t = 0.0
 	_for = 0.42 if action == "heavy_blow" else 0.30
 	_seek = -1.0
@@ -464,7 +468,14 @@ func stagger(seconds: float, already := false) -> void:
 	mood("hurt", seconds)
 
 
+## Hold contact in clip time only. A new action or warning always wins.
+func absorb(seconds: float, striking: bool) -> void:
+	if striking and _touch > 0.0: _t = _touch
+	_stop = seconds
+
+
 func _begin(move: String, clip: String, from: float, to: float, seconds: float, fade: float) -> void:
+	_stop = 0.0
 	action = move
 	_clip = clip
 	_from = from
@@ -511,7 +522,8 @@ func _process(dt: float) -> void:
 		_due[i][0] -= dt
 		if _due[i][0] <= 0.0: (_due.pop_at(i)[1] as Callable).call()
 	if _clip != "" and _seek < 0.0:
-		_t += dt
+		_t += maxf(0.0,dt-_stop)
+		_stop = maxf(0.0,_stop-dt)
 		if _t >= _for and not _hold:
 			if _next.is_empty(): _end()
 			else:

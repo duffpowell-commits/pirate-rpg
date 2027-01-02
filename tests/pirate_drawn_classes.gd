@@ -39,5 +39,9 @@ func run() -> void:
 		if not shows("TAKE THE SEAL"):
 			bad("class %d did not win rendered duel" % role); quit(1); return
 		print("PIRATE CLASS DRAWN PASS %s versus %s" % [game.data["classes"][role],style])
+	if counters == 0 or root.get_node("Feel").sounds == 0:
+		bad("expected a visible counter hit and an impact during the seven bouts")
+		quit(1); return
+	print("PIRATE CLASS DRAWN PASS · dodge, counter and blade impact")
 	print("PIRATE SEVEN CLASSES DRAWN PASS")
 	quit(1 if failed else 0)
