@@ -1,0 +1,55 @@
+name: Salt B81 final ship-only exported QA (never merge)
+on:
+  push:
+    branches: [vig/qa-salt-b81-ship-20270102]
+    paths: [".github/workflows/vig-salt-b81-once.yml", "tools/qa/salt_b81_browser_once.py"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vig-salt-b81-one-off
+  cancel-in-progress: false
+jobs:
+  verify-existing-export:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/vig/qa-salt-b81-ship-20270102'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify QA-only commit and retrieve exact B81 Web artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 7f02948f3b59dd98df6a3842017cf3b32772fb51 || { echo 'Unexpected QA parent'; exit 1; }
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | sort | tr '\n' ' ')" = ".github/workflows/vig-salt-b81-once.yml tools/qa/salt_b81_browser_once.py "
+          mkdir -p qa-b81/web qa-b81-evidence
+          gh api repos/duffpowell-commits/pirate-rpg/actions/artifacts/18418150571 --jq '[.id,.workflow_run.id,.expired]' | tee qa-b81-evidence/artifact.json
+          jq -e '.[0] == 18418150571 and .[1] == 53177972921 and .[2] == false' qa-b81-evidence/artifact.json
+          gh api repos/duffpowell-commits/pirate-rpg/actions/artifacts/18418150571/zip > qa-b81/outer.zip
+          echo '89576b9a3b17f2afc16dba7dec9c781072d0edd4f2601abced0828eea466a5ce  qa-b81/outer.zip' | sha256sum -c
+          unzip -p qa-b81/outer.zip pirate-rpg_web.zip > qa-b81/inner.zip
+          echo 'c7f797b0fd6629e46350014cd9f001eb20b4d3e49f4238fed27793200007fc4b  qa-b81/inner.zip' | sha256sum -c
+          unzip -q qa-b81/inner.zip -d qa-b81/web
+          echo '63a4422c774dfa43037a3637534b84946456b4366355bd3452b7365cde742d31  qa-b81/web/index.pck' | sha256sum -c
+          sha256sum qa-b81/outer.zip qa-b81/inner.zip qa-b81/web/* > qa-b81-evidence/identity.txt
+      - name: Installed Chrome and screen text reader
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          python3 -m pip install playwright==1.62.0 pillow
+          if ! command -v tesseract >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr; fi
+          tesseract --version | head -1
+      - name: Actual exported browser input across isolated QA scopes
+        run: python3 tools/qa/salt_b81_browser_once.py
+      - name: Retain only synthetic QA screenshots and logs (no build or user saves)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salt-b81-vig-ship-evidence
+          path: qa-b81-evidence/
+          retention-days: 1
+          if-no-files-found: warn
