@@ -200,6 +200,7 @@ func _recast() -> void:
 		paint = "rival"
 		Duel.wear(actor,Duel.look_of(voyage.enemy))
 		bout = Duel.new(hero,actor)
+		bout.tick(voyage)
 	else:
 		Duel.wear(actor,Duel.look_for(_line(AT_THE_MARK[voyage.step]) if AT_THE_MARK.has(voyage.step) else "navy"))
 	Duel.recolour(actor,paint)
@@ -554,7 +555,7 @@ func _physics_process(delta: float) -> void:
 			actor.rotation.y = atan2(to_hero.x,to_hero.z)
 		var previous_vigour: int = voyage.vigour
 		var old_step: String = voyage.step
-		voyage.fight_tick(delta,dist)
+		voyage.fight_tick(delta,hero.position.distance_to(actor.position))
 		if bout != null: bout.tick(voyage)
 		if voyage.step != old_step:
 			_recast()
@@ -658,7 +659,9 @@ func _tricks() -> void:
 			var before: String = voyage.step
 			var said: Dictionary = voyage.use_trick(index)
 			_close_panel()
-			if bout != null and not said.is_empty(): bout.trick(index,said["passed"])
+			if bout != null and not said.is_empty():
+				bout.trick(index,said["passed"])
+				if voyage.step == "fight": bout.tick(voyage)
 			_save()
 			if voyage.step != before:
 				_recast()
@@ -677,6 +680,7 @@ func _swing() -> void:
 	hero.rotation.y = atan2(toward.x,toward.z)
 	Duel.cut(hero,self)
 	var hit: bool = voyage.swing(hero.position.distance_to(actor.position))
+	if bout != null and voyage.step == "fight": bout.tick(voyage)
 	Art.cue(self,"cut")
 	if hit:
 		_save()

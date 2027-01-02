@@ -121,7 +121,7 @@ func _clash(hard := 1.0) -> void:
 
 ## One event at the same contact as the recoil. The fighters keep their
 ## rule positions. Feel shares the existing vibration, quality and TUNE settings.
-func _impact(target: Node3D, power: float) -> void:
+func _impact(target: Node3D, power: float, connected := true) -> void:
 	if not is_instance_valid(hero) or not is_instance_valid(foe): return
 	var source := hero if target == foe else foe
 	var feel := target.get_node("/root/Feel")
@@ -129,6 +129,9 @@ func _impact(target: Node3D, power: float) -> void:
 	var where := target.global_position + Vector3.UP*1.2 - away*0.35
 	var space := target.get_parent() as Node3D
 	feel.impact(where,power,space if space != null else target)
+	# Interrupted hits keep their sound and particles. Never hide the next
+	# warning or transplant a hold onto a different action.
+	if not connected or target._seek >= 0.0: return
 	var pause: float = 0.06*feel.stop_scale*power
 	target.absorb(pause,false)
 	source.absorb(pause,true)
@@ -181,14 +184,15 @@ func tick(v: RefCounted) -> void:
 		foe.wind_up(v.answer_due() == "dodge", maxf(v.danger_clock, 0.0), float(v.rival_profile()["telegraph"]))
 	if v.rival_vigour < _theirs and v.rival_vigour > 0:
 		var heavy: bool = _theirs - v.rival_vigour > 1
-		foe.soon(lands, func():
+		hero.on_contact(func(connected: bool):
 			if not is_instance_valid(foe): return
-			foe.act("jolt" if heavy else "reel")
-			_impact(foe,0.85 if heavy else 0.45))
+			if connected and foe._seek < 0.0: foe.act("jolt" if heavy else "reel")
+			_impact(foe,0.85 if heavy else 0.45,connected))
 	elif v.swing_wait > _swing + 0.001 and not open and hero.position.distance_to(foe.position) < float(v.role_profile()["reach"]):
 		# Their guard is up: they turn it aside and your blade comes back. Never over a wind-up you need to see.
 		if not warned: foe.soon(maxf(0.0, lands - 0.07), func(): if is_instance_valid(foe) and foe.action == "": foe.act("ward"))
-		hero.soon(lands, func():
+		hero.on_contact(func(connected: bool):
+			if not connected: return
 			hero.rebound()
 			_clash())
 	# Your side.
@@ -216,10 +220,13 @@ func close(won: bool, then := "rise") -> float:
 	var lands: float = hero.lands_in() if won else 0.0
 	var alive := func(who: Node3D, what: String): if is_instance_valid(who): who.act(what)
 	down._due.clear()
-	down.soon(lands, func():
+	var finish_hit := func(connected: bool):
+		if not is_instance_valid(down): return
 		alive.call(down, "kneel" if then == "kneel" else "fall")
 		down.mood("hurt", 1.6)
-		_impact(down,1.0))
+		_impact(down,1.0,connected)
+	if won: hero.on_contact(finish_hit)
+	else: finish_hit.call(true)
 	if then == "rise": down.soon(lands + 1.75, func(): alive.call(down, "rise"))
 	up.soon(lands + (0.55 if won else 0.65), func(): alive.call(up, "salute"))
 	if not won: up.mood("laugh", 1.4)

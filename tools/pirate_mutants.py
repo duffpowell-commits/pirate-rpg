@@ -15,7 +15,7 @@ S = "scripts/pirate/"
 BREAKS = [
     ("a distant dodge earns a counter", "test_salt_counter_needs_a_real_dodge", S + "voyage.gd", 'and _gap < float(rival_profile()["reach"])', ""),
     ("a counter gains no extra damage", "test_salt_counter_needs_a_real_dodge", S + "voyage.gd", ' + bonus\n\t\triposte = false', '\n\t\triposte = false'),
-    ("a cut lands on press", "test_salt_blade_contact_has_weight", "scripts/salt/duel.gd", 'foe.soon(lands, func():', 'foe.soon(0.0, func():'),
+    ("a cut lands on press", "test_salt_blade_contact_has_weight", "scripts/salt/figure.gd", "if _t >= _touch and _contacts.has(_move_id):", "if _contacts.has(_move_id):"),
     # The review's six.
     ("shore dice secretly 2 harder", "test_salt_every_kind_of_check_rolls_what_it_shows", S + "nearwater_rules.gd", 'var passed:=total>=int(shown["target"])', 'var passed:=total>=int(shown["target"])+2'),
     ("class-moment dice secretly at -3", "test_salt_every_kind_of_check_rolls_what_it_shows", S + "nearwater_rules.gd", "var result:=Voyage.sample_check(shown,salt)", 'var rigged:=shown.duplicate(); rigged["bonus"]=int(shown["bonus"])-3\n\tvar result:=Voyage.sample_check(rigged,salt)'),

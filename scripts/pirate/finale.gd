@@ -202,6 +202,7 @@ func _draw() -> void:
 					Duel.recolour(cast,"rival")
 					Duel.arm(hero,str(story.duel.role_profile()["asset"]))
 					bout=Duel.new(hero,cast)
+					bout.tick(story.duel)
 				guard=Round.make("PARRY","shield",_parry,"quick cut",126)
 				dodge=Round.make("DODGE","boot",_dodge,"heavy blow",126)
 				cut=Round.make("ATTACK","sword",_strike,"wait for it",168)
@@ -372,6 +373,7 @@ func _strike() -> void:
 	Duel.cut(hero,self)
 	Art.cue(self,"cut")
 	story.strike(facing.length())
+	if bout != null and story.duel.step == "fight": bout.tick(story.duel)
 	_save()
 	if story.stage!="duel": _let_down(true)
 
@@ -414,7 +416,9 @@ func _tricks() -> void:
 				for card:Control in [dim,panel]: card.queue_free()
 				panel=null
 			else: _draw()
-			if bout!=null and not said.is_empty(): bout.trick(i,said["passed"])
+			if bout != null and not said.is_empty():
+				bout.trick(i,said["passed"])
+				if story.duel.step == "fight": bout.tick(story.duel)
 			if over: _let_down(true),Big.trick(facts)))
 	sheet.foot.add_child(Big.button("BACK TO THE FIGHT",_draw))
 

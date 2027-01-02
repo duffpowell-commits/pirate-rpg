@@ -1277,6 +1277,7 @@ func _board_intro() -> void:
 	Duel.wear(board_enemy,Duel.look_of(board.enemy))
 	Duel.recolour(board_enemy,"rival")
 	bout=Duel.new(driver,board_enemy)
+	bout.tick(board)
 	board_dodge=at(Rules.point(state.get("dash",[0,0])))
 	marker=instantiate("voyage_marker",board_enemy.position)
 	marker.visible=false
@@ -1343,6 +1344,7 @@ func _board_cut() -> void:
 	Duel.cut(driver,self)
 	Art.cue(self,"cut")
 	board.swing(direction.length())
+	if bout != null and board.step == "fight": bout.tick(board)
 	_save()
 	_board_done()
 
@@ -1356,7 +1358,9 @@ func _board_tricks() -> void:
 		if facts.is_empty(): continue
 		sheet.add_child(Big.button(str(facts["label"]),func():
 			var said: Dictionary=board.use_trick(i)
-			if bout!=null and not said.is_empty(): bout.trick(i,said["passed"])
+			if bout != null and not said.is_empty():
+				bout.trick(i,said["passed"])
+				if board.step == "fight": bout.tick(board)
 			_close()
 			_save()
 			_board_done(),Big.trick(facts)))
